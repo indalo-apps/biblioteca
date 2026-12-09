@@ -93,6 +93,25 @@ function filtraCSS(texto){
   return out;
 }
 
+/* Datos del libro sacados del índice (OPF): título, autor, idioma y, desde la 2.6, lo que sirve para ordenar:
+   autor «para ordenar» (file-as), editorial, año, serie y número dentro de la serie. */
+function leerMeta(opf){
+  const metas=hijos(opf,"meta"),porRef=(id,prop)=>txt(metas.find(m=>at(m,"refines")==="#"+id&&at(m,"property")===prop));
+  const nom=n=>{const m=metas.find(x=>at(x,"name")===n);return m?at(m,"content").trim():""};
+  const cr=hijos(opf,"creator"),c0=cr.find(c=>/^aut$/i.test(at(c,"opf:role")||at(c,"role")||porRef(at(c,"id"),"role")))||cr[0];
+  const fileAs=c0?(at(c0,"opf:file-as")||at(c0,"file-as")||(at(c0,"id")?porRef(at(c0,"id"),"file-as"):"")):"";
+  const fechas=hijos(opf,"date").map(txt).map(f=>(f.match(/\b(1[4-9]|20)\d\d\b/)||[""])[0]).filter(Boolean);
+  let serie=nom("calibre:series"),serieN=parseFloat(nom("calibre:series_index"))||0;
+  if(!serie){const c=metas.find(m=>at(m,"property")==="belongs-to-collection");if(c){serie=txt(c);serieN=parseFloat(porRef(at(c,"id"),"group-position"))||0}}
+  return {titulo:txt(hijos(opf,"title")[0])||"Sin título",autor:cr.map(txt).filter(Boolean).join(", "),idioma:(txt(hijos(opf,"language")[0])||"es").toLowerCase(),
+    autorOrden:fileAs,editorial:txt(hijos(opf,"publisher")[0]),anio:fechas.length?Math.min(...fechas.map(Number)):0,serie,serieN};
+}
+// Solo los datos del libro, sin leer los capítulos (para completar libros añadidos antes de la 2.6)
+async function soloMeta(datos){
+  const Z=new Zip(await JSZip.loadAsync(datos));
+  const cont=xml(await Z.texto("META-INF/container.xml"));if(!cont)return null;
+  const opf=xml(await Z.texto(at(hijos(cont,"rootfile")[0],"full-path")));return opf?leerMeta(opf):null;
+}
 async function abrir(datos){
   const JS=await JSZip.loadAsync(datos);const Z=new Zip(JS);
   const cont=xml(await Z.texto("META-INF/container.xml"));
@@ -105,7 +124,7 @@ async function abrir(datos){
   const spineEl=hijos(opf,"spine")[0];
   const spine=hijos(opf,"itemref").map(r=>man[at(r,"idref")]).filter(m=>m&&/html|xml/.test(m.tipo)&&!/ncx/.test(m.tipo));
   if(!spine.length)throw new Error("El libro no tiene capítulos que leer.");
-  const meta={titulo:txt(hijos(opf,"title")[0])||"Sin título",autor:hijos(opf,"creator").map(txt).filter(Boolean).join(", "),idioma:(txt(hijos(opf,"language")[0])||"es").toLowerCase()};
+  const meta=leerMeta(opf);
   // Portada
   let cov=Object.values(man).find(m=>/cover-image/.test(m.props));
   if(!cov){const mm=hijos(opf,"meta").find(m=>at(m,"name")==="cover");if(mm)cov=man[at(mm,"content")]}
@@ -263,5 +282,5 @@ async function importar(datos,alProgreso){
   return {libro,meta:libro.meta,longs,pl:pl.length>=5?pl:[],toc:libro.toc.map(({label,cap,off,nivel})=>({label,cap,off:off||0,nivel})),limpieza:LIMPIEZA};
 }
 
-return {abrir,capitulo,portada,textoNodos,posicionDeId,importar,paginasImpresas,LIMPIEZA};
+return {abrir,soloMeta,capitulo,portada,textoNodos,posicionDeId,importar,paginasImpresas,LIMPIEZA};
 })();

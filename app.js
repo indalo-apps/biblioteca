@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.6",["🔀 Muchas más formas de ordenar tus libros en «Ordenar y ver»: por fecha en que los añadiste, lo leído, el tiempo que queda, la longitud, la fecha en que los terminaste o los que tienes abandonados.","✍️ También por lo que has hecho en cada libro (subrayados y notas, el último subrayado o el tiempo que llevas leyéndolo) y por sus datos: año, editorial, idioma, serie o colección.","🔤 El título se ordena sin el artículo («El nombre de la rosa» va en la N) y el autor por el apellido. Cada orden se puede poner al revés, y bajo cada libro se ve el dato por el que está ordenado."]],
   ["2.5.3",["✨ En el iPhone, el iPad y Safari del Mac el subrayado es más suave: una sola franja por renglón con las esquinas redondeadas, sin cortes ni zonas más oscuras, y crece con suavidad mientras arrastras el dedo. En oscuro, colores más apagados."]],
   ["2.5.2",["🖍️ Arreglado: en el iPhone, el iPad y Safari del Mac el subrayado se guardaba pero no se veía en la página. Ahora se pinta al momento, mientras arrastras el dedo."]],
   ["2.5.1",["☁️ Los libros de más de 25 MB ya se sincronizan: el servidor los guarda en partes. Ahora el límite es de 95 MB por libro."]],
@@ -175,16 +176,19 @@ const COLS_PORTADA=["#7b2d26","#2d5a4a","#2f4a7a","#6b4a2a","#4a3a6b","#8a5a1e",
 function colorDe(id){let h=0;for(const c of id)h=(h*31+c.charCodeAt(0))>>>0;return COLS_PORTADA[h%COLS_PORTADA.length]}
 const esNuevo=m=>!m.abierto&&!(m.prog>0)&&!(m.pos&&(m.pos.cap>0||m.pos.off>0));
 function textoProgreso(m){return m.terminado?"Terminado":esNuevo(m)?"Sin empezar":(m.prog||0)+" %"}
-let LIBROS=[],NMARC=new Map(),HUERF=0;
-const FILTRO={q:"",orden:store.get("bib.orden","ultimo"),col:store.get("bib.col",""),vista:store.get("bib.vista","inicio"),como:store.get("bib.como","rejilla")};
+let LIBROS=[],NMARC=new Map(),NNOTA=new Map(),ULTMARC=new Map(),HUERF=0;
+// datos para ordenar que se sacan del EPUB (2.6); metaV marca que el libro ya los tiene
+const metaOrden=x=>({autorOrden:x.autorOrden||"",editorial:x.editorial||"",anio:x.anio||0,serie:x.serie||"",serieN:x.serieN||0,metaV:1});
+const FILTRO={q:"",orden:ORDEN.de(store.get("bib.orden","ultimo")).k,col:store.get("bib.col",""),vista:store.get("bib.vista","inicio"),como:store.get("bib.como","rejilla")};
 if(FILTRO.col&&FILTRO.vista!=="col")FILTRO.vista="col";
 const VISTAS={inicio:"Inicio",notas:"Notas",todo:"Todo","para-leer":"Para leer",terminados:"Terminados",buscar:"Buscar"};
 const coleccionesDe=()=>[...new Set([...store.get("bib.colecciones",[]),...LIBROS.flatMap(m=>m.colecciones||[])])].sort((a,b)=>a.localeCompare(b,"es"));
 async function renderBiblio(){
   LIBROS=await DB.todos("libros");
   const ms=await DB.todos("marcas"),ids=new Set(LIBROS.map(l=>l.id));let ant=Infinity,n=0;
-  NMARC=new Map();HUERF=0;
-  ms.forEach(m=>{if(ids.has(m.libro)){n++;NMARC.set(m.libro,(NMARC.get(m.libro)||0)+1);if(m.fecha)ant=Math.min(ant,m.fecha)}else HUERF++});
+  NMARC=new Map();NNOTA=new Map();ULTMARC=new Map();HUERF=0;
+  ms.forEach(m=>{if(ids.has(m.libro)){n++;NMARC.set(m.libro,(NMARC.get(m.libro)||0)+1);if(m.nota)NNOTA.set(m.libro,(NNOTA.get(m.libro)||0)+1);
+    const t=m.mod||m.fecha||0;if(t>(ULTMARC.get(m.libro)||0))ULTMARC.set(m.libro,t);if(m.fecha)ant=Math.min(ant,m.fecha)}else HUERF++});
   avisoCopia(n,ant);
   pintaEstante();
 }
@@ -225,6 +229,17 @@ async function rehacerPortada(id){
     const r=await DB.get("libros",id);if(!r)return;delete r.portadaB;r.portada=new Blob([await p.arrayBuffer()],{type:p.type});await DB.put("libros",r);
     const u=portadas.get(id);if(u){URL.revokeObjectURL(u);portadas.delete(id)}await renderBiblio()}catch(e){}
 }
+// Libros añadidos antes de la 2.6: se leen del EPUB la editorial, el año, la serie y el autor para ordenar
+async function migrarMeta(){
+  let n=0;
+  for(const r of await DB.crudo("libros")){if(r.metaV)continue;
+    let x=null;try{const f=await DB.get("archivos",r.id);if(f)x=await EPUB.soloMeta(await f.arrayBuffer())}catch(e){}
+    if(!x)continue;   // sin EPUB todavía (llega con la sincronización): se intenta en la próxima apertura
+    const g=await DB.get("libros",r.id);if(!g)continue;
+    Object.assign(g,metaOrden(x));if(L&&L.id===g.id)Object.assign(L,metaOrden(x));   // el libro abierto también, o lo pisaría al guardar
+    await DB.put("libros",g);n++}
+  if(n)await renderBiblio();
+}
 // Pasa las portadas guardadas como Blob (hasta la 2.4) a bytes; si el Blob ya está roto, la rehace desde el EPUB
 async function migrarPortadas(){
   if(store.get("bib.portadas-v",0)>=1)return;let n=0;
@@ -235,7 +250,7 @@ async function migrarPortadas(){
   store.set("bib.portadas-v",1);
   if(n){portadas.forEach(u=>URL.revokeObjectURL(u));portadas.clear();await renderBiblio()}
 }
-function etiquetaLibro(m){const n=NMARC.get(m.id)||0;return `Abrir «${m.titulo}»${m.autor?", de "+m.autor:""}. ${textoProgreso(m)}${n?`. ${n} subrayado${n===1?"":"s"}`:""}`}
+function etiquetaLibro(m,dt){const n=NMARC.get(m.id)||0;return `Abrir «${m.titulo}»${m.autor?", de "+m.autor:""}. ${textoProgreso(m)}${n?`. ${n} subrayado${n===1?"":"s"}`:""}${dt?". "+dt:""}`}
 function estadoHtml(m){
   if(m.terminado)return `<span class="lib-e">✓ Terminado</span>`;
   if(esNuevo(m))return `<span class="nuevo">NUEVO</span>`;
@@ -256,16 +271,16 @@ function pintaEstante(){
   if(!LIBROS.length){cont.innerHTML=VACIO();return}
   const q=plano(FILTRO.q.trim()).replace(/\s+/g," ");
   if(v==="buscar"&&!q){cont.innerHTML=`<div class="vacio"><p>Escribe arriba el título o el autor de un libro.</p></div>`;return}
-  const cmp={titulo:(a,b)=>a.titulo.localeCompare(b.titulo,"es"),autor:(a,b)=>(a.autor||"￿").localeCompare(b.autor||"￿","es")||a.titulo.localeCompare(b.titulo,"es"),prog:(a,b)=>(b.prog||0)-(a.prog||0)||(b.ultimo||0)-(a.ultimo||0)}[FILTRO.orden]||((a,b)=>(b.ultimo||0)-(a.ultimo||0));
+  const cmp=ORDEN.comparador(FILTRO.orden);
   const pasa=m=>v==="para-leer"?(m.paraLeer&&!m.terminado):v==="terminados"?!!m.terminado:v==="col"?(m.colecciones||[]).includes(FILTRO.col):true;
-  const libros=LIBROS.filter(m=>pasa(m)&&(!q||plano(m.titulo+" "+(m.autor||"")).replace(/\s+/g," ").includes(q))).sort(v==="terminados"&&FILTRO.orden==="ultimo"?(a,b)=>(b.terminado||0)-(a.terminado||0):cmp);
+  const libros=LIBROS.filter(m=>pasa(m)&&(!q||plano(m.titulo+" "+(m.autor||"")).replace(/\s+/g," ").includes(q))).sort(v==="terminados"&&FILTRO.orden==="ultimo"?ORDEN.comparador("fin"):cmp);
   if(!libros.length){
     const vac={"para-leer":"Aún no hay libros en «Para leer». Añádelos desde el botón ··· de cada libro.",terminados:"Aún no has terminado ningún libro. Al llegar a la última página, el libro pasa aquí solo.",col:"Esta colección está vacía. Añade libros desde el botón ··· de cada libro."}[v];
     cont.innerHTML=`<div class="vacio"><p>${q?`No hay ningún libro que coincida con «${esc(FILTRO.q)}».`:esc(vac||"No hay ningún libro.")}</p></div>`;return}
-  cont.innerHTML=libros.map(m=>{const n=NMARC.get(m.id)||0;
-    return `<div class="lib" data-id="${esc(m.id)}"><button class="lib-p" data-abrir="${esc(m.id)}" aria-label="${esc(etiquetaLibro(m))}">${portadaHtml(m)}</button>
-      <div class="lib-t"><b>${esc(m.titulo)}</b><small>${esc(m.autor||"")}</small></div>
-      <div class="lib-i">${estadoHtml(m)}${n?`<span class="sr">, ${n} subrayado${n===1?"":"s"}</span>`:""}<span class="n-sub" aria-hidden="true">${n?n+" ✎":""}</span><button class="btn mas" data-mas="${esc(m.id)}" aria-label="Más opciones de «${esc(m.titulo)}»">···</button></div></div>`;
+  cont.innerHTML=libros.map(m=>{const n=NMARC.get(m.id)||0,dt=ORDEN.dato(FILTRO.orden,m);
+    return `<div class="lib" data-id="${esc(m.id)}"><button class="lib-p" data-abrir="${esc(m.id)}" aria-label="${esc(etiquetaLibro(m,dt))}">${portadaHtml(m)}</button>
+      <div class="lib-t"><b>${esc(m.titulo)}</b><small>${esc(m.autor||"")}</small>${dt?`<small class="lib-o">${esc(dt)}</small>`:""}</div>
+      <div class="lib-i">${estadoHtml(m)}${n?`<span class="sr">, ${n} subrayado${n===1?"":"s"}</span>`:""}<span class="n-sub" aria-hidden="true">${n?n+" ✎":""}</span><button class="btn mas" data-mas="${esc(m.id)}" aria-label="Más opciones de «${esc(m.titulo)}»">···</button></div>${dt?`<div class="lib-od" aria-hidden="true">${esc(dt)}</div>`:""}</div>`;
   }).join("");
 }
 /* ---- Inicio: seguir leyendo, objetivos de lectura, para leer y añadidos ---- */
@@ -276,6 +291,7 @@ let actLect=0;
 setInterval(()=>{ // minutos de lectura: cuenta mientras el libro está abierto y se usa (pasar página o tocar en los últimos 3 minutos)
   if(!L||$("#lector").hidden||document.visibilityState!=="visible"||Date.now()-actLect>180000)return;
   const l=LECT.dias(),k=hoyK();l[k]=(l[k]||0)+15;const ks=Object.keys(l).sort();while(ks.length>400)delete l[ks.shift()];store.set("bib.lectura",l);
+  L.tiempo=(L.tiempo||0)+15;guardarPos();   // tiempo de lectura de este libro (orden «Tiempo de lectura»)
 },15000);
 function tarjeta(m,grande){
   return `<div class="ini-c${grande?" g":""}"><button class="lib-p" data-abrir="${esc(m.id)}" aria-label="${esc(etiquetaLibro(m))}">${portadaHtml(m)}</button>
@@ -323,12 +339,18 @@ function abrirObjetivos(){
 /* ---- ordenar, ver como, colecciones ---- */
 function menuVista(btn){
   const enCol=FILTRO.vista==="col";
-  const h=abrirHoja("Ordenar y ver",`<div class="hint" id="mv-o">Ordenar por</div><div class="seg" role="group" aria-labelledby="mv-o">${[["ultimo","Recientes"],["titulo","Título"],["autor","Autor"],["prog","Lo leído"]].map(([k,t])=>`<button data-ord="${k}" aria-pressed="${FILTRO.orden===k}">${t}</button>`).join("")}</div>
-    <div class="hint" id="mv-c" style="margin-top:.8rem">Ver como</div><div class="seg" role="group" aria-labelledby="mv-c"><button data-como="rejilla" aria-pressed="${FILTRO.como!=="lista"}"><span data-i="rejilla"></span> Cuadrícula</button><button data-como="lista" aria-pressed="${FILTRO.como==="lista"}"><span data-i="vlista"></span> Lista</button></div>
+  const grupos=[...new Set(ORDEN.L.map(o=>o.g))];
+  const sentido=()=>{const [a,d]=ORDEN.etiquetasSentido(FILTRO.orden),up=ORDEN.asc(FILTRO.orden);
+    return `<button data-asc="1" aria-pressed="${up}">${a}</button><button data-asc="0" aria-pressed="${!up}">${d}</button>`};
+  const h=abrirHoja("Ordenar y ver",`<div class="hint" id="mv-c">Ver como</div><div class="seg" role="group" aria-labelledby="mv-c"><button data-como="rejilla" aria-pressed="${FILTRO.como!=="lista"}"><span data-i="rejilla"></span> Cuadrícula</button><button data-como="lista" aria-pressed="${FILTRO.como==="lista"}"><span data-i="vlista"></span> Lista</button></div>
+    <div class="hint" id="mv-s" style="margin-top:.8rem">Sentido</div><div class="seg mini" role="group" aria-labelledby="mv-s" id="mv-sen">${sentido()}</div>
+    <h3 id="mv-o">Ordenar por</h3>
+    ${grupos.map((g,i)=>`<div class="ord-g" role="group" aria-labelledby="mv-g${i}"><div class="hint" id="mv-g${i}">${esc(g)}</div>${ORDEN.L.filter(o=>o.g===g).map(o=>`<button class="ord-b" data-ord="${o.k}" aria-pressed="${FILTRO.orden===o.k}"><span class="ord-v" aria-hidden="true">✓</span>${esc(o.t)}</button>`).join("")}</div>`).join("")}
     ${enCol?`<h3>Colección «${esc(FILTRO.col)}»</h3><div class="lista-b"><button class="btn" data-cx="renombrar">Cambiar el nombre</button><button class="btn peligro" data-cx="borrar">Borrar la colección</button></div><p class="hint">Al borrar la colección no se quita ningún libro.</p>`:""}`,
     `<button class="btn primario block" data-cerrar="1">Listo</button>`,null,{ancla:btn});
   h.addEventListener("click",async e=>{
-    const o=e.target.closest("[data-ord]");if(o){FILTRO.orden=o.dataset.ord;store.set("bib.orden",FILTRO.orden);h.querySelectorAll("[data-ord]").forEach(x=>x.setAttribute("aria-pressed",x===o));pintaEstante();return}
+    const o=e.target.closest("[data-ord]");if(o){FILTRO.orden=o.dataset.ord;store.set("bib.orden",FILTRO.orden);h.querySelectorAll("[data-ord]").forEach(x=>x.setAttribute("aria-pressed",x===o));h.querySelector("#mv-sen").innerHTML=sentido();pintaEstante();return}
+    const sb=e.target.closest("[data-asc]");if(sb){ORDEN.ponAsc(FILTRO.orden,sb.dataset.asc==="1");h.querySelector("#mv-sen").innerHTML=sentido();pintaEstante();return}
     const c=e.target.closest("[data-como]");if(c){FILTRO.como=c.dataset.como;store.set("bib.como",FILTRO.como);h.querySelectorAll("[data-como]").forEach(x=>x.setAttribute("aria-pressed",x===c));pintaEstante();return}
     const x=e.target.closest("[data-cx]");if(!x)return;
     if(x.dataset.cx==="borrar")return cambiaColeccion(FILTRO.col,null);
@@ -438,7 +460,7 @@ async function anadirLibro(file,o={}){
     const r=await EPUB.importar(buf,(i,n)=>{const b=$("#imp-b");if(b){b.style.width=Math.round(5+90*i/n)+"%";$("#imp-t").textContent=`Preparando el libro… capítulo ${i} de ${n}`}});
     const por=await EPUB.portada(r.libro);
     const cum=[];let t=0;r.longs.forEach(n=>{cum.push(t);t+=n});
-    const rec={id,titulo:r.meta.titulo,autor:r.meta.autor,idioma:r.meta.idioma,nCap:r.longs.length,longs:r.longs,total:t,toc:r.toc,portada:por,limpieza:r.limpieza,pl:r.pl||[],
+    const rec={id,titulo:r.meta.titulo,autor:r.meta.autor,idioma:r.meta.idioma,...metaOrden(r.meta),nCap:r.longs.length,longs:r.longs,total:t,toc:r.toc,portada:por,limpieza:r.limpieza,pl:r.pl||[],
       anadido:Date.now(),ultimo:Date.now(),pos:{cap:0,off:0},prog:0,resumen:{intro:"",agrupar:"capitulos",notas:true},marcadores:[],colecciones:[]};
     quitaFuera(id);
     const q=store.get("bib.quitados",{}),prev=q[id]; // se había quitado guardando los subrayados
@@ -462,7 +484,7 @@ async function anadirLibroFondo(file){
     if(await DB.get("libros",id))return id;
     const r=await EPUB.importar(buf,()=>{}),por=await EPUB.portada(r.libro);
     let t=0;r.longs.forEach(n=>{t+=n});
-    const rec={id,titulo:r.meta.titulo,autor:r.meta.autor,idioma:r.meta.idioma,nCap:r.longs.length,longs:r.longs,total:t,toc:r.toc,portada:por,limpieza:r.limpieza,pl:r.pl||[],
+    const rec={id,titulo:r.meta.titulo,autor:r.meta.autor,idioma:r.meta.idioma,...metaOrden(r.meta),nCap:r.longs.length,longs:r.longs,total:t,toc:r.toc,portada:por,limpieza:r.limpieza,pl:r.pl||[],
       anadido:Date.now(),ultimo:0,pos:{cap:0,off:0},prog:0,resumen:{intro:"",agrupar:"capitulos",notas:true},marcadores:[],colecciones:[]};
     const q=store.get("bib.quitados",{}),prev=q[id];
     if(prev){Object.assign(rec,{pos:prev.pos||rec.pos,prog:prev.prog||0,resumen:prev.resumen||rec.resumen,marcadores:prev.marcadores||[],colecciones:prev.colecciones||[],paraLeer:!!prev.paraLeer,terminado:prev.terminado||0,abierto:true});delete q[id];store.set("bib.quitados",q)}
@@ -984,7 +1006,7 @@ function abrirAjustes(){
   h.querySelector("#f-copia").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(f)importarCopia(f)});
 }
 async function datosCopia(){
-  const libros=(await DB.todos("libros")).map(m=>({id:m.id,titulo:m.titulo,autor:m.autor,pos:m.pos,prog:m.prog,resumen:m.resumen,ultimo:m.ultimo,marcadores:m.marcadores||[],colecciones:m.colecciones||[],paraLeer:!!m.paraLeer,terminado:m.terminado||0,abierto:!!m.abierto,anadido:m.anadido||0}));
+  const libros=(await DB.todos("libros")).map(m=>({id:m.id,titulo:m.titulo,autor:m.autor,pos:m.pos,prog:m.prog,resumen:m.resumen,ultimo:m.ultimo,marcadores:m.marcadores||[],colecciones:m.colecciones||[],paraLeer:!!m.paraLeer,terminado:m.terminado||0,abierto:!!m.abierto,anadido:m.anadido||0,tiempo:m.tiempo||0}));
   return {app:"biblioteca",version:5,fecha:new Date().toISOString(),libros,marcas:await DB.todos("marcas"),borradas:store.get("bib.borradas",{}),quitados:store.get("bib.quitados",{}),fuera:store.get("bib.fuera",{}),
     colecciones:store.get("bib.colecciones",[]),lectura:store.get("bib.lectura",{}),objetivo:store.get("bib.objetivo",null),ritmo:store.get("bib.ritmo",null)};
 }
@@ -1002,7 +1024,7 @@ async function exportarCopia(completa){
   if(ok){store.set("bib.ultima-copia",Date.now());store.set("bib.copia-pospuesta",0)}
 }
 /* FUSIÓN de una copia (archivo) o del estado del servidor de sincronización con lo de este dispositivo. Devuelve qué ha cambiado. */
-const meta0=m=>({r:m.resumen,p:m.pos,g:m.prog,u:m.ultimo,k:m.marcadores,c:m.colecciones,l:!!m.paraLeer,t:m.terminado||0,a:!!m.abierto});
+const meta0=m=>({r:m.resumen,p:m.pos,g:m.prog,u:m.ultimo,k:m.marcadores,c:m.colecciones,l:!!m.paraLeer,t:m.terminado||0,a:!!m.abierto,s:m.tiempo||0});
 async function fusionarDatos(j){
   /* FUSIÓN: cada subrayado se queda en su versión más reciente (campo «mod»; en copias antiguas, su fecha);
      un subrayado borrado en un sitio después de su última edición en el otro se borra también. Nada se pisa a ciegas. */
@@ -1024,8 +1046,9 @@ async function fusionarDatos(j){
     const ids=new Set((m.marcadores||[]).map(x=>x.id));m.marcadores=[...(m.marcadores||[]),...(l.marcadores||[]).filter(x=>x&&!ids.has(x.id))].filter(x=>!bl[x.id]);
     m.colecciones=[...new Set([...(m.colecciones||[]),...(l.colecciones||[])])];
     if(l.paraLeer)m.paraLeer=true;if(l.terminado&&!m.terminado)m.terminado=l.terminado;if(l.abierto)m.abierto=true;
+    if((+l.tiempo||0)>(m.tiempo||0))m.tiempo=+l.tiempo;   // tiempo de lectura: el mayor de los dos
     if(JSON.stringify(meta0(m))===antes)continue;   // sin cambios: no se vuelve a guardar
-    if(L&&L.id===m.id){Object.assign(L,{marcadores:m.marcadores,colecciones:m.colecciones,paraLeer:m.paraLeer,terminado:m.terminado,resumen:m.resumen});m.pos=L.pos;m.prog=L.prog;m.ultimo=L.ultimo} // el libro abierto manda en su página
+    if(L&&L.id===m.id){Object.assign(L,{marcadores:m.marcadores,colecciones:m.colecciones,paraLeer:m.paraLeer,terminado:m.terminado,resumen:m.resumen,tiempo:Math.max(L.tiempo||0,m.tiempo||0)});m.tiempo=L.tiempo;m.pos=L.pos;m.prog=L.prog;m.ultimo=L.ultimo} // el libro abierto manda en su página
     await DB.put("libros",m)}
   if(Array.isArray(j.colecciones))store.set("bib.colecciones",[...new Set([...store.get("bib.colecciones",[]),...j.colecciones])]);
   if(j.lectura&&typeof j.lectura==="object"){const l=store.get("bib.lectura",{});Object.entries(j.lectura).forEach(([k,v])=>{l[k]=Math.max(l[k]||0,+v||0)});store.set("bib.lectura",l)}
@@ -1188,7 +1211,7 @@ addEventListener("focus",()=>buscarVersion());addEventListener("pageshow",()=>bu
   avisoInstalar();
   const vista=store.get("bib.version",null);store.set("bib.version",VERSION);
   await ruta();
-  migrarPortadas().catch(()=>{});
+  migrarPortadas().then(migrarMeta).catch(()=>{});
   if(vista&&verCmp(VERSION,vista)>0)setTimeout(()=>verNovedades(vista),600);
   buscarVersion();
 })();

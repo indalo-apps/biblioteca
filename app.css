@@ -84,6 +84,19 @@ svg.ic{width:1.35em;height:1.35em;fill:none;stroke:currentColor;stroke-width:1.9
 #estante.lista .lib-t b{display:block;font-size:.98rem;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 #estante.lista .lib-t small{display:block;color:var(--mut);font-size:.85rem}
 #estante.lista .lib-i{margin:0;flex:none}
+/* dato del orden elegido (2.6): en la cuadrícula, bajo la portada; en la lista, bajo el autor */
+.lib-od{color:var(--mut);font-size:.8rem;line-height:1.25;margin-top:-.15rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#estante.lista .lib-od{display:none}
+#estante.lista .lib-t small.lib-o{font-size:.8rem;margin-top:.1rem}
+#estante:not(.lista) .lib-o{display:none}
+/* «Ordenar y ver»: lista de órdenes por grupos, con ✓ en el elegido (no solo color) */
+.ord-g{display:flex;flex-direction:column;margin:.2rem 0 .7rem;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+.ord-g .hint{padding:.45rem .8rem .2rem;font-size:.8rem;text-transform:uppercase;letter-spacing:.04em}
+.ord-b{display:flex;align-items:center;gap:.55rem;min-height:44px;padding:0 .8rem;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.ord-b .ord-v{width:1.1em;flex:none;font-weight:700;color:var(--ac);visibility:hidden}
+.ord-b[aria-pressed=true]{font-weight:700}
+.ord-b[aria-pressed=true] .ord-v{visibility:visible}
+.ord-b:focus-visible{outline:3px solid var(--ac);outline-offset:-3px}
 #estante.lista .n-sub{margin-right:0}
 .barra-p{height:4px;background:var(--line);border-radius:2px;margin-top:.35rem;overflow:hidden}
 .barra-p i{display:block;height:100%;background:var(--ac)}

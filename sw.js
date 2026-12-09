@@ -2,8 +2,8 @@
 // Service worker de Biblioteca: permite usarla sin conexión.
 // CACHE y PRECACHE los escribe «node herramientas/sellar.js» a partir del contenido de los archivos:
 // al cambiar algo cambia el nombre de la caché y se borra la anterior.
-const CACHE = "biblioteca-2.5.3-93cf371c";
-const PRECACHE = ["./","index.html","app.css?r=927c0437","jszip.min.js?r=927c0437","epub.js?r=927c0437","lector.js?r=927c0437","resumen.js?r=927c0437","app.js?r=927c0437","tarjeta.js?r=927c0437","notas.js?r=927c0437","paneles.js?r=927c0437","nube.js?r=927c0437","manifest.webmanifest","apple-touch-icon.png","icon-192.png","icon-512.png","icon-152.png","icon-167.png","icon-maskable-512.png","favicon-32.png"];
+const CACHE = "biblioteca-2.6-21871ff5";
+const PRECACHE = ["./","index.html","app.css?r=3fc7d9aa","jszip.min.js?r=3fc7d9aa","epub.js?r=3fc7d9aa","lector.js?r=3fc7d9aa","resumen.js?r=3fc7d9aa","orden.js?r=3fc7d9aa","app.js?r=3fc7d9aa","tarjeta.js?r=3fc7d9aa","notas.js?r=3fc7d9aa","paneles.js?r=3fc7d9aa","nube.js?r=3fc7d9aa","manifest.webmanifest","apple-touch-icon.png","icon-192.png","icon-512.png","icon-152.png","icon-167.png","icon-maskable-512.png","favicon-32.png"];
 const CRITICOS = n => n === "./" || n === "index.html" || /\?r=/.test(n);
 
 self.addEventListener("install", e => {
