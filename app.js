@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.5.1",["☁️ Los libros de más de 25 MB ya se sincronizan: el servidor los guarda en partes. Ahora el límite es de 95 MB por libro."]],
   ["2.5",["📜 Desplazamiento continuo, como en Libros: en Aa › «Al leer» elige «Desplazamiento continuo» y el capítulo se lee bajando con el dedo, sin pasar páginas. Al final de cada capítulo, un botón te lleva al siguiente. Se subraya igual: mantén el dedo sobre una palabra y arrastra, o con «Subrayar»."]],
   ["2.4.1",["🖼️ Arreglado: en el iPhone, alguna portada salía rota (con un «?») después de sincronizar. Ahora las portadas se guardan de otra forma y las que estaban rotas se rehacen solas desde el libro."]],
   ["2.4",["☁️ Sincronizar entre dispositivos: en Ajustes conecta tu iPhone, tu iPad y tu Mac con la misma clave y tendrás en todos los mismos libros, subrayados, notas y la página por la que vas. Se guarda solo, en tu propio servidor.","🤝 No se pisa nada: si cambias algo en dos dispositivos a la vez, se juntan los cambios, gana la nota más reciente y lo que borras se borra en todos. Si quitas un libro, se quita también en los demás."]],

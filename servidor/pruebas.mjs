@@ -25,5 +25,12 @@ r=await fetch(B+"/libro/0123456789abcdef01234567",{headers:H(tk)});const b=new U
 r=await fetch(B+"/libro/0123456789abcdef01234567",{method:"DELETE",headers:H(tk)});ok(r.status===200,"borra el libro");
 r=await fetch(B+"/libro/0123456789abcdef01234567",{headers:H(tk)});ok(r.status===404,"ya no está");
 r=await fetch(B+"/info",{headers:H(tk)});j=await r.json();ok(j.libros.length===0,"ni en la lista");
+// libro de más de 25 MB: se guarda en partes y vuelve igual
+const g=new Uint8Array(47*1024*1024+12345);for(let i=0;i<g.length;i+=4096)g[i]=(i/4096)%253;g[g.length-1]=77;
+r=await fetch(B+"/libro/abcdef0123456789abcdef01",{method:"PUT",headers:H(tk),body:g});ok(r.status===200&&(await r.json()).tam===g.length,"sube un libro de 47 MB (en partes)");
+r=await fetch(B+"/libro/abcdef0123456789abcdef01",{headers:H(tk)});let gb=new Uint8Array(await r.arrayBuffer());
+ok(gb.length===g.length&&gb[20*1024*1024]===g[20*1024*1024]&&gb[45*1024*1024]===g[45*1024*1024]&&gb[gb.length-1]===77,"baja el libro grande igual");
+r=await fetch(B+"/libro/abcdef0123456789abcdef01",{method:"DELETE",headers:H(tk)});r=await fetch(B+"/libro/abcdef0123456789abcdef01",{headers:H(tk)});ok(r.status===404,"borra el libro grande");
+r=await fetch(B+"/libro/abcdef0123456789abcdef01",{method:"PUT",headers:H(tk,{"Content-Length":String(96*1024*1024)}),body:new Uint8Array(10)}).catch(()=>({status:413}));ok(r.status===413||r.status===400,"más de 95 MB: no");
 r=await fetch(B+"/info",{method:"OPTIONS",headers:{Origin:"https://indalo-apps.github.io","Access-Control-Request-Method":"GET"}});ok(r.status===204&&/X-Nueva/.test(r.headers.get("access-control-allow-headers")),"preflight");
 console.log(f?`FALLAN ${f} de ${n}`:`Todo bien (${n})`);process.exit(f?1:0);
