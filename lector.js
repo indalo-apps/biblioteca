@@ -21,6 +21,9 @@ class Lector{
     this.pag=0;this.trans=0;this.npag=1;this.W=300;this.H=500;this.gap=40;this.stride=340;this.vl=0;
     this.modo="off";this.color="amarillo";this.marcas=[];this.pref={fs:20,fuente:"serif",lh:1,margen:1,justificar:false};
     this.cc=null;this.pt=null;this.g=null;this.at=null;this.cargando=false;this.off=0;this.idioma="es";
+    this.busca=null;this.salto=null;
+    // sin la API de resaltado (iOS < 17.2, navegadores antiguos) se pinta con cajas debajo del texto
+    this.simple=!(window.CSS&&CSS.highlights&&window.Highlight);
     const v=this.view;
     v.addEventListener("pointerdown",e=>this.abajo(e));
     v.addEventListener("pointermove",e=>this.mueve(e));
@@ -56,6 +59,7 @@ class Lector{
   maqueta(){
     this.medidas();
     const c=this.cols.style;
+    const capa=this.cols.querySelector(".capa-m");if(capa)capa.innerHTML="";
     c.transition="none";c.width=this.W+"px";c.height=this.H+"px";c.columnWidth=this.W+"px";c.columnGap=this.gap+"px";
     c.setProperty("--vh",Math.floor(this.H*0.92)+"px");c.setProperty("--vw",this.W+"px");
     this.cols.style.transform="translateX(0)";this.trans=0;
@@ -199,13 +203,26 @@ class Lector{
     this.pintar();
   }
   pintar(borrador){
-    if(!(window.CSS&&CSS.highlights&&window.Highlight))return;
-    const por={};COLORES.forEach(c=>{por[c.id]=[]});por.borrar=[];
+    if(!this.T)return;
+    const por={};COLORES.forEach(c=>{por[c.id]=[]});por.borrar=[];por.busca=[];
     this.marcas.forEach(m=>{if(m._i!=null&&m._f>m._i)(por[m.color]||por.amarillo).push(this.rangoOff(m._i,m._f))});
     if(borrador&&borrador.fin>borrador.ini)(borrador.borrar?por.borrar:(por[borrador.color]||por.amarillo)).push(this.rangoOff(borrador.ini,borrador.fin));
+    if(this.busca&&this.busca.cap===this.cap&&this.busca.fin>this.busca.ini)por.busca.push(this.rangoOff(this.busca.ini,this.busca.fin));
+    if(this.simple)return this.pintarSimple(por);
     Object.keys(por).forEach(k=>{if(por[k].length)CSS.highlights.set("m-"+k,new Highlight(...por[k]));else CSS.highlights.delete("m-"+k)});
   }
-  limpiarPintura(){if(window.CSS&&CSS.highlights)["borrar",...COLORES.map(c=>c.id)].forEach(k=>CSS.highlights.delete("m-"+k))}
+  pintarSimple(por){ // cajas de color detrás del texto, en una capa dentro del propio bloque de columnas
+    let capa=this.cols.querySelector(".capa-m");
+    if(!capa){capa=document.createElement("div");capa.className="capa-m";capa.setAttribute("aria-hidden","true");this.cols.appendChild(capa)}
+    const b=this.cols.getBoundingClientRect(),h=[];
+    Object.keys(por).forEach(k=>por[k].forEach(r=>{for(const q of r.getClientRects()){if(q.width<1)continue;
+      h.push(`<i class="hm hm-${k}" style="left:${(q.left-b.left).toFixed(1)}px;top:${(q.top-b.top).toFixed(1)}px;width:${q.width.toFixed(1)}px;height:${q.height.toFixed(1)}px"></i>`)}}));
+    capa.innerHTML=h.join("");
+  }
+  limpiarPintura(){
+    if(window.CSS&&CSS.highlights)["borrar","busca",...COLORES.map(c=>c.id)].forEach(k=>CSS.highlights.delete("m-"+k));
+    const capa=this.cols.querySelector(".capa-m");if(capa)capa.remove();
+  }
   marcaEn(off){return this.marcas.find(m=>m._i!=null&&off>=m._i&&off<m._f)||null}
 
   /* ---------- palabra más cercana al dedo ---------- */
@@ -223,30 +240,53 @@ class Lector{
       if(d<md){md=d;mejor=f.i}}}
     return mejor==null?null:{i:mejor,d:Math.sqrt(md)};
   }
-  dentro(x,y){ // ¿hay una palabra justo bajo el dedo (a menos de 14 px)?
-    const h=this.cercano(x,y);return h&&h.d<=14?h:null;
+  dentro(x,y,max=14){ // ¿hay una palabra justo bajo el dedo (a menos de 14 px)?
+    const h=this.cercano(x,y);return h&&h.d<=max?h:null;
   }
 
   /* ---------- el dedo ---------- */
+  /* Gestos:
+     - modo lectura: toque a los lados = pasar; toque en el centro = barras; deslizar = la página sigue al dedo;
+       mantener el dedo ~0,4 s sobre una palabra y arrastrar = subrayar con el último color (sin entrar en el modo);
+     - modo Subrayar o Borrar: arrastrar marca palabra a palabra; en el borde se pasa de página (y de capítulo). */
   abajo(e){
     if(e.button>0||this.cargando||!this.tok)return;
     try{this.view.setPointerCapture(e.pointerId)}catch(_){}
     this.vl=this.view.getBoundingClientRect().left;
     this.giros=0;
-    this.g={x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,mov:false,a:null,sel:null,id:e.pointerId};
-    if(this.modo!=="off"){const h=this.cercano(e.clientX,e.clientY);if(h&&h.d<110)this.g.a=h.i}
+    const g=this.g={x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,t0:Date.now(),mov:false,a:null,sel:null,id:e.pointerId,m:this.modo,partes:[],arr:false,vert:false,largo:false};
+    if(g.m!=="off"){const h=this.cercano(e.clientX,e.clientY);if(h&&h.d<110)g.a=h.i}
+    else{
+      const h=this.dentro(e.clientX,e.clientY,22);
+      const el=document.elementFromPoint(e.clientX,e.clientY);
+      if(h&&!(el&&el.closest&&el.closest("a")))g.lt=setTimeout(()=>{
+        if(this.g!==g||g.mov||this.cargando)return;
+        g.m="sub";g.largo=true;g.a=h.i;g.mov=true;this.actualizaSel();
+        try{navigator.vibrate&&navigator.vibrate(8)}catch(_){}
+        if(this.cb.largo)this.cb.largo();
+      },380);
+    }
     if(e.pointerType!=="mouse")e.preventDefault();
   }
   mueve(e){
     const g=this.g;if(!g||e.pointerId!==g.id)return;
     g.x=e.clientX;g.y=e.clientY;
-    if(!g.mov&&Math.hypot(g.x-g.x0,g.y-g.y0)>9)g.mov=true;
-    if(this.modo!=="off"&&g.mov&&g.a!=null){this.actualizaSel();this.vigilaBorde()}
+    const dx=g.x-g.x0,dy=g.y-g.y0;
+    if(!g.mov&&Math.hypot(dx,dy)>9){g.mov=true;clearTimeout(g.lt)}
+    if(this.cargando||this.salto)return;
+    if(g.m!=="off"){if(g.mov&&g.a!=null){this.actualizaSel();this.vigilaBorde()}return}
+    if(!g.mov||g.vert)return;
+    if(!g.arr){if(Math.abs(dx)>Math.abs(dy)*1.1)g.arr=true;else{g.vert=true;return}}
+    // la página sigue al dedo; en el principio y el final del libro, con resistencia
+    let d=dx;const n=this.libro.spine.length;
+    if((d>0&&this.pag===0)||(d<0&&this.pag>=this.npag-1))d*=(d>0?this.cap<=0:this.cap>=n-1)?0.25:0.5;
+    const c=this.cols.style;c.transition="none";c.transform="translateX("+(-this.pag*this.stride+d)+"px)";
   }
   actualizaSel(){
-    const g=this.g,h=this.cercano(g.x,g.y);if(!h||!this.tok)return;
+    const g=this.g;if(!g||g.a==null||!this.tok||!this.tok.len)return;
+    const h=this.cercano(g.x,g.y);if(!h)return;
     const i0=Math.min(g.a,h.i),i1=Math.max(g.a,h.i);g.sel=[i0,i1];
-    this.pintar({ini:this.tok.s[i0],fin:this.tok.e[i1],color:this.color,borrar:this.modo==="borrar"});
+    this.pintar({ini:this.tok.s[i0],fin:this.tok.e[i1],color:this.color,borrar:g.m==="borrar"});
   }
   vigilaBorde(){
     const g=this.g;if(!g)return;const r=this.view.getBoundingClientRect();
@@ -258,28 +298,55 @@ class Lector{
       this.at=null;const g2=this.g;if(!g2||g2.a==null)return;
       const r2=this.view.getBoundingClientRect();const d2=g2.x>r2.right-26?1:(g2.x<r2.left+26?-1:0);
       if(d2!==d)return;
-      if(d>0&&this.pag<this.npag-1){this.pag++;this.mover(true)}else if(d<0&&this.pag>0){this.pag--;this.mover(true)}else return;
+      let ok=false;
+      if(d>0&&this.pag<this.npag-1){this.pag++;this.mover(true);ok=true}
+      else if(d<0&&this.pag>0){this.pag--;this.mover(true);ok=true}
+      else if(d>0?this.cap+1<this.libro.spine.length:this.cap>0)ok=await this.cruzarCap(d,g2);
+      if(!ok)return;
       this.giros=(this.giros||0)+1;
       await new Promise(r=>setTimeout(r,230));
-      this.emitir();if(this.g){this.actualizaSel();this.vigilaBorde()}
+      this.emitir();if(this.g===g2){this.actualizaSel();this.vigilaBorde()}
     },espera);
   }
-  cancela(){clearTimeout(this.at);this.at=null;this.g=null;this.pintar()}
+  // Subrayar a través del final (o el principio) del capítulo: se guarda lo marcado hasta el borde y se sigue en el capítulo de al lado
+  async cruzarCap(d,g){
+    const p=(async()=>{
+      const n=this.tok.len;
+      if(n&&g.a!=null&&this.cb.aplicar){
+        const ini=d>0?this.tok.s[g.a]:this.tok.s[0],fin=d>0?this.tok.e[n-1]:this.tok.e[g.a];
+        const r=await this.cb.aplicar(this.cap,ini,fin,g.m==="borrar"?null:this.color,{silencio:true});
+        if(r)g.partes.push(r);
+      }
+      g.sel=null;
+      if(!(await this.irACap(this.cap+d,d>0?"ini":"fin")))return false;
+      if(!this.tok.len){g.a=null;return (d>0?this.cap+1<this.libro.spine.length:this.cap>0)?this.cruzarCap(d,g):true}
+      g.a=d>0?0:this.tok.len-1;
+      return true;
+    })();
+    this.salto=p;
+    try{return await p}finally{this.salto=null}
+  }
+  cancela(){const g=this.g;if(g)clearTimeout(g.lt);clearTimeout(this.at);this.at=null;this.g=null;if(g&&g.arr)this.mover(true);this.pintar()}
   async arriba(e){
     const g=this.g;if(!g||e.pointerId!==g.id)return;
-    clearTimeout(this.at);this.at=null;this.g=null;
+    clearTimeout(this.at);this.at=null;clearTimeout(g.lt);
+    if(this.salto){try{await this.salto}catch(_){}}
+    if(this.g===g)this.g=null;
     try{this.view.releasePointerCapture(e.pointerId)}catch(_){}
     const x=e.clientX,y=e.clientY,dx=x-g.x0,dy=y-g.y0;
     // Subrayar o borrar con el dedo
-    if(this.modo!=="off"&&g.mov&&g.sel){
+    if(g.m!=="off"&&g.mov&&g.sel&&g.a!=null){
       const ini=this.tok.s[g.sel[0]],fin=this.tok.e[g.sel[1]];
-      if(this.cb.aplicar)this.cb.aplicar(this.cap,ini,fin,this.modo==="borrar"?null:this.color);
+      if(this.cb.aplicar)await this.cb.aplicar(this.cap,ini,fin,g.m==="borrar"?null:this.color,{antes:g.partes});
       this.pintar();return;
     }
-    if(this.modo!=="off"&&g.mov){this.pintar();return}
-    // Un toque o un deslizamiento en modo lectura
-    if(g.mov&&this.modo==="off"){
-      if(Math.abs(dx)>42&&Math.abs(dx)>Math.abs(dy)*1.4){if(dx<0)this.sig();else this.ant()}
+    if(g.m!=="off"&&(g.mov||g.largo)){if(g.partes.length&&this.cb.aviso)this.cb.aviso(g.partes,g.m==="borrar");this.pintar();return}
+    // La página iba detrás del dedo: se pasa si se ha deslizado lo bastante (o rápido)
+    if(g.arr){
+      const v=dx/Math.max(1,Date.now()-g.t0);
+      if(dx<-42||(dx<-14&&v<-0.35)){if(!(await this.sig()))this.mover(true)}
+      else if(dx>42||(dx>14&&v>0.35)){if(!(await this.ant()))this.mover(true)}
+      else this.mover(true);
       return;
     }
     if(g.mov)return;

@@ -9,7 +9,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-version" content="1.0.1">
+<meta name="app-version" content="1.1">
 <meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121214" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -38,7 +38,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Biblioteca: un libro abierto con una frase subrayada en amarillo">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="app.css?r=8380f8f0">
+<link rel="stylesheet" href="app.css?r=16e6ab83">
 </head>
 <body>
 <div id="barra-act" hidden role="status">Actualizando a la versión nueva…</div>
@@ -53,6 +53,12 @@
     </div>
   </header>
   <div id="aviso-inst"></div>
+  <div id="aviso-copia"></div>
+  <div id="herr" hidden>
+    <input type="search" id="b-buscar" placeholder="Buscar por título o autor" aria-label="Buscar en la biblioteca" autocomplete="off">
+    <select id="b-orden" aria-label="Ordenar los libros"><option value="ultimo">Recientes</option><option value="titulo">Título</option><option value="autor">Autor</option><option value="prog">Lo que llevo leído</option></select>
+  </div>
+  <div id="b-cols" class="chips" role="group" aria-label="Colecciones" hidden></div>
   <div id="estante"></div>
 </main>
 
@@ -64,17 +70,24 @@
     <div id="lt-run-top" aria-hidden="true"></div>
     <div id="lt-view"><div id="lt-cols"></div></div>
     <div id="lt-run-bot" aria-hidden="true"></div>
+    <div id="lt-cinta" aria-hidden="true" hidden></div>
   </div>
+  <div id="lt-volver" hidden><button class="btn" data-a="volver"><span data-i="atras"></span><span>Volver a donde estaba</span></button><button class="btn icono" data-a="volver-x" aria-label="Quitar el botón Volver">✕</button></div>
   <header id="lt-top">
     <button class="btn icono" data-a="salir" aria-label="Volver a la biblioteca"><span data-i="atras"></span></button>
     <div id="lt-titulo"></div>
+    <button class="btn icono" data-a="marcador" aria-label="Marcapáginas en esta página" aria-pressed="false"><span data-i="marcador"></span></button>
     <button class="btn icono" data-a="resumen" aria-label="Resumen de subrayados"><span data-i="resumen"></span></button>
   </header>
   <footer id="lt-bot">
     <div class="b-normal">
-      <button class="btn lt" data-a="indice"><span data-i="lista"></span><span>Contenido</span></button>
-      <button class="btn lt" data-a="subrayar"><span data-i="lapiz"></span><span>Subrayar</span></button>
-      <button class="btn lt" data-a="aa"><span data-i="aa"></span><span>Texto</span></button>
+      <div class="prog-fila"><input type="range" id="lt-prog" min="0" max="1000" step="1" value="0" aria-label="Posición en el libro"><span id="lt-prog-t" aria-hidden="true"></span></div>
+      <div class="b-btns">
+        <button class="btn lt" data-a="indice"><span data-i="lista"></span><span>Contenido</span></button>
+        <button class="btn lt" data-a="buscar"><span data-i="lupa"></span><span>Buscar</span></button>
+        <button class="btn lt" data-a="subrayar"><span data-i="lapiz"></span><span>Subrayar</span></button>
+        <button class="btn lt" data-a="aa"><span data-i="aa"></span><span>Texto</span></button>
+      </div>
     </div>
     <div class="b-marcando">
       <div class="colores" role="radiogroup" aria-label="Qué hace el dedo"></div>
@@ -92,10 +105,10 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="imprimir" aria-hidden="true"></div>
 
-<script src="jszip.min.js?r=8380f8f0"></script>
-<script src="epub.js?r=8380f8f0"></script>
-<script src="lector.js?r=8380f8f0"></script>
-<script src="resumen.js?r=8380f8f0"></script>
-<script src="app.js?r=8380f8f0"></script>
+<script src="jszip.min.js?r=16e6ab83"></script>
+<script src="epub.js?r=16e6ab83"></script>
+<script src="lector.js?r=16e6ab83"></script>
+<script src="resumen.js?r=16e6ab83"></script>
+<script src="app.js?r=16e6ab83"></script>
 </body>
 </html>

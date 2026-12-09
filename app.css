@@ -137,11 +137,15 @@ label.lab{display:block;font-weight:600;margin:.8rem 0 .3rem}
 #lt-bot{bottom:0;padding:6px max(.5rem,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 6px) max(.5rem,env(safe-area-inset-left));transform:translateY(110%);opacity:0;pointer-events:none}
 #lector.chrome #lt-top,#lector.chrome #lt-bot,#lector.marcando #lt-bot{transform:none;opacity:1;pointer-events:auto}
 #lector.marcando #lt-top{transform:translateY(-110%);opacity:0;pointer-events:none}
-.b-normal{display:flex;justify-content:space-around;gap:.4rem}
+.b-normal{display:flex;flex-direction:column;gap:.1rem}
+.b-btns{display:flex;justify-content:space-around;gap:.2rem}
+.prog-fila{display:flex;align-items:center;gap:.6rem;padding:0 .4rem}
+#lt-prog{flex:1;min-width:0;height:44px;accent-color:var(--ac);margin:0;cursor:pointer}
+#lt-prog-t{flex:none;width:5.6em;font-size:.8rem;color:var(--mut);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .b-marcando{display:none}
 #lector.marcando .b-normal{display:none}
 #lector.marcando .b-marcando{display:block}
-.btn.lt{flex-direction:column;gap:.15em;border:0;background:none;font-size:.78rem;min-width:64px;padding:.2em .6em;font-weight:600}
+.btn.lt{flex-direction:column;gap:.15em;border:0;background:none;font-size:.78rem;min-width:60px;padding:.2em .4em;font-weight:600}
 .btn.lt.primario{background:var(--ac);color:var(--acf);flex-direction:row;font-size:.95rem;padding:0 1.4em;border-radius:22px}
 .btn.lt[aria-pressed=true]{color:var(--ac)}
 .b-fila{display:flex;justify-content:space-between;align-items:center;gap:.4rem;margin-top:.2rem}
@@ -204,4 +208,52 @@ label.lab{display:block;font-weight:600;margin:.8rem 0 .3rem}
   #imprimir .rd-n{margin:2pt 0 8pt 14pt;font-size:11pt}
   @page{size:A4;margin:2.5cm}
 }
+/* ---------- 1.1 ---------- */
+/* subrayados pintados con cajas cuando el navegador no tiene la API de resaltado */
+#lt-cols .capa-m{position:absolute;left:0;top:0;width:0;height:0;z-index:-1;pointer-events:none}
+#lt-cols .hm{position:absolute;border-radius:2px}
+.hm-amarillo{background:rgba(255,213,74,.62)}.hm-verde{background:rgba(108,192,122,.5)}.hm-rosa{background:rgba(255,143,177,.52)}.hm-azul{background:rgba(111,177,255,.5)}
+.hm-linea{border-bottom:3px solid #d9534f}.hm-borrar{background:rgba(220,60,60,.35)}.hm-busca{background:rgba(255,150,40,.45);border-bottom:2px dotted var(--lfg)}
+::highlight(m-busca){background-color:rgba(255,150,40,.5);text-decoration:underline dotted;text-decoration-thickness:2px;color:inherit}
+#lector[data-lt=gris] ::highlight(m-busca),#lector[data-lt=noche] ::highlight(m-busca){background-color:rgba(255,150,40,.45);color:#fff}
+/* marcapáginas: cinta en la esquina de la página */
+#lt-cinta{position:absolute;top:0;right:calc(env(safe-area-inset-right) + 18px);width:16px;height:30px;background:var(--ac);clip-path:polygon(0 0,100% 0,100% 100%,50% 74%,0 100%);pointer-events:none}
+#lector[data-lt=noche] #lt-cinta,#lector[data-lt=gris] #lt-cinta{background:#e58b82}
+/* volver tras un salto */
+#lt-volver{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 34px);z-index:4;display:flex;gap:2px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:24px;box-shadow:0 4px 16px rgba(0,0,0,.22);padding:2px;white-space:nowrap}
+#lt-volver .btn{border:0;background:none;border-radius:22px;font-size:.9rem}
+#lector.chrome #lt-volver,#lector.marcando #lt-volver{display:none}
+/* hojas: nota al pie, búsqueda, colecciones */
+.nota-t{font-family:"New York",Georgia,serif;font-size:1.05rem;line-height:1.5;max-height:50dvh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:.7rem .9rem}
+.busca-f{display:flex;gap:.5rem}
+.busca-f input{flex:1;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:.5rem .8rem}
+.lista-m mark{background:rgba(255,150,40,.45);color:inherit;border-bottom:2px dotted currentColor}
+.lista-m .acc{display:flex;align-items:center}
+.lista-m .acc .fila-m{flex:1}
+.dic{margin-top:.6rem}
+/* biblioteca: buscar, ordenar y colecciones */
+#herr{display:flex;gap:.5rem;margin:.2rem 0 .5rem}
+#herr input{flex:1;min-width:0;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:.4rem .8rem}
+#herr select{min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0 .6rem;max-width:45%}
+.chips{display:flex;gap:.4rem;overflow-x:auto;padding:.1rem 0 .5rem;scrollbar-width:none}
+.chips button{flex:none;min-height:44px;border:1px solid var(--line);border-radius:22px;background:var(--card);padding:0 1em;cursor:pointer;font-weight:600}
+.chips button[aria-pressed=true]{background:var(--ac);color:var(--acf);border-color:var(--ac)}
+.chips button[aria-pressed=true]:before{content:"✓ "}
+.aviso{display:flex;gap:.7rem;align-items:center;background:var(--ac2);border:1px solid var(--line);border-radius:14px;padding:.6rem .7rem;margin:.4rem 0 .8rem}
+.aviso div{flex:1;font-size:.92rem;line-height:1.3}
+.aviso .x{background:none;border:0;width:44px;height:44px;font-size:1.6rem;color:inherit;cursor:pointer;flex:none}
+.lib-i .n-sub{font-weight:600}
+.col-l label{display:flex;align-items:center;gap:.6rem;min-height:44px;font-weight:600}
+.col-l input[type=checkbox]{width:24px;height:24px;accent-color:var(--ac)}
+/* resumen: tipos, retocar */
+.tipos{display:flex;flex-wrap:wrap;gap:.2rem .9rem}
+.tipos label{display:flex;align-items:center;gap:.45rem;min-height:44px;font-weight:600;cursor:pointer}
+.tipos input,.opc input[type=checkbox]{width:24px;height:24px;accent-color:var(--ac)}
+.cita-f .btn{min-height:44px;font-size:.9rem;padding:0 .8em}
+.cita textarea.ret{font-family:"New York",Georgia,serif;font-size:1.02rem;border-left:4px solid var(--c,#bbb)}
+.cita .retocado{font-style:italic}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+#lt-top [data-a=marcador][aria-pressed=true] svg{fill:currentColor}
+.opc>label.cita-f{flex-wrap:nowrap;align-items:center}
+.aviso{flex-wrap:wrap}.aviso div{flex:1 1 11rem}
+.aviso{position:relative;padding-right:48px}.aviso .x{position:absolute;top:2px;right:2px}

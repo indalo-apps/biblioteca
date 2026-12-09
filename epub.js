@@ -112,6 +112,9 @@ async function capitulo(libro,i,conImg){
       const el=document.createElement(e==="center"?"div":e);
       const id=at(n,"id")||(e==="a"?at(n,"name"):"");if(id)el.id=id;
       if(e==="a"){
+        // llamada a nota al pie (EPUB 3: epub:type="noteref"; ARIA: role="doc-noteref"). Es un atributo: no cambia el texto (LIMPIEZA sigue igual)
+        const ty=(at(n,"epub:type")+" "+(n.getAttributeNS&&n.getAttributeNS("http://www.idpf.org/2007/ops","type")||"")+" "+at(n,"role")).toLowerCase();
+        if(/noteref/.test(ty))el.dataset.nota="1";
         const h=at(n,"href");
         if(h){if(/^[a-z][a-z0-9+.-]*:/i.test(h))el.dataset.ext=h;else{const [r,f]=h.split("#");el.dataset.ruta=r?unir(m.href,r):m.href;el.dataset.frag=dec(f||"")}}
       }
@@ -161,5 +164,5 @@ async function importar(datos,alProgreso){
   return {libro,meta:libro.meta,longs,toc:libro.toc.map(({label,cap,off,nivel})=>({label,cap,off:off||0,nivel})),limpieza:LIMPIEZA};
 }
 
-return {abrir,capitulo,portada,textoNodos,importar,LIMPIEZA};
+return {abrir,capitulo,portada,textoNodos,posicionDeId,importar,LIMPIEZA};
 })();

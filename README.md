@@ -7,13 +7,15 @@ Lector de libros EPUB para el iPhone, hecho como app web instalable (PWA). Sirve
 ## Qué hace
 
 - Importa EPUB sin DRM; todo queda en el dispositivo (no se sube nada).
-- Páginas como en Libros: pasar con un toque a los lados o deslizando; recuerda dónde ibas.
-- Subrayar: se activa «Subrayar», se elige color (Importante, Idea, Duda, Dato, Subrayado) y se arrastra el dedo por el texto. Palabra a palabra, sin selección nativa ni menú. Goma para quitar; tocar un subrayado abre su nota.
-- Resumen: agrupa lo subrayado por apartados del índice (o por color), con notas, y se exporta a Word (.docx), Markdown, texto o PDF (imprimir).
-- Copia de seguridad de los subrayados en un archivo JSON.
+- Páginas como en Libros: pasar con un toque a los lados o deslizando (la página sigue al dedo); recuerda dónde ibas.
+- Subrayar sin menús: **mantener el dedo sobre una palabra y arrastrar** (con el último color), o activar «Subrayar», elegir color (Importante, Idea, Duda, Dato, Subrayado) y arrastrar. Palabra a palabra, sin selección nativa. Se puede seguir de una página a otra y de un capítulo al siguiente. Goma para quitar; tocar un subrayado abre su nota y, si es una palabra, el botón de diccionario (RAE).
+- Notas al pie en una ventanita; botón «Volver a donde estaba» tras cualquier salto; marcapáginas; búsqueda en el libro (sin tildes ni mayúsculas); barra para moverse por todo el libro y páginas que quedan en el capítulo.
+- Resumen: agrupa lo subrayado por apartados del índice (o por tipo), con notas, retoques del texto de cada cita, ubicación (apartado y %) y elección de tipos; se exporta a Word (.docx), Markdown, texto o PDF (imprimir).
+- Biblioteca con búsqueda, orden y colecciones. Al quitar un libro se pueden guardar sus subrayados: vuelven solos al añadir el mismo libro.
+- Copia de seguridad de los subrayados (JSON) o completa con los libros (ZIP), con recordatorio si la última copia es vieja.
 - Funciona sin conexión y se actualiza sola.
 
-Requiere iOS 17.2 o más (usa la API de resaltado CSS).
+Usa la API de resaltado CSS (iOS 17.2 o más); en navegadores sin ella, los subrayados se pintan con cajas detrás del texto.
 
 ## Sacar una versión nueva
 
@@ -28,7 +30,9 @@ Carlos Moreno Otto.
 
 ## Fuentes
 
-[JSZip](https://stuk.github.io/jszip/) 3.10.1 (MIT), para leer y escribir archivos zip (EPUB y .docx).
+[JSZip](https://stuk.github.io/jszip/) 3.10.1 (MIT), para leer y escribir archivos zip (EPUB, .docx y copias).
+
+El botón de diccionario abre el *Diccionario de la lengua española* de la RAE (dle.rae.es), o Wiktionary para libros en otros idiomas.
 
 ## Licencia
 

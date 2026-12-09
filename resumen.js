@@ -6,9 +6,12 @@ const fechaLarga=d=>new Date(d||Date.now()).toLocaleDateString("es-ES",{day:"num
 
 /* Modelo: lo que lleva el documento, ya ordenado en el orden del libro y agrupado por apartados del índice. */
 function modelo(libro,marcas,o){
-  o=Object.assign({agrupar:"capitulos",notas:true,etiquetas:null,intro:"",titulo:""},o||{});
+  o=Object.assign({agrupar:"capitulos",notas:true,etiquetas:null,intro:"",titulo:"",ubicacion:false,excluir:[]},o||{});
+  const exc=new Set(o.excluir||[]),vale=m=>m.incluir!==false&&!exc.has(m.color);
+  const cum=[];let tot=0;(libro.longs||[]).forEach(n=>{cum.push(tot);tot+=n});
+  const pct=m=>tot?Math.min(100,Math.round(100*((cum[m.cap]||0)+m.ini)/tot)):null;
   const toc=(libro.toc||[]).map((t,k)=>({...t,k})).sort((a,b)=>a.cap-b.cap||a.off-b.off||a.k-b.k);
-  const ms=marcas.filter(m=>(o.todos||m.incluir!==false)&&m.texto).sort((a,b)=>a.cap-b.cap||a.ini-b.ini);
+  const ms=marcas.filter(m=>(o.todos||vale(m))&&m.texto).sort((a,b)=>a.cap-b.cap||a.ini-b.ini);
   const usados=new Set(ms.map(m=>m.color));
   const etiquetas=o.etiquetas==null?usados.size>1:o.etiquetas;
   const entrada=m=>{let r=null;for(const t of toc){if(t.cap<m.cap||(t.cap===m.cap&&t.off<=m.ini))r=t;else break}return r};
@@ -17,7 +20,9 @@ function modelo(libro,marcas,o){
     for(let j=i-1;j>=0&&nivel>0;j--){if(toc[j].nivel<nivel){c.unshift(toc[j]);nivel=toc[j].nivel}}
     return c;
   };
-  const item=(m,t)=>({id:m.id,incl:m.incluir!==false,texto:m.texto,nota:o.notas?(m.nota||""):"",color:m.color,etiqueta:etiquetas?etiquetaDe(m.color):"",donde:t?t.label:""});
+  // ubic: dónde está la cita. Agrupando por tipo, el apartado (la cabecera no lo dice); con «ubicación», además el % del libro
+  const item=(m,t)=>{const p=pct(m);let ubic=o.agrupar==="colores"&&t?t.label:"";if(o.ubicacion&&p!=null)ubic=(ubic?ubic+" · ":"")+p+" %";
+    return {id:m.id,incl:vale(m),marcado:m.incluir!==false,tipoFuera:exc.has(m.color),texto:m.textoRes||m.texto,retocado:!!m.textoRes,nota:o.notas?(m.nota||""):"",color:m.color,etiqueta:etiquetas?etiquetaDe(m.color):"",donde:t?t.label:"",ubic}};
   const secciones=[];
   if(o.agrupar==="colores"){
     COLORES.forEach(c=>{const l=ms.filter(m=>m.color===c.id);if(l.length)secciones.push({cabeceras:[{texto:c.nombre,nivel:0}],items:l.map(m=>item(m,entrada(m)))})});
@@ -30,7 +35,7 @@ function modelo(libro,marcas,o){
         const heads=[];ch.forEach((x,j)=>{if(!prev[j]||prev[j].k!==x.k)heads.push({texto:x.label,nivel:Math.min(j,2)})});
         secciones.push({cabeceras:heads,cadena:ch,items:[]});ult=clave;
       }
-      secciones[secciones.length-1].items.push(item(m,null));
+      secciones[secciones.length-1].items.push(item(m,t));
     });
   }
   return {titulo:o.titulo||libro.titulo,autor:libro.autor||"",fecha:fechaLarga(),intro:(o.intro||"").trim(),secciones,total:ms.length,etiquetas,agrupar:o.agrupar,notas:o.notas};
@@ -43,7 +48,7 @@ function aMd(M){
   M.secciones.forEach(s=>{
     s.cabeceras.forEach(h=>L.push("#".repeat(Math.min(h.nivel+2,4))+" "+h.texto));if(s.cabeceras.length)L.push("");
     s.items.forEach(it=>{
-      L.push("> «"+it.texto+"»"+(it.etiqueta?"  — *"+it.etiqueta+"*":"")+(M.agrupar==="colores"&&it.donde?" ("+it.donde+")":""));
+      L.push("> «"+it.texto+"»"+(it.etiqueta?"  — *"+it.etiqueta+"*":"")+(it.ubic?" ("+it.ubic+")":""));
       if(it.nota)L.push("","**Nota:** "+it.nota.replace(/\n/g,"  \n"));
       L.push("");
     });
@@ -55,7 +60,7 @@ function aTexto(M){
   if(M.intro)L.push(M.intro,"");
   M.secciones.forEach(s=>{
     s.cabeceras.forEach(h=>L.push((h.nivel===0?h.texto.toUpperCase():h.texto)));if(s.cabeceras.length)L.push("");
-    s.items.forEach(it=>{L.push("«"+it.texto+"»"+(it.etiqueta?" ["+it.etiqueta+"]":"")+(M.agrupar==="colores"&&it.donde?" ("+it.donde+")":""));if(it.nota)L.push("   Nota: "+it.nota);L.push("")});
+    s.items.forEach(it=>{L.push("«"+it.texto+"»"+(it.etiqueta?" ["+it.etiqueta+"]":"")+(it.ubic?" ("+it.ubic+")":""));if(it.nota)L.push("   Nota: "+it.nota);L.push("")});
   });
   return L.join("\n").replace(/\n{3,}/g,"\n\n").trim()+"\n";
 }
@@ -70,7 +75,7 @@ function aHtml(M){
   M.secciones.forEach(s=>{
     s.cabeceras.forEach(x=>{const n=Math.min(x.nivel+2,4);h+=`<h${n} class="rd-h">${he(x.texto)}</h${n}>`});
     s.items.forEach(it=>{
-      h+=`<blockquote class="rd-q">«${he(it.texto)}»${it.etiqueta?` <span class="rd-e">${he(it.etiqueta)}</span>`:""}${M.agrupar==="colores"&&it.donde?` <span class="rd-d">(${he(it.donde)})</span>`:""}</blockquote>`;
+      h+=`<blockquote class="rd-q">«${he(it.texto)}»${it.etiqueta?` <span class="rd-e">${he(it.etiqueta)}</span>`:""}${it.ubic?` <span class="rd-d">(${he(it.ubic)})</span>`:""}</blockquote>`;
       if(it.nota)h+=`<p class="rd-n"><b>Nota:</b> ${he(it.nota).replace(/\n/g,"<br>")}</p>`;
     });
   });
@@ -97,7 +102,7 @@ function docxDocumento(M){
     s.items.forEach(it=>{
       let r=run("«"+it.texto+"»");
       if(it.etiqueta)r+=run("  "+it.etiqueta,{b:1,sz:18,color:"666666",caps:1});
-      if(M.agrupar==="colores"&&it.donde)r+=run("  ("+it.donde+")",{sz:20,color:"666666"});
+      if(it.ubic)r+=run("  ("+it.ubic+")",{sz:20,color:"666666"});
       P.push(par("Cita",r));
       if(it.nota)P.push(par("Nota",run("Nota: ",{b:1})+run(it.nota)));
     });
