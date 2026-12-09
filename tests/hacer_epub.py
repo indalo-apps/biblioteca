@@ -28,12 +28,12 @@ def cap1():
     ps=parrafos(14)
     c='<h1 id="c1">Capítulo primero</h1>'
     c+="".join(f"<p>{p}</p>" for p in ps[:5])
-    c+='<p>Una nota al margen<sup><a href="notas.xhtml#n1" epub:type="noteref">1</a></sup> y un enlace <a href="https://example.com/x">externo</a>.</p>'
+    c+='<p><span class="vc">Una nota</span> al margen<sup class="nref"><a href="notas.xhtml#n1" epub:type="noteref">1</a></sup> y un enlace <a href="https://example.com/x">externo</a>.</p>'
     c+='<img src="img/figura.png" alt="Figura de prueba"/>'
     c+="".join(f"<p>{p}</p>" for p in ps[5:])
     return xhtml("Capítulo 1",c)
 def cap2():
-    c='<h1 id="c2">Capítulo segundo</h1><h2 id="s21">Primera sección</h2>'
+    c='<h1 id="c2">Capítulo segundo</h1><h2 id="s21" class="oculto" style="text-align:right;color:green;margin-left:2em;position:absolute">Primera sección</h2>'
     c+="".join(f"<p>{p}</p>" for p in parrafos(10))
     c+='<h2 id="s22">Segunda sección</h2>'
     c+="".join(f"<p>{p}</p>" for p in parrafos(12))
@@ -66,7 +66,7 @@ def hacer(ruta):
         z.writestr("META-INF/container.xml",'<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>')
         z.writestr("OEBPS/content.opf",opf); z.writestr("OEBPS/nav.xhtml",nav)
         z.writestr("OEBPS/portada.xhtml",portada); z.writestr("OEBPS/cap1.xhtml",cap1()); z.writestr("OEBPS/cap2.xhtml",cap2()); z.writestr("OEBPS/cap3.xhtml",cap3()); z.writestr("OEBPS/notas.xhtml",notas)
-        z.writestr("OEBPS/estilo.css","p{color:red;font-size:40px}")
+        z.writestr("OEBPS/estilo.css","p{color:red;font-size:40px}\nh1{text-align:center;margin-top:3em;color:blue;font-family:Comic Sans MS}\n.vc{font-variant:small-caps;font-weight:bold}\nbody{line-height:1.3}\n.oculto{display:none;position:fixed;font-size:2em}\np::before{content:\"X\"}\n@import url(http://example.com/x.css);\nsup.nref{vertical-align:super;font-size:.7em}")
         z.writestr("OEBPS/img/portada.png",png((40,80,120),"EL METODO DE VER",(600,900)))
         z.writestr("OEBPS/img/figura.png",png((120,60,40),"FIGURA",(500,300)))
 if __name__=="__main__":

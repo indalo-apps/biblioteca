@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.3",["📖 El texto se parece más al de Libros: justificado, con los títulos centrados, las sangrías, las versalitas y los tamaños que puso el editor (se puede quitar en Aa › «Respetar el estilo del libro»).","🖥️ En el ordenador las barras se esconden y salen al mover el ratón; mientras lees solo se ve el título del libro arriba y el número de página abajo. La barra de abajo ya no corta el texto.","📌 Las llamadas a notas al pie salen pequeñas, elevadas y de color. En Aa: interlineado «Muy junto» y columna «Ancha».","🔢 Si el EPUB trae la numeración de la edición impresa, abajo sale ese número de página."]],
   ["2.2",["🔄 Varios dispositivos: «Recuperar o fusionar una copia» ya no pisa nada. Suma los libros y subrayados nuevos, se queda con la versión más reciente de cada nota y respeta lo que borraste. Así puedes llevar la copia completa por iCloud Drive entre tu iPhone, iPad y Mac.","📍 También se queda con la posición de lectura más reciente de cada libro, y al terminar te dice qué ha fusionado."]],
   ["2.1",["📝 Nueva sección «Notas» con los subrayados y las notas de todos tus libros: busca, filtra por color, etiqueta o libro, y toca una nota para abrirla en su página.","🏷️ Notas con más funciones: etiquetas, fijar las importantes arriba, enlazar una nota con otra y ordenarlas a tu manera con Subir y Bajar.","🖼️ Tarjeta de cita: convierte un subrayado en una imagen con el libro, el autor y la página, para compartirla (cuadrada, vertical o de historia).","⏱️ Tiempo que queda: abajo del libro y en «Seguir leyendo» se ve cuánto falta para acabar el capítulo y el libro, según tu ritmo de lectura."]],
   ["2.0",["📚 Nueva biblioteca como la de Libros: Inicio con «Seguir leyendo» y objetivos de lectura, y en el ordenador o el iPad una barra lateral con Todo, Para leer, Terminados y tus colecciones. Portadas en cuadrícula o en lista.","🎨 Temas de lectura Original, Silencio, Papel, Negrita, Calma y Enfocado, en claro u oscuro, con los tipos de letra del iPhone (Charter, Georgia, Iowan, Palatino, New York…). En pantallas anchas, dos páginas.","🗂️ Contenido, Marcadores y Resaltados y notas como en Libros, con número de página.","📝 Resaltados y notas con más funciones: buscar, filtrar por color o por las que tienen nota, ordenar por página o por fecha, editar la nota y el color sin salir, y elegir varios para copiarlos, cambiarles el color o borrarlos."]],
@@ -44,7 +45,8 @@ const anuncia=m=>{const a=$("#anuncio");if(a)a.textContent=m};
 
 /* ===================== PREFERENCIAS Y TEMA ===================== */
 const PREF=Object.assign({tema:"auto",fsApp:"m",lector:{}},store.get("bib.pref",{}));
-PREF.lector=Object.assign({fs:20,fuente:"tema",lh:1,margen:1,tema:"original",apariencia:"auto",justificar:false,negrita:false,dos:true,color:"amarillo"},PREF.lector);
+PREF.lector=Object.assign({fs:20,fuente:"tema",lh:1,margen:1,tema:"original",apariencia:"auto",justificar:true,negrita:false,dos:true,color:"amarillo",estilo:"libro",ancho:0,v:3},PREF.lector);
+if(!PREF.lector.v||PREF.lector.v<3){PREF.lector.v=3;PREF.lector.justificar=true;PREF.lector.estilo="libro"}   // 2.3: texto justificado y estilo del libro, como Libros (se pueden volver a cambiar en Aa)
 (()=>{ // de los fondos de la 1.x a los temas de la 2.0
   const MIG={auto:["original","auto"],blanco:["original","claro"],sepia:["calma","claro"],gris:["silencio","auto"],noche:["original","oscuro"]},P=PREF.lector;
   if(MIG[P.tema]){[P.tema,P.apariencia]=MIG[P.tema]}
@@ -395,7 +397,7 @@ async function anadirLibro(file,o={}){
     const r=await EPUB.importar(buf,(i,n)=>{const b=$("#imp-b");if(b){b.style.width=Math.round(5+90*i/n)+"%";$("#imp-t").textContent=`Preparando el libro… capítulo ${i} de ${n}`}});
     const por=await EPUB.portada(r.libro);
     const cum=[];let t=0;r.longs.forEach(n=>{cum.push(t);t+=n});
-    const rec={id,titulo:r.meta.titulo,autor:r.meta.autor,idioma:r.meta.idioma,nCap:r.longs.length,longs:r.longs,total:t,toc:r.toc,portada:por,limpieza:r.limpieza,
+    const rec={id,titulo:r.meta.titulo,autor:r.meta.autor,idioma:r.meta.idioma,nCap:r.longs.length,longs:r.longs,total:t,toc:r.toc,portada:por,limpieza:r.limpieza,pl:r.pl||[],
       anadido:Date.now(),ultimo:Date.now(),pos:{cap:0,off:0},prog:0,resumen:{intro:"",agrupar:"capitulos",notas:true},marcadores:[],colecciones:[]};
     const q=store.get("bib.quitados",{}),prev=q[id]; // se había quitado guardando los subrayados
     if(prev){Object.assign(rec,{pos:prev.pos||rec.pos,prog:prev.prog||0,resumen:prev.resumen||rec.resumen,marcadores:prev.marcadores||[],colecciones:prev.colecciones||[],paraLeer:!!prev.paraLeer,terminado:prev.terminado||0,abierto:true});delete q[id];store.set("bib.quitados",q)}
@@ -453,6 +455,14 @@ function midePaginas(){
 }
 const cpp=()=>L&&L.cpp||1500;
 const pagDe=(cap,off)=>Math.floor(((L.cum[cap]||0)+(off||0))/cpp())+1;
+// Página de la edición impresa (si el EPUB trae «page-list»): la última marca que queda antes del punto en que estás
+function impresaDe(cap,off){
+  const pl=L&&L.pl;if(!pl||pl.length<5)return "";
+  let lo=0,hi=pl.length-1,r=-1;
+  while(lo<=hi){const m=(lo+hi)>>1,t=pl[m];if(t.cap<cap||(t.cap===cap&&t.off<=off)){r=m;lo=m+1}else hi=m-1}
+  return r<0?"":pl[r].label;
+}
+function alPaginaImpresa(){if(!lector||lector.cap<0)return;const imp=impresaDe(lector.cap,lector.offActual());if(imp&&$("#lector").classList.contains("fija"))$("#lt-run-bot").textContent=imp}
 const pagTotal=()=>Math.max(1,Math.ceil(L.total/cpp()));
 function alPagina(p){
   if(!L)return;
@@ -466,10 +476,12 @@ function alPagina(p){
   const lab=etiquetaPos(p.cap,p.off),q=(p.npag-1-p.pag)*(lector.dos?2:1),pg=Math.min(pagTotal(),pagDe(p.cap,p.off)),tot=pagTotal();
   const tCap=fin?"":duracion(Math.max(0,(L.longs[p.cap]||0)-p.off)),tLib=fin?"":duracion(Math.max(0,L.total-abs));
   const quedan=(q>1?`quedan ${q} páginas en el capítulo`:q===1?"queda 1 página en el capítulo":(fin?"fin del libro":"última página del capítulo"))+(tCap&&innerWidth>=520?` (≈ ${tCap})`:"");
-  $("#lt-run-top").textContent=lab;
-  $("#lt-run-bot").textContent=`${pg} de ${tot} · ${pct} % · ${quedan}`;
+  const sobrio=$("#lector").classList.contains("fija");   // ordenador: como Libros, solo el título arriba y el número de página abajo
+  $("#lt-run-top").textContent=sobrio?L.titulo:lab;
+  const imp=impresaDe(p.cap,p.off);
+  $("#lt-run-bot").textContent=sobrio?(imp||String(pg)):`${imp?"Pág. "+imp:pg+" de "+tot} · ${pct} % · ${quedan}`;
   $("#lt-titulo").textContent=L.titulo;
-  if(!PROG.mov){const r=$("#lt-prog");r.value=fin?1000:Math.round(1000*(L.cum[p.cap]+p.off)/Math.max(1,L.total));r.setAttribute("aria-valuetext",`Página ${pg} de ${tot}, ${pct} %, ${lab}${tLib?`, quedan unos ${tLib} para acabar el libro`:""}`);$("#lt-prog-t").textContent=$("#lector").classList.contains("fija")?`Página ${pg} de ${tot} · ${quedan}${tLib?" · libro: "+tLib:""}`:pct+" %"+(tLib?" · "+tLib:"")}
+  if(!PROG.mov){const r=$("#lt-prog");r.value=fin?1000:Math.round(1000*(L.cum[p.cap]+p.off)/Math.max(1,L.total));r.setAttribute("aria-valuetext",`Página ${pg} de ${tot}, ${pct} %, ${lab}${tLib?`, quedan unos ${tLib} para acabar el libro`:""}`);$("#lt-prog-t").textContent=$("#lector").classList.contains("fija")?`${imp?"Página "+imp+" de la edición impresa":"Página "+pg+" de "+tot} · ${quedan}${tLib?" · libro: "+tLib:""}`:pct+" %"+(tLib?" · "+tLib:"")}
   pintaCinta();
   anuncia(`Página ${pg} de ${tot}. ${lab}`);
   if(fin&&!L.terminado&&Date.now()-ultSalto>1500){L.terminado=Date.now();L.paraLeer=false;setTimeout(()=>toast("🎉 Has terminado el libro. Ahora está en «Terminados»."),900)}
@@ -529,18 +541,31 @@ async function seguirEnlace(a){
   setVolver();
   if(!(await lector.irRuta(ruta,frag)))quitaVolver();
 }
-function prefEfectiva(){const P=PREF.lector,t=temaDe(P.tema);return {fs:P.fs,fuente:P.fuente==="tema"?t.fuente:P.fuente,lh:P.lh,margen:P.margen,justificar:P.justificar,negrita:!!(P.negrita||t.negrita),dos:P.dos!==false}}
+function prefEfectiva(){const P=PREF.lector,t=temaDe(P.tema);return {fs:P.fs,fuente:P.fuente==="tema"?t.fuente:P.fuente,lh:P.lh,margen:P.margen,justificar:P.justificar,negrita:!!(P.negrita||t.negrita),dos:P.dos!==false,estilo:P.estilo==="app"?"app":"libro",ancho:P.ancho?1:0}}
 function aplicaPrefLector(mantener){
   aplicaTema();
   lector.aplicarPref(prefEfectiva(),mantener);
 }
-// En el ordenador (pantalla ancha y ratón) las barras quedan siempre a la vista, como en Libros del Mac
+// En el ordenador (pantalla ancha y ratón) las barras salen al mover el ratón o al tabular y se esconden solas, como en Libros del Mac
 const mqFija=matchMedia("(min-width: 900px) and (hover: hover) and (pointer: fine)");
 function fijaLector(){$("#lector").classList.toggle("fija",mqFija.matches)}
+let chromeT=0;
+function chromeVer(){
+  const l=$("#lector");if(l.hidden||!l.classList.contains("fija"))return;
+  l.classList.add("chrome");clearTimeout(chromeT);chromeT=setTimeout(chromeOcultar,2600);
+}
+function chromeOcultar(){
+  const l=$("#lector");if(!l.classList.contains("fija")||l.hidden)return;
+  // no se esconden con el ratón encima, con el foco dentro, ni con una ventana abierta
+  if($("#lt-top").matches(":hover,:focus-within")||$("#lt-bot").matches(":hover,:focus-within")||!$("#sheet").hidden){chromeT=setTimeout(chromeOcultar,1200);return}
+  l.classList.remove("chrome");
+}
+$("#lector").addEventListener("pointermove",e=>{if(e.pointerType==="mouse"&&!(e.movementX===0&&e.movementY===0))chromeVer()});
+$("#lector").addEventListener("focusin",e=>{if(e.target.closest&&e.target.closest("#lt-top,#lt-bot"))chromeVer()});
 function crearLector(){
   if(lector)return;
   lector=new Lector({stage:$("#lt-stage"),view:$("#lt-view"),cols:$("#lt-cols"),
-    safe:()=>{const cs=getComputedStyle($("#lt-safe"));return {t:(parseFloat(cs.paddingTop)||0)+($("#lector").classList.contains("fija")?52:0),r:parseFloat(cs.paddingRight)||0,b:parseFloat(cs.paddingBottom)||0,l:parseFloat(cs.paddingLeft)||0}},
+    safe:()=>{const cs=getComputedStyle($("#lt-safe"));return {t:(parseFloat(cs.paddingTop)||0),r:parseFloat(cs.paddingRight)||0,b:parseFloat(cs.paddingBottom)||0,l:parseFloat(cs.paddingLeft)||0}},
     cb:{pagina:alPagina,marcasDe:cap=>MARC.get(cap)||[],aplicar:aplicarMarca,toqueMarca:editarMarca,centro:()=>{if(!$("#lector").classList.contains("fija"))$("#lector").classList.toggle("chrome")},
       enlace:seguirEnlace,fin:()=>toast("Has llegado al final del libro"),
       aviso:(partes,borrar)=>toast(borrar?"Subrayado borrado":"Subrayado guardado",{label:"Deshacer",fn:()=>restaurar(partes)})}});
@@ -553,13 +578,15 @@ async function abrirLector(id){
   const blob=await DB.get("archivos",id);
   if(!blob){toast("El archivo del libro ya no está en este móvil");location.hash="";return false}
   try{LIB=await EPUB.abrir(await blob.arrayBuffer())}catch(e){toast(e.message||"No se puede abrir el libro");location.hash="";return false}
+  if(meta.pl===undefined&&LIB.pl&&LIB.pl.length>=5){const m0=meta;EPUB.paginasImpresas(LIB).then(pl=>{m0.pl=pl;DB.put("libros",{...m0,cum:undefined}).catch(()=>{});if(L===m0)alPaginaImpresa()}).catch(()=>{})}
+  else if(meta.pl===undefined){meta.pl=[];DB.put("libros",meta).catch(()=>{})}
   L=meta;L.cum=cumDe(L);L.marcadores=L.marcadores||[];L.abierto=true;actLect=Date.now();
   TXT=new Map();BUSQ={q:"",res:[]};quitaVolver();RIT.prev=null;
   MARC=new Map();(await DB.marcasDe(id)).forEach(m=>{if(!MARC.has(m.cap))MARC.set(m.cap,[]);MARC.get(m.cap).push(m)});
   MARC.forEach(l=>l.sort((a,b)=>a.ini-b.ini));
   crearLector();
   $("#biblio").hidden=true;$("#resumen").hidden=true;$("#lector").hidden=false;document.body.classList.add("en-lector");
-  $("#lector").classList.remove("chrome","marcando");fijaLector();lector.modo="off";lector.color=PREF.lector.color||"amarillo";
+  $("#lector").classList.remove("chrome","marcando");fijaLector();chromeVer();lector.modo="off";lector.color=PREF.lector.color||"amarillo";
   await lector.abrir(LIB,L.idioma);
   aplicaPrefLector(false);
   const p=L.pos||{cap:0,off:0};ultSalto=Date.now();

@@ -29,7 +29,8 @@ class Lector{
     this.stage=o.stage;this.view=o.view;this.cols=o.cols;this.safe=o.safe;this.cb=o.cb||{};
     this.libro=null;this.cap=-1;this.raiz=null;this.T=null;this.tok=null;this.urls=[];
     this.pag=0;this.trans=0;this.npag=1;this.W=300;this.H=500;this.gap=40;this.stride=340;this.vl=0;
-    this.modo="off";this.color="amarillo";this.marcas=[];this.pref={fs:20,fuente:"newyork",lh:1,margen:1,justificar:false,negrita:false,dos:true};
+    this.modo="off";this.color="amarillo";this.marcas=[];this.pref={fs:20,fuente:"newyork",lh:1,margen:1,justificar:false,negrita:false,dos:true,estilo:"libro",ancho:0};
+    this.estiloEl=document.createElement("style");this.estiloEl.id="estilo-libro";document.head.appendChild(this.estiloEl);
     this.cc=null;this.pt=null;this.g=null;this.at=null;this.cargando=false;this.off=0;this.idioma="es";
     this.busca=null;this.salto=null;
     // sin la API de resaltado (iOS < 17.2, navegadores antiguos) se pinta con cajas debajo del texto
@@ -47,14 +48,15 @@ class Lector{
 
   /* ---------- ajustes y medidas ---------- */
   aplicarPref(p,mantener=true){
-    const off=mantener&&this.tok?this.offActual():0;
+    const off=mantener&&this.tok?this.offActual():0,estiloAntes=this.pref.estilo;
     Object.assign(this.pref,p||{});
     const c=this.cols.style,q=this.pref;
     c.setProperty("--fs",q.fs+"px");
-    c.setProperty("--lh",[1.4,1.6,1.85][q.lh]||1.6);
+    c.setProperty("--lh",[1.4,1.6,1.85,1.2][q.lh]||1.6);
     c.setProperty("--lf",(FUENTES[q.fuente]||FUENTES.newyork).css);
     c.setProperty("--lw",q.negrita?"600":"400");
     c.setProperty("--al",q.justificar?"justify":"left");
+    if(this.raiz&&this.cap>=0&&(q.estilo||"libro")!==(estiloAntes||"libro")){this.irACap(this.cap,{off});return} // cambiar de estilo vuelve a leer el capítulo
     if(this.raiz){this.maqueta();this.pag=this.paginaDe(off);this.mover(false);this.pintar();this.emitir()}
   }
   medidas(){
@@ -66,7 +68,7 @@ class Lector{
     const dos=!!this.pref.dos&&disp>=900&&r.width>r.height*1.05;
     const gap=dos?Math.max(4*mx,88):Math.max(2*mx,40);
     let W=dos?Math.floor((disp-gap)/2):disp;
-    const maxW=Math.max(420,this.pref.fs*(dos?32:36));if(W>maxW)W=maxW;
+    const maxW=Math.max(420,this.pref.fs*(dos?32:(this.pref.ancho?54:36)));if(W>maxW)W=maxW;
     const VW=dos?2*W+gap:W,izq=mx+s.l+Math.floor((disp-VW)/2);
     const H=Math.floor(r.height-top-bot);
     this.dos=dos;this.W=Math.max(120,W);this.H=Math.max(160,H);this.gap=gap;this.VW=dos?2*this.W+gap:this.W;
@@ -95,8 +97,8 @@ class Lector{
     if(!this.libro||i<0||i>=this.libro.spine.length||this.cargando)return false;
     this.cargando=true;
     try{
-      const {raiz,urls}=await EPUB.capitulo(this.libro,i,true);
-      this.liberar();this.urls=urls;
+      const {raiz,urls,css}=await EPUB.capitulo(this.libro,i,true,(this.pref.estilo||"libro")!=="app");
+      this.liberar();this.urls=urls;this.estiloEl.textContent=css||"";
       this.cols.replaceChildren(raiz);this.raiz=raiz;this.cap=i;
       this.T=EPUB.textoNodos(raiz);this.Tt=null;this.tokenizar();
       const imgs=[...raiz.getElementsByTagName("img")];
