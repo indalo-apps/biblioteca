@@ -1,0 +1,137 @@
+/* Biblioteca · resumen de subrayados (modelo, Word, Markdown, texto y vista para imprimir). © 2026 Carlos Moreno Otto. Todos los derechos reservados. */
+"use strict";
+const RESUMEN=(()=>{
+const etiquetaDe=id=>(COLORES.find(c=>c.id===id)||COLORES[0]).nombre;
+const fechaLarga=d=>new Date(d||Date.now()).toLocaleDateString("es-ES",{day:"numeric",month:"long",year:"numeric"});
+
+/* Modelo: lo que lleva el documento, ya ordenado en el orden del libro y agrupado por apartados del índice. */
+function modelo(libro,marcas,o){
+  o=Object.assign({agrupar:"capitulos",notas:true,etiquetas:null,intro:"",titulo:""},o||{});
+  const toc=(libro.toc||[]).map((t,k)=>({...t,k})).sort((a,b)=>a.cap-b.cap||a.off-b.off||a.k-b.k);
+  const ms=marcas.filter(m=>(o.todos||m.incluir!==false)&&m.texto).sort((a,b)=>a.cap-b.cap||a.ini-b.ini);
+  const usados=new Set(ms.map(m=>m.color));
+  const etiquetas=o.etiquetas==null?usados.size>1:o.etiquetas;
+  const entrada=m=>{let r=null;for(const t of toc){if(t.cap<m.cap||(t.cap===m.cap&&t.off<=m.ini))r=t;else break}return r};
+  const cadena=t=>{ // «Parte I › Capítulo 2» según los niveles del índice
+    if(!t)return [];const i=toc.findIndex(x=>x.k===t.k);const c=[t];let nivel=t.nivel;
+    for(let j=i-1;j>=0&&nivel>0;j--){if(toc[j].nivel<nivel){c.unshift(toc[j]);nivel=toc[j].nivel}}
+    return c;
+  };
+  const item=(m,t)=>({id:m.id,incl:m.incluir!==false,texto:m.texto,nota:o.notas?(m.nota||""):"",color:m.color,etiqueta:etiquetas?etiquetaDe(m.color):"",donde:t?t.label:""});
+  const secciones=[];
+  if(o.agrupar==="colores"){
+    COLORES.forEach(c=>{const l=ms.filter(m=>m.color===c.id);if(l.length)secciones.push({cabeceras:[{texto:c.nombre,nivel:0}],items:l.map(m=>item(m,entrada(m)))})});
+  }else{
+    let ult="";
+    ms.forEach(m=>{
+      const t=entrada(m),clave=t?String(t.k):"-";
+      if(!secciones.length||clave!==ult){
+        const ch=cadena(t),prev=secciones.length?secciones[secciones.length-1].cadena:[];
+        const heads=[];ch.forEach((x,j)=>{if(!prev[j]||prev[j].k!==x.k)heads.push({texto:x.label,nivel:Math.min(j,2)})});
+        secciones.push({cabeceras:heads,cadena:ch,items:[]});ult=clave;
+      }
+      secciones[secciones.length-1].items.push(item(m,null));
+    });
+  }
+  return {titulo:o.titulo||libro.titulo,autor:libro.autor||"",fecha:fechaLarga(),intro:(o.intro||"").trim(),secciones,total:ms.length,etiquetas,agrupar:o.agrupar,notas:o.notas};
+}
+
+/* ---------- Markdown y texto ---------- */
+function aMd(M){
+  const L=[];L.push("# "+M.titulo);if(M.autor)L.push("*"+M.autor+"*");L.push("*Resumen de subrayados · "+M.fecha+"*","");
+  if(M.intro)L.push(M.intro,"");
+  M.secciones.forEach(s=>{
+    s.cabeceras.forEach(h=>L.push("#".repeat(Math.min(h.nivel+2,4))+" "+h.texto));if(s.cabeceras.length)L.push("");
+    s.items.forEach(it=>{
+      L.push("> «"+it.texto+"»"+(it.etiqueta?"  — *"+it.etiqueta+"*":"")+(M.agrupar==="colores"&&it.donde?" ("+it.donde+")":""));
+      if(it.nota)L.push("","**Nota:** "+it.nota.replace(/\n/g,"  \n"));
+      L.push("");
+    });
+  });
+  return L.join("\n").replace(/\n{3,}/g,"\n\n").trim()+"\n";
+}
+function aTexto(M){
+  const L=[M.titulo.toUpperCase()];if(M.autor)L.push(M.autor);L.push("Resumen de subrayados · "+M.fecha,"");
+  if(M.intro)L.push(M.intro,"");
+  M.secciones.forEach(s=>{
+    s.cabeceras.forEach(h=>L.push((h.nivel===0?h.texto.toUpperCase():h.texto)));if(s.cabeceras.length)L.push("");
+    s.items.forEach(it=>{L.push("«"+it.texto+"»"+(it.etiqueta?" ["+it.etiqueta+"]":"")+(M.agrupar==="colores"&&it.donde?" ("+it.donde+")":""));if(it.nota)L.push("   Nota: "+it.nota);L.push("")});
+  });
+  return L.join("\n").replace(/\n{3,}/g,"\n\n").trim()+"\n";
+}
+
+/* ---------- HTML (vista previa y papel) ---------- */
+const he=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function aHtml(M){
+  let h=`<h1 class="rd-t">${he(M.titulo)}</h1>`;if(M.autor)h+=`<p class="rd-a">${he(M.autor)}</p>`;
+  h+=`<p class="rd-f">Resumen de subrayados · ${he(M.fecha)}</p>`;
+  if(M.intro)h+=`<div class="rd-i">${he(M.intro).replace(/\n/g,"<br>")}</div>`;
+  if(!M.secciones.length)h+=`<p class="rd-vacio">Todavía no hay subrayados que mostrar.</p>`;
+  M.secciones.forEach(s=>{
+    s.cabeceras.forEach(x=>{const n=Math.min(x.nivel+2,4);h+=`<h${n} class="rd-h">${he(x.texto)}</h${n}>`});
+    s.items.forEach(it=>{
+      h+=`<blockquote class="rd-q">«${he(it.texto)}»${it.etiqueta?` <span class="rd-e">${he(it.etiqueta)}</span>`:""}${M.agrupar==="colores"&&it.donde?` <span class="rd-d">(${he(it.donde)})</span>`:""}</blockquote>`;
+      if(it.nota)h+=`<p class="rd-n"><b>Nota:</b> ${he(it.nota).replace(/\n/g,"<br>")}</p>`;
+    });
+  });
+  return h;
+}
+
+/* ---------- Word (.docx) hecho a mano con JSZip ---------- */
+const xe=s=>String(s==null?"":s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const tr=s=>`<w:t xml:space="preserve">${xe(s)}</w:t>`;
+function run(s,o){o=o||{};
+  const pr=(o.b?"<w:b/><w:bCs/>":"")+(o.i?"<w:i/><w:iCs/>":"")+(o.caps?"<w:smallCaps/>":"")+(o.color?`<w:color w:val="${o.color}"/>`:"")+(o.sz?`<w:sz w:val="${o.sz}"/><w:szCs w:val="${o.sz}"/>`:"");
+  const partes=String(s).split("\n");
+  return `<w:r>${pr?`<w:rPr>${pr}</w:rPr>`:""}${partes.map((p,k)=>(k?"<w:br/>":"")+tr(p)).join("")}</w:r>`;
+}
+const par=(estilo,runs,extra)=>`<w:p><w:pPr><w:pStyle w:val="${estilo}"/>${extra||""}</w:pPr>${runs}</w:p>`;
+function docxDocumento(M){
+  const P=[];
+  P.push(par("Title",run(M.titulo)));
+  if(M.autor)P.push(par("Subtitle",run(M.autor)));
+  P.push(par("Fecha",run("Resumen de subrayados · "+M.fecha)));
+  if(M.intro)M.intro.split(/\n{2,}/).forEach(b=>P.push(par("Normal",run(b.trim()))));
+  M.secciones.forEach(s=>{
+    s.cabeceras.forEach(h=>P.push(par("Heading"+(Math.min(h.nivel,2)+1),run(h.texto))));
+    s.items.forEach(it=>{
+      let r=run("«"+it.texto+"»");
+      if(it.etiqueta)r+=run("  "+it.etiqueta,{b:1,sz:18,color:"666666",caps:1});
+      if(M.agrupar==="colores"&&it.donde)r+=run("  ("+it.donde+")",{sz:20,color:"666666"});
+      P.push(par("Cita",r));
+      if(it.nota)P.push(par("Nota",run("Nota: ",{b:1})+run(it.nota)));
+    });
+  });
+  const sect=`<w:sectPr><w:footerReference w:type="default" r:id="rId2"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1418" w:right="1418" w:bottom="1418" w:left="1418" w:header="709" w:footer="709" w:gutter="0"/></w:sectPr>`;
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${P.join("")}${sect}</w:body></w:document>`;
+}
+const FUENTE="Times New Roman";
+const estilo=(id,nombre,{base="Normal",next,ppr="",rpr="",q=1}={})=>`<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${nombre}"/>${id!=="Normal"?`<w:basedOn w:val="${base}"/>`:""}${next?`<w:next w:val="${next}"/>`:""}${q?"<w:qFormat/>":""}<w:pPr>${ppr}</w:pPr><w:rPr>${rpr}</w:rPr></w:style>`;
+const STYLES=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${FUENTE}" w:hAnsi="${FUENTE}" w:cs="${FUENTE}" w:eastAsia="${FUENTE}"/><w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="es-ES"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="288" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
+${estilo("Normal","Normal",{ppr:'<w:jc w:val="both"/>'})}
+${estilo("Title","Title",{next:"Normal",ppr:'<w:keepNext/><w:spacing w:before="0" w:after="60"/><w:jc w:val="left"/>',rpr:'<w:b/><w:bCs/><w:sz w:val="44"/><w:szCs w:val="44"/>'})}
+${estilo("Subtitle","Subtitle",{next:"Normal",ppr:'<w:spacing w:after="60"/><w:jc w:val="left"/>',rpr:'<w:i/><w:iCs/><w:sz w:val="28"/><w:szCs w:val="28"/>'})}
+${estilo("Fecha","Fecha",{ppr:'<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="6" w:color="999999"/></w:pBdr><w:spacing w:after="360"/><w:jc w:val="left"/>',rpr:'<w:color w:val="666666"/><w:sz w:val="20"/><w:szCs w:val="20"/>'})}
+${estilo("Heading1","heading 1",{next:"Normal",ppr:'<w:keepNext/><w:keepLines/><w:spacing w:before="400" w:after="140"/><w:jc w:val="left"/><w:outlineLvl w:val="0"/>',rpr:'<w:b/><w:bCs/><w:sz w:val="32"/><w:szCs w:val="32"/>'})}
+${estilo("Heading2","heading 2",{next:"Normal",ppr:'<w:keepNext/><w:keepLines/><w:spacing w:before="300" w:after="120"/><w:jc w:val="left"/><w:outlineLvl w:val="1"/>',rpr:'<w:b/><w:bCs/><w:sz w:val="28"/><w:szCs w:val="28"/>'})}
+${estilo("Heading3","heading 3",{next:"Normal",ppr:'<w:keepNext/><w:keepLines/><w:spacing w:before="240" w:after="100"/><w:jc w:val="left"/><w:outlineLvl w:val="2"/>',rpr:'<w:b/><w:bCs/><w:i/><w:iCs/><w:sz w:val="26"/><w:szCs w:val="26"/>'})}
+${estilo("Cita","Cita",{ppr:'<w:keepLines/><w:pBdr><w:left w:val="single" w:sz="18" w:space="10" w:color="B8B8B8"/></w:pBdr><w:spacing w:before="100" w:after="60"/><w:ind w:left="567" w:right="284"/>',rpr:'<w:i/><w:iCs/>'})}
+${estilo("Nota","Nota",{ppr:'<w:spacing w:after="140"/><w:ind w:left="567" w:right="284"/><w:jc w:val="left"/>',rpr:'<w:sz w:val="22"/><w:szCs w:val="22"/><w:color w:val="333333"/>'})}
+${estilo("Footer","footer",{q:0,ppr:'<w:jc w:val="center"/>',rpr:'<w:sz w:val="18"/><w:szCs w:val="18"/><w:color w:val="777777"/>'})}
+</w:styles>`;
+const PIE=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:pStyle w:val="Footer"/></w:pPr><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>`;
+async function aDocx(M){
+  const z=new JSZip();
+  z.file("[Content_Types].xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`);
+  z.file("_rels/.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`);
+  z.file("word/_rels/document.xml.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>`);
+  z.file("word/document.xml",docxDocumento(M));
+  z.file("word/styles.xml",STYLES);
+  z.file("word/footer1.xml",PIE);
+  z.file("docProps/core.xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${xe(M.titulo)}</dc:title><dc:creator>${xe(M.autor||"Biblioteca")}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString()}</dcterms:created></cp:coreProperties>`);
+  return z.generateAsync({type:"blob",mimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",compression:"DEFLATE"});
+}
+const nombreArchivo=(t,ext)=>{const n=String(t||"Resumen").replace(/[^\p{L}\p{N} ._-]/gu," ").replace(/\s+/g," ").trim().slice(0,70)||"Resumen";return "Resumen - "+n+"."+ext};
+return {modelo,aMd,aTexto,aHtml,aDocx,nombreArchivo,etiquetaDe};
+})();

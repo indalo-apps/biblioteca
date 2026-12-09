@@ -1,0 +1,19 @@
+{
+  "name": "Biblioteca · Mis libros y subrayados",
+  "short_name": "Biblioteca",
+  "description": "Tus libros EPUB en el móvil, con subrayado con el dedo y resumen de lo subrayado.",
+  "start_url": "./",
+  "scope": "./",
+  "id": "./",
+  "display": "standalone",
+  "background_color": "#f6f4ef",
+  "theme_color": "#7b2d26",
+  "lang": "es",
+  "categories": ["books", "education"],
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-1024.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

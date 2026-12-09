@@ -1,0 +1,101 @@
+<!doctype html>
+<!--
+  Biblioteca · Mis libros y subrayados
+  © 2026 Carlos Moreno Otto. Todos los derechos reservados.
+  Prohibida la copia, modificación o distribución total o parcial sin autorización del autor.
+  https://indalo-apps.github.io/biblioteca/
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="app-version" content="1.0">
+<meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121214" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Biblioteca">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="apple-touch-icon" sizes="152x152" href="icon-152.png">
+<link rel="apple-touch-icon" sizes="167x167" href="icon-167.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<title>Biblioteca · Mis libros y subrayados</title>
+<meta name="author" content="Carlos Moreno Otto">
+<meta name="description" content="Tu biblioteca de libros EPUB en el móvil: lector con páginas, subrayado con el dedo sin menús y un resumen de lo subrayado listo para Word. Autor: Carlos Moreno Otto.">
+<meta name="copyright" content="© 2026 Carlos Moreno Otto. Todos los derechos reservados.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_ES">
+<meta property="og:site_name" content="Biblioteca">
+<meta property="og:title" content="Biblioteca · Mis libros y subrayados">
+<meta property="og:description" content="Lee tus EPUB, subraya con el dedo sin menús y exporta un resumen. Gratis, sin registrarse y sin enviar datos.">
+<meta property="og:url" content="https://indalo-apps.github.io/biblioteca/">
+<meta property="og:image" content="https://indalo-apps.github.io/biblioteca/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Biblioteca: un libro abierto con una frase subrayada en amarillo">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="app.css?r=82b7129e">
+</head>
+<body>
+<div id="barra-act" hidden role="status">Actualizando a la versión nueva…</div>
+<div id="aviso-guardado" role="alert" hidden>⚠ Este móvil no deja guardar libros dentro de la app. Los libros no se podrán abrir la próxima vez.</div>
+
+<main id="biblio" tabindex="-1">
+  <header class="cab">
+    <h1>Biblioteca</h1>
+    <div class="cab-b">
+      <label class="btn primario" id="b-anadir"><span data-i="mas"></span><span>Añadir libro</span><input type="file" id="f-libro" accept=".epub,application/epub+zip" multiple hidden></label>
+      <button class="btn icono" id="b-ajustes" aria-label="Ajustes"><span data-i="ajustes"></span></button>
+    </div>
+  </header>
+  <div id="aviso-inst"></div>
+  <div id="estante"></div>
+</main>
+
+<section id="resumen" hidden aria-label="Resumen de subrayados"></section>
+
+<section id="lector" hidden aria-label="Lector" data-lt="blanco">
+  <div id="lt-stage">
+    <div id="lt-safe" aria-hidden="true"></div>
+    <div id="lt-run-top" aria-hidden="true"></div>
+    <div id="lt-view"><div id="lt-cols"></div></div>
+    <div id="lt-run-bot" aria-hidden="true"></div>
+  </div>
+  <header id="lt-top">
+    <button class="btn icono" data-a="salir" aria-label="Volver a la biblioteca"><span data-i="atras"></span></button>
+    <div id="lt-titulo"></div>
+    <button class="btn icono" data-a="resumen" aria-label="Resumen de subrayados"><span data-i="resumen"></span></button>
+  </header>
+  <footer id="lt-bot">
+    <div class="b-normal">
+      <button class="btn lt" data-a="indice"><span data-i="lista"></span><span>Contenido</span></button>
+      <button class="btn lt" data-a="subrayar"><span data-i="lapiz"></span><span>Subrayar</span></button>
+      <button class="btn lt" data-a="aa"><span data-i="aa"></span><span>Texto</span></button>
+    </div>
+    <div class="b-marcando">
+      <div class="colores" role="radiogroup" aria-label="Qué hace el dedo"></div>
+      <div class="b-fila">
+        <button class="btn lt" data-a="pag-ant"><span data-i="atras"></span><span>Anterior</span></button>
+        <button class="btn lt primario" data-a="listo"><span>Listo</span></button>
+        <button class="btn lt" data-a="pag-sig"><span>Siguiente</span><span data-i="adelante"></span></button>
+      </div>
+    </div>
+  </footer>
+  <div id="anuncio" class="sr" role="status" aria-live="polite"></div>
+</section>
+
+<div id="sheet" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div id="imprimir" aria-hidden="true"></div>
+
+<script src="jszip.min.js?r=82b7129e"></script>
+<script src="epub.js?r=82b7129e"></script>
+<script src="lector.js?r=82b7129e"></script>
+<script src="resumen.js?r=82b7129e"></script>
+<script src="app.js?r=82b7129e"></script>
+</body>
+</html>
