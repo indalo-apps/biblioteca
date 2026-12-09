@@ -37,7 +37,7 @@ with sync_playwright() as p:
         ft = fichas(pg); a = c(ft[5]["r"][0]); z = c(ft[9]["r"][0])
         touch(cdp, [a] + [(a[0] + (z[0] - a[0]) * k / 4, a[1] + (z[1] - a[1]) * k / 4) for k in range(1, 5)], quieto=0.65); pg.wait_for_timeout(400)
         cj = pg.evaluate(CAJAS); ok(len(cj) >= 1 and all(x[3] > 2 and x[4] > 5 for x in cj), f"mantener el dedo y arrastrar deja el subrayado VISIBLE ({len(cj)} cajas)")
-        r5 = ft[5]["r"][0]; ok(any(abs(x[1]-r5[0]) < 3 and abs(x[2]-r5[1]) < 6 for x in cj), "la caja cae encima de la primera palabra subrayada")
+        r5 = ft[5]["r"][0]; ok(any(abs(x[1]-r5[0]) < 6 and abs(x[2]-r5[1]) < 6 for x in cj), "la caja cae encima de la primera palabra subrayada")
         ok(pg.evaluate("()=>getSelection().isCollapsed"), "no hay selección del sistema (ni menú)")
         # el texto se sigue viendo por encima de la caja
         ok(pg.evaluate("()=>{const e=document.querySelector('#lt-cols .hm');if(!e)return false;const r=e.getBoundingClientRect();const t=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!t&&!t.classList.contains('hm')}"), "la caja queda detrás del texto")

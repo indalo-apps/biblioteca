@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.5.3",["✨ En el iPhone, el iPad y Safari del Mac el subrayado es más suave: una sola franja por renglón con las esquinas redondeadas, sin cortes ni zonas más oscuras, y crece con suavidad mientras arrastras el dedo. En oscuro, colores más apagados."]],
   ["2.5.2",["🖍️ Arreglado: en el iPhone, el iPad y Safari del Mac el subrayado se guardaba pero no se veía en la página. Ahora se pinta al momento, mientras arrastras el dedo."]],
   ["2.5.1",["☁️ Los libros de más de 25 MB ya se sincronizan: el servidor los guarda en partes. Ahora el límite es de 95 MB por libro."]],
   ["2.5",["📜 Desplazamiento continuo, como en Libros: en Aa › «Al leer» elige «Desplazamiento continuo» y el capítulo se lee bajando con el dedo, sin pasar páginas. Al final de cada capítulo, un botón te lleva al siguiente. Se subraya igual: mantén el dedo sobre una palabra y arrastra, o con «Subrayar»."]],

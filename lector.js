@@ -290,10 +290,35 @@ class Lector{
   pintarSimple(por){ // cajas de color detrás del texto, en una capa dentro del propio bloque de columnas
     let capa=this.cols.querySelector(".capa-m");
     if(!capa){capa=document.createElement("div");capa.className="capa-m";capa.setAttribute("aria-hidden","true");this.cols.appendChild(capa)}
-    const b=this.cols.getBoundingClientRect(),h=[];
-    Object.keys(por).forEach(k=>por[k].forEach(r=>{for(const q of r.getClientRects()){if(q.width<1)continue;
-      h.push(`<i class="hm hm-${k}" style="left:${(q.left-b.left).toFixed(1)}px;top:${(q.top-b.top).toFixed(1)}px;width:${q.width.toFixed(1)}px;height:${q.height.toFixed(1)}px"></i>`)}}));
-    capa.innerHTML=h.join("");
+    const b=this.cols.getBoundingClientRect(),fs=parseFloat(getComputedStyle(this.cols).fontSize)||20,pad=fs*0.14,cajas=[];
+    // Una sola caja por renglón y por subrayado, como en Libros: se juntan los trozos de un mismo renglón
+    // (palabras, guion de corte, cursivas…) para que no queden muescas ni zonas más oscuras donde se solapan.
+    Object.keys(por).forEach(k=>por[k].forEach(r=>{
+      const rs=[...r.getClientRects()].filter(q=>q.width>=1&&q.height>=1).sort((x,y)=>x.top-y.top||x.left-y.left),lin=[];
+      for(const q of rs){
+        const u=lin.find(l=>Math.abs((l.t+l.b)/2-(q.top+q.bottom)/2)<fs*0.45&&q.left<=l.r+fs*0.6&&q.right>=l.l-fs*0.6);
+        if(u){u.l=Math.min(u.l,q.left);u.r=Math.max(u.r,q.right);u.t=Math.min(u.t,q.top);u.b=Math.max(u.b,q.bottom)}
+        else lin.push({l:q.left,r:q.right,t:q.top,b:q.bottom});
+      }
+      // un poco de aire a los lados, sin salirse de la página (si no, el borde redondeado se corta)
+      lin.forEach(l=>{
+        const x0=l.l-b.left,x1=l.r-b.left;let c0=0,c1=b.width;
+        if(!this.continuo){const P=this.W+this.gap,c=Math.floor((x0+1)/P);c0=c*P;c1=c0+this.W}
+        const L=Math.max(x0-pad,Math.min(x0,c0)),R=Math.min(x1+pad,Math.max(x1,c1));
+        cajas.push({k,l:L,t:l.t-b.top,w:R-L,h:l.b-l.t});
+      });
+    }));
+    // Se reutilizan las cajas que ya había: mientras el dedo arrastra, crecen con una transición corta en vez de parpadear
+    const ya=[...capa.children];
+    cajas.forEach((c,i)=>{
+      let e=ya[i];
+      if(!e||e.dataset.k!==c.k){
+        const n=document.createElement("i");n.dataset.k=c.k;n.className="hm hm-"+c.k;
+        if(e)capa.replaceChild(n,e);else capa.appendChild(n);e=n;
+      }
+      e.style.cssText=`transform:translate(${c.l.toFixed(1)}px,${c.t.toFixed(1)}px);width:${c.w.toFixed(1)}px;height:${c.h.toFixed(1)}px`;
+    });
+    for(let i=ya.length-1;i>=cajas.length;i--)ya[i].remove();
   }
   limpiarPintura(){
     if(window.CSS&&CSS.highlights)["borrar","busca",...COLORES.map(c=>c.id)].forEach(k=>CSS.highlights.delete("m-"+k));
