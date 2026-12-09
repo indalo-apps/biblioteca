@@ -7,12 +7,13 @@ const PANELES={indice:"Contenido",marcadores:"Marcadores",marcas:"Resaltados y n
 const fechaLarga=ts=>{const t=new Date(ts||Date.now()).toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long",year:"numeric"});return t.charAt(0).toUpperCase()+t.slice(1)};
 const corto=(t,n)=>t.length>n?t.slice(0,n).replace(/\s+\S*$/,"")+"…":t;
 // Estado del panel de notas: se conserva mientras el libro está abierto
-const NT={q:"",color:"",conNota:false,orden:store.get("bib.nt-orden","pag"),sel:null,abierto:null};
+const NT={q:"",color:"",etiq:"",conNota:false,orden:store.get("bib.nt-orden","pag"),sel:null,abierto:null,sugG:[]};
 
 function abrirPanel(tab,ancla){
   tab=tab||store.get("bib.tab-idx","indice");
   const pop=!!ancla&&innerWidth>=760;
   NT.sel=null;NT.abierto=null;
+  if(tab==="marcas")DB.todos("marcas").then(ms=>{NT.sugG=etqDe(ms)}).catch(()=>{});
   const tabs=pop?"":`<div class="tab-s"><div class="seg" role="group" aria-label="Qué mostrar">${["indice","marcadores","marcas"].map(t=>`<button data-tab="${t}" aria-pressed="${t===tab}">${t==="marcas"?"Notas":PANELES[t]}</button>`).join("")}</div></div>`;
   const h=abrirHoja(pop?PANELES[tab]:"Contenido",tabs+`<div id="idx-c" class="panel-c"></div>`,pop?null:`<button class="btn block" data-cerrar="1">Cerrar</button>`,null,{ancla,clase:"panel panel-"+tab});
   const c=h.querySelector("#idx-c");
@@ -31,6 +32,7 @@ function abrirPanel(tab,ancla){
   });
   h.addEventListener("input",e=>inputNotas(e,c));
   h.addEventListener("change",e=>changeNotas(e,c));
+  h.addEventListener("keydown",e=>{teclaExtra(e,ctxPanel(c))});
 }
 const repintaPanel=()=>{const h=document.querySelector("#sheet .sheet.panel");if(h&&h._pinta)h._pinta()};
 async function saltaA(cap,off,senala){
@@ -71,19 +73,31 @@ const todasMarcas=()=>{const t=[];MARC.forEach(l=>l.forEach(m=>t.push(m)));retur
 const buscaMarca=id=>todasMarcas().find(m=>m.id===id)||null;
 function notasVisibles(){
   const q=plano(NT.q.trim()).replace(/\s+/g," ");
-  const l=todasMarcas().filter(m=>(!NT.color||m.color===NT.color)&&(!NT.conNota||(m.nota||"").trim())&&(!q||plano(m.texto+" "+(m.nota||"")).replace(/\s+/g," ").includes(q)));
-  return NT.orden==="fecha"?l.sort((a,b)=>(b.fecha||0)-(a.fecha||0)):l.sort((a,b)=>a.cap-b.cap||a.ini-b.ini);
+  const l=todasMarcas().filter(m=>(!NT.color||m.color===NT.color)&&(!NT.conNota||(m.nota||"").trim())&&(!NT.etiq||tieneEtq(m,NT.etiq))&&(!q||plano(m.texto+" "+(m.nota||"")+" "+(m.etiq||[]).join(" ")).replace(/\s+/g," ").includes(q)));
+  return NT.orden==="fecha"?l.sort((a,b)=>(b.fecha||0)-(a.fecha||0)):NT.orden==="manual"?l.sort(porOrden):l.sort((a,b)=>a.cap-b.cap||a.ini-b.ini);
+}
+const etqSug=()=>etqUnicas([...todasMarcas().flatMap(m=>m.etiq||[]),...NT.sugG]);
+const refNota=m=>({id:m.id,texto:m.texto,pag:pagDe(m.cap,m.ini)});
+function ctxPanel(c){return {marca:buscaMarca,cambia:cambiaMarcas,deshacer:deshacerPanel,repinta:()=>pintaNotas(c),meta:()=>L,ir:async m=>saltaA(m.cap,m.ini,[m.ini,m.fin])}}
+// con el orden «A mi manera»: sube o baja una nota entre las que se ven (las fijadas se mueven entre fijadas)
+async function mueveNota(id,dir){
+  const todas=todasMarcas().sort(porOrden),vis=notasVisibles().filter(m=>!!m.fija===!!(buscaMarca(id)||{}).fija);
+  const i=vis.findIndex(m=>m.id===id),n=vis[i+dir];if(i<0||!n)return false;
+  const a=todas.findIndex(m=>m.id===id),b=todas.findIndex(m=>m.id===n.id);[todas[a],todas[b]]=[todas[b],todas[a]];
+  const pos=new Map(todas.map((m,k)=>[m.id,k]));
+  await cambiaMarcas(todas.map(m=>m.id),m=>({...m,ord:pos.get(m.id)}));return true;
 }
 function citaDe(m){return `«${m.texto}»\n— ${L.titulo}${L.autor?", "+L.autor:""}, pág. ${pagDe(m.cap,m.ini)} (${etiquetaPos(m.cap,m.ini)})${(m.nota||"").trim()?"\nNota: "+m.nota.trim():""}`}
 function itemNota(m){
   const c=colorInfo(m.color),sel=NT.sel,on=sel&&sel.has(m.id),ab=!sel&&NT.abierto===m.id;
   return `<li class="nt${on?" sel":""}${ab?" ab":""}" data-id="${esc(m.id)}">
     ${sel?`<label class="nt-ck"><input type="checkbox" data-ntk="${esc(m.id)}" ${on?"checked":""}><span class="sr">Elegir «${esc(corto(m.texto,40))}»</span></label>`:""}
-    <button class="fila-m nt-b" data-m="${esc(m.id)}"><span class="nt-t"><span class="nt-tx"><span class="nt-x${m.color==="linea"?" linea":""}" style="--c:${c.css}">${esc(corto(m.texto,320))}</span></span>${(m.nota||"").trim()?`<span class="nt-n"><span class="sr">Nota: </span>${esc(m.nota.trim())}</span>`:""}<small>${esc(fechaLarga(m.fecha))} · ${esc(c.nombre)}</small></span><span class="nt-p" aria-label="página ${pagDe(m.cap,m.ini)}">${pagDe(m.cap,m.ini)}</span></button>
+    <button class="fila-m nt-b" data-m="${esc(m.id)}"><span class="nt-t"><span class="nt-tx"><span class="nt-x${m.color==="linea"?" linea":""}" style="--c:${c.css}">${esc(corto(m.texto,320))}</span></span>${(m.nota||"").trim()?`<span class="nt-n"><span class="sr">Nota: </span>${esc(m.nota.trim())}</span>`:""}${etqChips(m)}<small>${esc(fechaLarga(m.fecha))} · ${esc(c.nombre)}</small></span><span class="nt-p" aria-label="página ${pagDe(m.cap,m.ini)}">${pagDe(m.cap,m.ini)}</span></button>
     ${sel?"":`<button class="btn icono nt-m" data-ntm="${esc(m.id)}" aria-expanded="${ab}" aria-label="Editar color y nota de «${esc(corto(m.texto,40))}»">···</button>`}
     ${ab?`<div class="nt-ed">
       <div class="colores mini" role="radiogroup" aria-label="Color del subrayado">${COLORES.map(k=>`<button class="col" role="radio" aria-checked="${k.id===m.color}" data-ntcol="${k.id}"><i class="${k.id==="linea"?"linea":""}" style="${k.id==="linea"?"":"background:"+k.css}"></i>${k.nombre}</button>`).join("")}</div>
       <label class="lab" for="nt-nota">Nota</label><textarea id="nt-nota" data-ntnota="${esc(m.id)}" rows="2" placeholder="Escribe aquí lo que quieras recordar…">${esc(m.nota||"")}</textarea>
+      ${editorExtra(m,{sug:etqSug(),mover:NT.orden==="manual",rels:(m.rel||[]).map(buscaMarca).filter(Boolean).map(refNota),otras:todasMarcas().filter(x=>x.id!==m.id&&!(m.rel||[]).includes(x.id)).sort((a,b)=>a.cap-b.cap||a.ini-b.ini).slice(0,400).map(refNota)})}
       <div class="fila"><button class="btn" data-ntir="${esc(m.id)}">Ir a la página</button><button class="btn" data-ntcop="${esc(m.id)}"><span data-i="copiar"></span>Copiar</button><button class="btn" data-ntcom="${esc(m.id)}"><span data-i="compartir"></span>Compartir</button><button class="btn peligro" data-ntdel="${esc(m.id)}">Borrar</button></div></div>`:""}
   </li>`;
 }
@@ -92,16 +106,19 @@ function pintaNotas(c){
   if(!todas.length){c.innerHTML=`<p class="hint">Todavía no has subrayado nada en este libro. Para subrayar, mantén el dedo sobre una palabra y arrastra.</p>`;return}
   const l=notasVisibles(),usados=COLORES.filter(k=>todas.some(m=>m.color===k.id)),nNota=todas.filter(m=>(m.nota||"").trim()).length,sel=NT.sel;
   let grupos="",prev=null;
-  l.forEach(m=>{if(NT.orden==="pag"){const g=etiquetaPos(m.cap,m.ini);if(g!==prev){grupos+=`<li class="nt-g"><h3>${esc(g)}</h3></li>`;prev=g}}grupos+=itemNota(m)});
+  const fij=l.filter(m=>m.fija),res=l.filter(m=>!m.fija);
+  if(fij.length){grupos+=`<li class="nt-g"><h3>📌 Fijadas</h3></li>`;fij.forEach(m=>{grupos+=itemNota(m)});if(NT.orden!=="pag"&&res.length)grupos+=`<li class="nt-g"><h3>Las demás</h3></li>`}
+  res.forEach(m=>{if(NT.orden==="pag"){const g=etiquetaPos(m.cap,m.ini);if(g!==prev){grupos+=`<li class="nt-g"><h3>${esc(g)}</h3></li>`;prev=g}}grupos+=itemNota(m)});
   c.innerHTML=`<div class="nt-cab">
       <input type="search" id="nt-q" value="${esc(NT.q)}" placeholder="Buscar en resaltados y notas" aria-label="Buscar en resaltados y notas" autocomplete="off">
       <div class="chips nt-f" role="group" aria-label="Mostrar">
-        <button data-ntc="" aria-pressed="${!NT.color&&!NT.conNota}">Todos <small>${todas.length}</small></button>
+        <button data-ntc="" aria-pressed="${!NT.color&&!NT.conNota&&!NT.etiq}">Todos <small>${todas.length}</small></button>
         ${usados.map(k=>`<button data-ntc="${k.id}" aria-pressed="${NT.color===k.id}"><span class="chip ${k.id==="linea"?"linea":""}" style="${k.id==="linea"?"":"background:"+k.css}"></span>${esc(k.nombre)} <small>${todas.filter(m=>m.color===k.id).length}</small></button>`).join("")}
         ${nNota?`<button data-ntn aria-pressed="${NT.conNota}">📝 Con nota <small>${nNota}</small></button>`:""}
+        ${etqDe(todas).map(t=>`<button data-ntt="${esc(t)}" aria-pressed="${NT.etiq===t}">#${esc(t)} <small>${todas.filter(m=>tieneEtq(m,t)).length}</small></button>`).join("")}
       </div>
       <div class="nt-acc">
-        <div class="seg mini" role="group" aria-label="Ordenar"><button data-nto="pag" aria-pressed="${NT.orden==="pag"}">Por página</button><button data-nto="fecha" aria-pressed="${NT.orden==="fecha"}">Por fecha</button></div>
+        <div class="seg mini" role="group" aria-label="Ordenar"><button data-nto="pag" aria-pressed="${NT.orden==="pag"}">Por página</button><button data-nto="fecha" aria-pressed="${NT.orden==="fecha"}">Por fecha</button><button data-nto="manual" aria-pressed="${NT.orden==="manual"}">A mi manera</button></div>
         <button class="btn" data-ntsel aria-pressed="${!!sel}">${sel?"Hecho":"Elegir"}</button>
         <button class="btn" data-ntexp aria-label="Exportar a Word, Markdown o PDF"><span data-i="compartir"></span>Exportar</button>
       </div>
@@ -135,8 +152,11 @@ async function compartirTexto(t){
 }
 async function clicNotas(e,c,h){
   const t=e.target;
-  const f=t.closest("[data-ntc]");if(f){NT.color=f.dataset.ntc;NT.conNota=false;pintaNotas(c);return true}
-  if(t.closest("[data-ntn]")){NT.conNota=!NT.conNota;NT.color="";pintaNotas(c);return true}
+  const f=t.closest("[data-ntc]");if(f){NT.color=f.dataset.ntc;NT.conNota=false;NT.etiq="";pintaNotas(c);return true}
+  if(t.closest("[data-ntn]")){NT.conNota=!NT.conNota;NT.color="";NT.etiq="";pintaNotas(c);return true}
+  const et=t.closest("[data-ntt]");if(et){NT.etiq=NT.etiq===et.dataset.ntt?"":et.dataset.ntt;NT.color="";NT.conNota=false;pintaNotas(c);return true}
+  const mv=t.closest("[data-ntmov]");if(mv){await mueveNota(mv.dataset.id,+mv.dataset.ntmov);pintaNotas(c);return true}
+  if(await clicExtra(e,ctxPanel(c)))return true;
   const o=t.closest("[data-nto]");if(o){NT.orden=o.dataset.nto;store.set("bib.nt-orden",NT.orden);pintaNotas(c);return true}
   if(t.closest("[data-ntsel]")){NT.sel=NT.sel?null:new Set();NT.abierto=null;pintaNotas(c);return true}
   if(t.closest("[data-ntexp]")){cerrarHoja(true);location.hash="#resumen/"+L.id;return true}
@@ -163,7 +183,8 @@ function inputNotas(e,c){
   if(t.id==="nt-q"){NT.q=t.value;clearTimeout(ntT);ntT=setTimeout(()=>pintaNotas(c),200);return}
   if(t.dataset&&t.dataset.ntnota){autosize(t);const id=t.dataset.ntnota,v=t.value;clearTimeout(t._g);t._g=setTimeout(()=>cambiaMarcas([id],m=>({...m,nota:v.trim()})),450)}
 }
-function changeNotas(e,c){
+async function changeNotas(e,c){
+  if(await cambioExtra(e,ctxPanel(c)))return;
   const k=e.target.dataset&&e.target.dataset.ntk;if(!k||!NT.sel)return;
   if(e.target.checked)NT.sel.add(k);else NT.sel.delete(k);pintaNotas(c);
 }

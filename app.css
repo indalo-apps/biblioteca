@@ -224,7 +224,7 @@ label.lab{display:block;font-weight:600;margin:.8rem 0 .3rem}
 .b-btns{display:flex;justify-content:space-around;gap:.2rem}
 .prog-fila{display:flex;align-items:center;gap:.6rem;padding:0 .4rem}
 #lt-prog{flex:1;min-width:0;height:44px;accent-color:var(--ac);margin:0;cursor:pointer}
-#lt-prog-t{flex:none;width:5.6em;font-size:.8rem;color:var(--lmut);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lt-prog-t{flex:none;min-width:5.6em;max-width:11.5em;font-size:.8rem;color:var(--lmut);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .b-marcando{display:none}
 #lector.marcando .b-normal{display:none}
 #lector.marcando .b-marcando{display:block}
@@ -443,3 +443,33 @@ label.lab{display:block;font-weight:600;margin:.8rem 0 .3rem}
 .aa .hint{margin:.3rem 0 .25rem}
 .aa-neg{margin:.2rem 0 .3rem;flex-wrap:nowrap}
 .aa-neg input{width:24px;height:24px;accent-color:var(--ac)}
+/* ---------- 2.1: etiquetas, fijadas, enlaces, Notas y tarjeta ---------- */
+.nt-et{display:flex;flex-wrap:wrap;gap:.3rem}
+.et{display:inline-flex;align-items:center;gap:.2rem;min-height:28px;padding:0 .6em;border:1px solid var(--line);border-radius:14px;background:var(--card);font-size:.8rem;font-weight:600;color:var(--fg)}
+.et.fija{border-color:var(--ac);color:var(--ac)}
+.et.sug{min-height:44px;cursor:pointer;color:var(--mut)}
+.et.rel{padding:0;overflow:hidden}
+.et-x,.et-j{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;border:0;background:none;cursor:pointer;color:inherit;font:inherit;padding:0 .5em}
+.et-x{margin:0 -.3em 0 -.2em;font-size:.85rem}
+.et-j{justify-content:flex-start;text-align:left;font-weight:600;font-size:.82rem;max-width:16rem}
+.et-l{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin:.2rem 0 .5rem}
+.et:has(.et-x){min-height:44px;padding:0 0 0 .7em}
+.nt-x2{margin-top:.6rem}
+.nt-x2 .lab{margin:.7rem 0 .2rem}
+.nt-x2 select,.nt-ed select,#ng-libro{width:100%;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);padding:.3rem .6rem;font:inherit}
+.nt-acc #ng-libro{flex:1 1 12rem;width:auto}
+.nt-x2 .busca-f{display:flex;gap:.4rem}
+.nt-x2 .et-in{flex:1;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);padding:.3rem .7rem;font:inherit}
+.n-g{font-weight:500;color:var(--mut)}
+.ng-cab{position:sticky;top:0;z-index:2;background:var(--bg);padding-top:.2rem}
+.nt.ng .nt-t small{white-space:normal}
+#tj-cv{display:block;width:auto;max-width:100%;max-height:42dvh;margin:.2rem auto .5rem;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.tj-t .col{min-height:64px}
+.tj-b{justify-content:stretch}.tj-b .btn{flex:1 1 9rem}
+#pestanas button{max-width:7.5rem}
+.nt-l .nt-g h2.nt-h{margin:1rem 0 .1rem;font-size:.78rem;font-family:inherit;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+#estante.notas{display:block;max-width:760px}
+#estante.notas .nt-cab{margin-bottom:.4rem}
+#estante.notas .nt-acc{align-items:stretch}
+#estante.notas .nt-acc .seg{flex:0 1 16rem}
+#estante.notas .nt-f{flex-wrap:nowrap}

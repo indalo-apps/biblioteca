@@ -9,7 +9,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-version" content="2.0">
+<meta name="app-version" content="2.1">
 <meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121214" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -38,7 +38,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Biblioteca: un libro abierto con una frase subrayada en amarillo">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="app.css?r=e4ef1ec1">
+<link rel="stylesheet" href="app.css?r=06bd085a">
 </head>
 <body>
 <div id="barra-act" hidden role="status">Actualizando a la versión nueva…</div>
@@ -48,6 +48,7 @@
   <nav id="lateral" aria-label="Secciones de la biblioteca">
     <button class="lat-i" data-nav="buscar"><span data-i="lupa"></span><span>Buscar</span></button>
     <button class="lat-i" data-nav="inicio"><span data-i="inicio"></span><span>Inicio</span></button>
+    <button class="lat-i" data-nav="notas"><span data-i="notas"></span><span>Notas</span></button>
     <h2 class="lat-h">Biblioteca</h2>
     <button class="lat-i" data-nav="todo"><span data-i="libros"></span><span>Todo</span></button>
     <button class="lat-i" data-nav="para-leer"><span data-i="paraleer"></span><span>Para leer</span></button>
@@ -77,6 +78,7 @@
   <nav id="pestanas" aria-label="Secciones">
     <button data-nav="inicio"><span data-i="inicio"></span><span>Inicio</span></button>
     <button data-nav="todo"><span data-i="libros"></span><span>Biblioteca</span></button>
+    <button data-nav="notas"><span data-i="notas"></span><span>Notas</span></button>
     <button data-nav="buscar"><span data-i="lupa"></span><span>Buscar</span></button>
   </nav>
 </div>
@@ -135,11 +137,13 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="imprimir" aria-hidden="true"></div>
 
-<script src="jszip.min.js?r=e4ef1ec1"></script>
-<script src="epub.js?r=e4ef1ec1"></script>
-<script src="lector.js?r=e4ef1ec1"></script>
-<script src="resumen.js?r=e4ef1ec1"></script>
-<script src="app.js?r=e4ef1ec1"></script>
-<script src="paneles.js?r=e4ef1ec1"></script>
+<script src="jszip.min.js?r=06bd085a"></script>
+<script src="epub.js?r=06bd085a"></script>
+<script src="lector.js?r=06bd085a"></script>
+<script src="resumen.js?r=06bd085a"></script>
+<script src="app.js?r=06bd085a"></script>
+<script src="tarjeta.js?r=06bd085a"></script>
+<script src="notas.js?r=06bd085a"></script>
+<script src="paneles.js?r=06bd085a"></script>
 </body>
 </html>
