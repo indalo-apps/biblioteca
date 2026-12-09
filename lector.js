@@ -12,6 +12,16 @@ const COLORES=[
   {id:"azul",nombre:"Dato",css:"#6fb1ff",fondo:"rgba(111,177,255,.45)",fondoN:"rgba(111,177,255,.34)"},
   {id:"linea",nombre:"Subrayado",css:"#d9534f",fondo:"",fondoN:""}
 ];
+// Tipos de letra: los del iPhone y el Mac (con otros parecidos si no están instalados)
+const FUENTES={
+  newyork:{nombre:"New York",css:'ui-serif,"New York","Iowan Old Style",Georgia,serif'},
+  athelas:{nombre:"Athelas",css:'Athelas,"Iowan Old Style",Georgia,serif'},
+  charter:{nombre:"Charter",css:'Charter,"Bitstream Charter","Charis SIL",Georgia,serif'},
+  georgia:{nombre:"Georgia",css:'Georgia,"Times New Roman",serif'},
+  iowan:{nombre:"Iowan",css:'"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif'},
+  palatino:{nombre:"Palatino",css:'Palatino,"Palatino Linotype","Book Antiqua",Georgia,serif'},
+  sf:{nombre:"San Francisco",css:'system-ui,-apple-system,"Helvetica Neue","Segoe UI",Arial,sans-serif'}
+};
 const norm=s=>String(s||"").replace(/\s+/g," ").trim();
 
 class Lector{
@@ -19,7 +29,7 @@ class Lector{
     this.stage=o.stage;this.view=o.view;this.cols=o.cols;this.safe=o.safe;this.cb=o.cb||{};
     this.libro=null;this.cap=-1;this.raiz=null;this.T=null;this.tok=null;this.urls=[];
     this.pag=0;this.trans=0;this.npag=1;this.W=300;this.H=500;this.gap=40;this.stride=340;this.vl=0;
-    this.modo="off";this.color="amarillo";this.marcas=[];this.pref={fs:20,fuente:"serif",lh:1,margen:1,justificar:false};
+    this.modo="off";this.color="amarillo";this.marcas=[];this.pref={fs:20,fuente:"newyork",lh:1,margen:1,justificar:false,negrita:false,dos:true};
     this.cc=null;this.pt=null;this.g=null;this.at=null;this.cargando=false;this.off=0;this.idioma="es";
     this.busca=null;this.salto=null;
     // sin la API de resaltado (iOS < 17.2, navegadores antiguos) se pinta con cajas debajo del texto
@@ -42,7 +52,8 @@ class Lector{
     const c=this.cols.style,q=this.pref;
     c.setProperty("--fs",q.fs+"px");
     c.setProperty("--lh",[1.4,1.6,1.85][q.lh]||1.6);
-    c.setProperty("--lf",q.fuente==="sans"?'system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif':'ui-serif,"New York","Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif');
+    c.setProperty("--lf",(FUENTES[q.fuente]||FUENTES.newyork).css);
+    c.setProperty("--lw",q.negrita?"600":"400");
     c.setProperty("--al",q.justificar?"justify":"left");
     if(this.raiz){this.maqueta();this.pag=this.paginaDe(off);this.mover(false);this.pintar();this.emitir()}
   }
@@ -50,17 +61,24 @@ class Lector{
     const r=this.stage.getBoundingClientRect(),s=this.safe();
     const mx=[16,28,44][this.pref.margen]||28;
     const top=Math.max(s.t,10)+34,bot=Math.max(s.b,6)+112; // deja sitio a la barra de colores: nunca tapa texto que se pueda subrayar
-    let W=Math.floor(r.width-2*mx-s.l-s.r);const maxW=Math.max(420,this.pref.fs*36);
-    let izq=mx+s.l;if(W>maxW){izq+=Math.floor((W-maxW)/2);W=maxW}
+    const disp=Math.floor(r.width-2*mx-s.l-s.r);
+    // dos páginas, como en Libros del Mac o del iPad en horizontal
+    const dos=!!this.pref.dos&&disp>=900&&r.width>r.height*1.05;
+    const gap=dos?Math.max(4*mx,88):Math.max(2*mx,40);
+    let W=dos?Math.floor((disp-gap)/2):disp;
+    const maxW=Math.max(420,this.pref.fs*(dos?32:36));if(W>maxW)W=maxW;
+    const VW=dos?2*W+gap:W,izq=mx+s.l+Math.floor((disp-VW)/2);
     const H=Math.floor(r.height-top-bot);
-    this.W=Math.max(120,W);this.H=Math.max(160,H);this.gap=Math.max(2*mx,40);this.stride=this.W+this.gap;
-    const v=this.view.style;v.left=izq+"px";v.top=top+"px";v.width=this.W+"px";v.height=this.H+"px";
+    this.dos=dos;this.W=Math.max(120,W);this.H=Math.max(160,H);this.gap=gap;this.VW=dos?2*this.W+gap:this.W;
+    this.stride=dos?2*(this.W+gap):this.W+gap;
+    const v=this.view.style;v.left=izq+"px";v.top=top+"px";v.width=this.VW+"px";v.height=this.H+"px";
+    this.stage.classList.toggle("dos",dos);
   }
   maqueta(){
     this.medidas();
     const c=this.cols.style;
     const capa=this.cols.querySelector(".capa-m");if(capa)capa.innerHTML="";
-    c.transition="none";c.width=this.W+"px";c.height=this.H+"px";c.columnWidth=this.W+"px";c.columnGap=this.gap+"px";
+    c.transition="none";c.width=this.VW+"px";c.height=this.H+"px";c.columnWidth=this.W+"px";c.columnGap=this.gap+"px";
     c.setProperty("--vh",Math.floor(this.H*0.92)+"px");c.setProperty("--vw",this.W+"px");
     this.cols.style.transform="translateX(0)";this.trans=0;
     this.vl=this.view.getBoundingClientRect().left;

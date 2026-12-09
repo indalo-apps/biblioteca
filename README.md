@@ -6,9 +6,12 @@ Lector de libros EPUB para el iPhone, hecho como app web instalable (PWA). Sirve
 
 ## Qué hace
 
+Desde la 2.0 se parece a la app Libros del iPhone y del Mac: **Inicio** con «Seguir leyendo» y objetivos de lectura; biblioteca con **Todo, Para leer, Terminados** y colecciones (barra lateral en pantallas anchas, pestañas abajo en el móvil), portadas en cuadrícula o en lista; en el lector, **Contenido, Marcadores y Resaltados y notas** con número de página, temas **Original, Silencio, Papel, Negrita, Calma y Enfocado** (claro u oscuro), tipos de letra del sistema y **dos páginas** en horizontal.
+
 - Importa EPUB sin DRM; todo queda en el dispositivo (no se sube nada).
 - Páginas como en Libros: pasar con un toque a los lados o deslizando (la página sigue al dedo); recuerda dónde ibas.
 - Subrayar sin menús: **mantener el dedo sobre una palabra y arrastrar** (con el último color), o activar «Subrayar», elegir color (Importante, Idea, Duda, Dato, Subrayado) y arrastrar. Palabra a palabra, sin selección nativa. Se puede seguir de una página a otra y de un capítulo al siguiente. Goma para quitar; tocar un subrayado abre su nota y, si es una palabra, el botón de diccionario (RAE).
+- Resaltados y notas: buscar, filtrar por color o «con nota», ordenar por página o fecha, cambiar color y nota sin salir del panel, copiar o compartir la cita, y elegir varios para copiarlos, cambiarles el color o borrarlos (con Deshacer).
 - Notas al pie en una ventanita; botón «Volver a donde estaba» tras cualquier salto; marcapáginas; búsqueda en el libro (sin tildes ni mayúsculas); barra para moverse por todo el libro y páginas que quedan en el capítulo.
 - Resumen: agrupa lo subrayado por apartados del índice (o por tipo), con notas, retoques del texto de cada cita, ubicación (apartado y %) y elección de tipos; se exporta a Word (.docx), Markdown, texto o PDF (imprimir).
 - Biblioteca con búsqueda, orden y colecciones. Al quitar un libro se pueden guardar sus subrayados: vuelven solos al añadir el mismo libro.
