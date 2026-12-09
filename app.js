@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.3.3",["🛟 «Recuperar o fusionar una copia» ya no da «no es una copia» si al elegirla escoges la carpeta descomprimida, o si el iPhone o el Mac le han cambiado el nombre. Si eliges un libro EPUB por error, lo añade a tu biblioteca."]],
   ["2.3.2",["🔄 Al recuperar una copia en un móvil nuevo y añadir después el libro, vuelven también la página por la que ibas, los marcadores, las colecciones y la introducción del resumen.","🔖 Un marcador quitado ya no vuelve a aparecer al fusionar una copia de otro dispositivo, y los ajustes del resumen se quedan con el cambio más reciente."]],
   ["2.3.1",["🐈‍⬛ Icono nuevo: un gato dormido sobre una pila de libros, en negro sobre fondo ocre. El icono instalado no cambia solo. Si quieres el nuevo, antes guarda una copia completa en Ajustes, porque al quitar la app se borran sus libros. Después quítala de la pantalla de inicio o del Dock, vuelve a añadirla y recupera la copia."]],
   ["2.3",["📖 El texto se parece más al de Libros: justificado, con los títulos centrados, las sangrías, las versalitas y los tamaños que puso el editor (se puede quitar en Aa › «Respetar el estilo del libro»).","🖥️ En el ordenador las barras se esconden y salen al mover el ratón; mientras lees solo se ve el título del libro arriba y el número de página abajo. La barra de abajo ya no corta el texto.","📌 Las llamadas a notas al pie salen pequeñas, elevadas y de color. En Aa: interlineado «Muy junto» y columna «Ancha».","🔢 Si el EPUB trae la numeración de la edición impresa, abajo sale ese número de página."]],
@@ -935,19 +936,34 @@ async function exportarCopia(completa){
 async function importarCopia(f){
   try{
     let j,nl=0;
-    if(/\.zip$/i.test(f.name)||/zip/.test(f.type)){
-      const z=await JSZip.loadAsync(await f.arrayBuffer()),jf=z.file("biblioteca.json");
-      if(!jf)throw new Error("Este archivo no es una copia de Biblioteca.");
-      j=JSON.parse(await jf.async("string"));
-      if(j.app!=="biblioteca")throw new Error("Este archivo no es una copia de Biblioteca.");
+    const NOCOPIA="Este archivo no es una copia de Biblioteca. Elige el archivo «Biblioteca copia completa (fecha).zip» o «Biblioteca copia (fecha).json».";
+    const buf=await f.arrayBuffer(),cab=new Uint8Array(buf.slice(0,2));
+    // Se reconoce el zip por su contenido (empieza por «PK»), no por el nombre: el iPhone y el Mac a veces cambian el nombre o el tipo.
+    if((cab[0]===0x50&&cab[1]===0x4b)||/\.zip$/i.test(f.name)||/zip/.test(f.type)){
+      const z=await JSZip.loadAsync(buf);
+      const rutas=Object.keys(z.files).filter(r=>!z.files[r].dir&&!/(^|\/)(__MACOSX|\.)/.test(r));
+      // Si al elegirla se escogió la carpeta ya descomprimida, el iPhone la vuelve a comprimir y todo queda dentro de una carpeta: se busca donde esté.
+      const rj=rutas.filter(r=>/(^|\/)biblioteca\.json$/.test(r)).sort((a,b)=>a.length-b.length)[0];
+      if(!rj){
+        // Un EPUB también es un zip: si se ha elegido un libro, se añade como libro en vez de dar error.
+        if(z.file("META-INF/container.xml")||/\.epub$/i.test(f.name)){
+          if(await anadirLibro(new File([buf],/\.epub$/i.test(f.name)?f.name:f.name+".epub",{type:"application/epub+zip"}),{silencio:true})){await renderBiblio();toast("Ese archivo era un libro, no una copia: lo he añadido a tu biblioteca")}
+          else toast("Ese archivo es un libro, no una copia, y no se ha podido añadir");
+          return;
+        }
+        throw new Error(NOCOPIA);
+      }
+      const pre=rj.slice(0,-"biblioteca.json".length);
+      try{j=JSON.parse(await z.file(rj).async("string"))}catch(e){throw new Error(NOCOPIA)}
+      if(!j||j.app!=="biblioteca")throw new Error(NOCOPIA);
       const ya=new Set((await DB.todos("libros")).map(l=>l.id));
-      for(const ruta of Object.keys(z.files).filter(r=>/^libros\/[^/]+\.epub$/.test(r))){
-        const id=ruta.slice(7,-5);if(ya.has(id))continue;
+      for(const ruta of rutas.filter(r=>r.startsWith(pre+"libros/")&&/\.epub$/i.test(r)&&!r.slice(pre.length+7).includes("/"))){
+        const id=ruta.slice(pre.length+7,-5);if(ya.has(id))continue;
         const l=(j.libros||[]).find(x=>x.id===id),b=await z.file(ruta).async("blob");
         if(await anadirLibro(new File([b],((l&&l.titulo)||id)+".epub",{type:"application/epub+zip"}),{silencio:true}))nl++;
       }
-    }else j=JSON.parse(await f.text());
-    if(j.app!=="biblioteca"||!Array.isArray(j.marcas))throw new Error("Este archivo no es una copia de Biblioteca.");
+    }else{try{j=JSON.parse(new TextDecoder().decode(buf))}catch(e){throw new Error(NOCOPIA)}}
+    if(!j||j.app!=="biblioteca"||!Array.isArray(j.marcas))throw new Error(NOCOPIA);
     /* FUSIÓN: cada subrayado se queda en su versión más reciente (campo «mod»; en copias antiguas, su fecha);
        un subrayado borrado en un sitio después de su última edición en el otro se borra también. Nada se pisa a ciegas. */
     const tm=m=>m.mod||m.fecha||0,loc=new Map((await DB.todos("marcas")).map(m=>[m.id,m]));
