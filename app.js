@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.2",["🔄 Varios dispositivos: «Recuperar o fusionar una copia» ya no pisa nada. Suma los libros y subrayados nuevos, se queda con la versión más reciente de cada nota y respeta lo que borraste. Así puedes llevar la copia completa por iCloud Drive entre tu iPhone, iPad y Mac.","📍 También se queda con la posición de lectura más reciente de cada libro, y al terminar te dice qué ha fusionado."]],
   ["2.1",["📝 Nueva sección «Notas» con los subrayados y las notas de todos tus libros: busca, filtra por color, etiqueta o libro, y toca una nota para abrirla en su página.","🏷️ Notas con más funciones: etiquetas, fijar las importantes arriba, enlazar una nota con otra y ordenarlas a tu manera con Subir y Bajar.","🖼️ Tarjeta de cita: convierte un subrayado en una imagen con el libro, el autor y la página, para compartirla (cuadrada, vertical o de historia).","⏱️ Tiempo que queda: abajo del libro y en «Seguir leyendo» se ve cuánto falta para acabar el capítulo y el libro, según tu ritmo de lectura."]],
   ["2.0",["📚 Nueva biblioteca como la de Libros: Inicio con «Seguir leyendo» y objetivos de lectura, y en el ordenador o el iPad una barra lateral con Todo, Para leer, Terminados y tus colecciones. Portadas en cuadrícula o en lista.","🎨 Temas de lectura Original, Silencio, Papel, Negrita, Calma y Enfocado, en claro u oscuro, con los tipos de letra del iPhone (Charter, Georgia, Iowan, Palatino, New York…). En pantallas anchas, dos páginas.","🗂️ Contenido, Marcadores y Resaltados y notas como en Libros, con número de página.","📝 Resaltados y notas con más funciones: buscar, filtrar por color o por las que tienen nota, ordenar por página o por fecha, editar la nota y el color sin salir, y elegir varios para copiarlos, cambiarles el color o borrarlos."]],
   ["1.1",["✍️ Subraya sin entrar en el modo: mantén el dedo sobre una palabra y arrastra. Y ahora se puede subrayar de un capítulo al siguiente.","📌 Notas al pie en una ventanita, botón «Volver a donde estaba», marcapáginas, búsqueda en el libro y una barra para moverte por todo el libro. La página sigue al dedo al pasarla.","📝 Resumen: retocar el texto de una cita, indicar dónde está cada una y elegir qué tipos de subrayado entran.","📚 Biblioteca: buscar, ordenar y colecciones; al quitar un libro puedes guardar sus subrayados; copia completa con los libros y recordatorio de copia.","📖 Botón de diccionario al tocar una palabra subrayada; y los subrayados se ven también en móviles con iOS antiguo."]],
@@ -90,7 +91,16 @@ const DB=(()=>{
     async put(n,v,k){const d=await abre();const t=d.transaction(n,"readwrite");k===undefined?t.objectStore(n).put(v):t.objectStore(n).put(v,k);return hecho(t)},
     async del(n,k){const d=await abre();const t=d.transaction(n,"readwrite");t.objectStore(n).delete(k);return hecho(t)},
     async marcasDe(libro){const d=await abre();return req(d.transaction("marcas").objectStore("marcas").index("libro").getAll(libro))},
-    async cambiarMarcas(puts,dels){const d=await abre();const t=d.transaction("marcas","readwrite");const s=t.objectStore("marcas");puts.forEach(m=>s.put(m));dels.forEach(k=>s.delete(k));return hecho(t)},
+    /* Cada cambio sella la marca con «mod» (cuándo se tocó por última vez) y cada borrado se apunta en «bib.borradas»:
+       así, al fusionar copias de dos dispositivos se sabe qué versión es más reciente y qué se borró a propósito.
+       «fusion» (la usa importarCopia) guarda las marcas tal cual vienen, sin sellar de nuevo. */
+    async cambiarMarcas(puts,dels,fusion){const d=await abre();const t=d.transaction("marcas","readwrite");const s=t.objectStore("marcas");
+      const ahora=Date.now();
+      if(!fusion){puts.forEach(m=>{m.mod=ahora});
+        if(dels.length||puts.length){const b=store.get("bib.borradas",{});let c=false;
+          dels.forEach(k=>{b[k]=ahora;c=true});puts.forEach(m=>{if(b[m.id]){delete b[m.id];c=true}});
+          if(c){for(const k of Object.keys(b))if(ahora-b[k]>180*864e5)delete b[k];store.set("bib.borradas",b)}}}
+      puts.forEach(m=>s.put(m));dels.forEach(k=>s.delete(k));return hecho(t)},
     async borrarLibro(id,conMarcas=true){const d=await abre();const t=d.transaction(["libros","archivos","marcas"],"readwrite");t.objectStore("libros").delete(id);t.objectStore("archivos").delete(id);
       if(!conMarcas)return hecho(t);
       const ix=t.objectStore("marcas").index("libro"),c=ix.openKeyCursor(IDBKeyRange.only(id));
@@ -843,7 +853,8 @@ function abrirAjustes(){
     <p class="hint">Los libros y los subrayados se guardan solo en este móvil. ${(()=>{const u=store.get("bib.ultima-copia",0);return u?"Última copia: "+new Date(u).toLocaleDateString("es-ES",{day:"numeric",month:"long",year:"numeric"})+".":"Aún no has hecho ninguna copia."})()}</p>
     <div class="lista-b"><button class="btn block" data-x="exportar">Guardar copia de subrayados y notas (.json)</button>
     <button class="btn block" data-x="exportar-todo">Guardar copia completa, con los libros (.zip)</button>
-    <label class="btn block">Recuperar una copia<input type="file" id="f-copia" accept=".json,.zip,application/json,application/zip" hidden></label></div>
+    <label class="btn block">Recuperar o fusionar una copia<input type="file" id="f-copia" accept=".json,.zip,application/json,application/zip" hidden></label></div>
+    <p class="hint">Para tener lo mismo en otro iPhone, iPad o Mac: guarda aquí la copia completa en iCloud Drive y ábrela allí con «Recuperar o fusionar». No pisa lo que ya tienes: suma los libros y subrayados nuevos y se queda con la versión más reciente de cada nota.</p>
     ${HUERF?`<p class="hint">Hay ${HUERF} subrayado${HUERF===1?"":"s"} guardado${HUERF===1?"":"s"} de libros que quitaste. Vuelven solos si añades otra vez el mismo libro.</p><button class="btn block peligro" data-x="huerfanos">Borrar esos subrayados</button>`:""}
     <h3>Acerca de</h3>
     <div class="about"><img src="icon-192.png" alt="" width="56" height="56"><div><b>Biblioteca</b><div class="hint" style="margin:0">Versión ${esc(VERSION)}</div></div></div>
@@ -874,7 +885,7 @@ function abrirAjustes(){
 }
 async function datosCopia(){
   const libros=(await DB.todos("libros")).map(m=>({id:m.id,titulo:m.titulo,autor:m.autor,pos:m.pos,prog:m.prog,resumen:m.resumen,ultimo:m.ultimo,marcadores:m.marcadores||[],colecciones:m.colecciones||[],paraLeer:!!m.paraLeer,terminado:m.terminado||0,abierto:!!m.abierto}));
-  return {app:"biblioteca",version:3,fecha:new Date().toISOString(),libros,marcas:await DB.todos("marcas"),quitados:store.get("bib.quitados",{}),
+  return {app:"biblioteca",version:4,fecha:new Date().toISOString(),libros,marcas:await DB.todos("marcas"),borradas:store.get("bib.borradas",{}),quitados:store.get("bib.quitados",{}),
     colecciones:store.get("bib.colecciones",[]),lectura:store.get("bib.lectura",{}),objetivo:store.get("bib.objetivo",null),ritmo:store.get("bib.ritmo",null)};
 }
 async function exportarCopia(completa){
@@ -906,12 +917,22 @@ async function importarCopia(f){
       }
     }else j=JSON.parse(await f.text());
     if(j.app!=="biblioteca"||!Array.isArray(j.marcas))throw new Error("Este archivo no es una copia de Biblioteca.");
-    const ya=new Set((await DB.todos("marcas")).map(m=>m.id));
-    const nuevas=j.marcas.filter(m=>m&&m.id&&m.libro&&!ya.has(m.id));
-    await DB.cambiarMarcas(nuevas,[]);
+    /* FUSIÓN: cada subrayado se queda en su versión más reciente (campo «mod»; en copias antiguas, su fecha);
+       un subrayado borrado en un sitio después de su última edición en el otro se borra también. Nada se pisa a ciegas. */
+    const tm=m=>m.mod||m.fecha||0,loc=new Map((await DB.todos("marcas")).map(m=>[m.id,m]));
+    const bl=store.get("bib.borradas",{}),bj=j.borradas&&typeof j.borradas==="object"?j.borradas:{};
+    const nuevas=[],cambiadas=[],quitar=[];
+    for(const m of j.marcas){if(!m||!m.id||!m.libro)continue;const l=loc.get(m.id);
+      if(!l){if(!(bl[m.id]&&bl[m.id]>=tm(m)))nuevas.push(m)}
+      else if(tm(m)>tm(l))cambiadas.push(m)}
+    for(const [id,ts] of Object.entries(bj)){const l=loc.get(id);if(l&&+ts>tm(l))quitar.push(id)}
+    await DB.cambiarMarcas([...nuevas,...cambiadas],quitar,true);
+    for(const [id,ts] of Object.entries(bj))if(+ts>(bl[id]||0))bl[id]=+ts;
+    store.set("bib.borradas",bl);
     for(const l of j.libros||[]){const m=await DB.get("libros",l.id);if(!m)continue;
       m.resumen=Object.assign({},l.resumen,m.resumen&&m.resumen.intro?m.resumen:{});
-      if(!m.prog){m.pos=l.pos;m.prog=l.prog}
+      if(l.pos&&(l.ultimo||0)>(m.ultimo||0)){m.pos=l.pos;m.prog=l.prog;m.ultimo=l.ultimo}   // la posición de lectura más reciente
+      else if(l.pos&&!m.prog){m.pos=l.pos;m.prog=l.prog}
       const ids=new Set((m.marcadores||[]).map(x=>x.id));m.marcadores=[...(m.marcadores||[]),...(l.marcadores||[]).filter(x=>x&&!ids.has(x.id))];
       m.colecciones=[...new Set([...(m.colecciones||[]),...(l.colecciones||[])])];
       if(l.paraLeer)m.paraLeer=true;if(l.terminado&&!m.terminado)m.terminado=l.terminado;if(l.abierto)m.abierto=true;
@@ -922,7 +943,12 @@ async function importarCopia(f){
     if(j.ritmo&&j.ritmo.s>ritmoDatos().s&&j.ritmo.c>0)store.set("bib.ritmo",{c:+j.ritmo.c,s:+j.ritmo.s});
     if(j.quitados&&typeof j.quitados==="object")store.set("bib.quitados",Object.assign({},j.quitados,store.get("bib.quitados",{})));
     cerrarHoja(true);await renderBiblio();
-    toast((nl?`Recuperados ${nl} libro${nl===1?"":"s"} y `:"Recuperados ")+`${nuevas.length} subrayado${nuevas.length===1?"":"s"}`);
+    const pl=(n,s,p)=>n+" "+(n===1?s:p),partes=[];
+    if(nl)partes.push(pl(nl,"libro nuevo","libros nuevos"));
+    if(nuevas.length)partes.push(pl(nuevas.length,"subrayado nuevo","subrayados nuevos"));
+    if(cambiadas.length)partes.push(pl(cambiadas.length,"puesto al día","puestos al día"));
+    if(quitar.length)partes.push(pl(quitar.length,"borrado","borrados"));
+    toast(partes.length?"Copia fusionada: "+partes.join(", "):"Todo estaba al día: la copia no traía nada nuevo");
   }catch(e){cerrarHoja(true);toast(e.message||"No se ha podido leer la copia")}
 }
 
