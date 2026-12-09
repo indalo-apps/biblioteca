@@ -5,7 +5,8 @@
 //   · el «estado» (subrayados, notas, posiciones, colecciones…): un solo documento comprimido en D1,
 //     con un número de versión para que dos dispositivos no se pisen (si la versión no coincide, 409
 //     y el dispositivo vuelve a fusionar);
-//   · los libros (EPUB), uno por clave en Workers KV.
+//   · los libros (EPUB) en Workers KV. KV admite valores de hasta 25 MiB, así que un libro más grande se
+//     guarda en partes de 20 MiB: «id» (primera parte, con {partes, tam} en los metadatos), «id#1», «id#2»…
 // La fusión la hace la app (la misma de «Recuperar o fusionar una copia»); el servidor solo guarda.
 //
 // La clave nunca llega tal cual: la app envía SHA-256 de la clave y aquí se guarda SHA-256 de eso.
@@ -13,7 +14,8 @@
 
 const ORIGENES = ["https://indalo-apps.github.io"];
 const MAX_ESTADO = 1_900_000;          // D1 admite filas de hasta 2 MB
-const MAX_LIBRO = 25 * 1024 * 1024;    // KV admite valores de hasta 25 MiB
+const PARTE = 20 * 1024 * 1024;        // KV admite valores de hasta 25 MiB: los libros se guardan en partes de 20 MiB
+const MAX_LIBRO = 95 * 1024 * 1024;    // Cloudflare (plan gratuito) admite peticiones de hasta 100 MB
 const ID_LIBRO = /^([0-9a-f]{24}|f[0-9a-f]{2,30})$/;
 
 const TABLAS = [
@@ -109,28 +111,74 @@ async function atiende(req, env) {
   if (m) {
     const id = m[1];
     if (!ID_LIBRO.test(id)) return error(400, "id", "Libro no válido.");
-    if (req.method === "GET") {
-      const obj = await env.LIBROS.get(id, { type: "stream" });
-      if (!obj) return error(404, "no-esta", "Ese libro no está en el servidor.");
-      return new Response(obj, { headers: { "Content-Type": "application/epub+zip", "Cache-Control": "no-store" } });
-    }
+    if (req.method === "GET") return bajaLibro(env, id);
     if (req.method === "PUT") {
       const tam = Number(req.headers.get("Content-Length") || 0);
-      if (tam > MAX_LIBRO) return error(413, "grande", "El libro pasa de 25 MB y no se puede guardar en el servidor.");
-      const buf = await req.arrayBuffer();
-      if (!buf.byteLength) return error(400, "vacio", "No llega nada.");
-      if (buf.byteLength > MAX_LIBRO) return error(413, "grande", "El libro pasa de 25 MB y no se puede guardar en el servidor.");
-      await env.LIBROS.put(id, buf);
-      await env.DB.prepare("INSERT OR REPLACE INTO libros (id, tam, fecha) VALUES (?, ?, ?)").bind(id, buf.byteLength, Date.now()).run();
-      return json({ ok: true, tam: buf.byteLength });
+      if (tam > MAX_LIBRO) return error(413, "grande", "El libro pasa de 95 MB y no se puede guardar en el servidor.");
+      if (!tam || !req.body) return error(411, "vacio", "No llega nada.");
+      try { await guardaLibro(env, id, req.body, tam); }
+      catch (e) { await borraLibro(env, id).catch(() => {}); return error(400, "corto", "El libro no ha llegado entero. Se reintentará."); }
+      await env.DB.prepare("INSERT OR REPLACE INTO libros (id, tam, fecha) VALUES (?, ?, ?)").bind(id, tam, Date.now()).run();
+      return json({ ok: true, tam });
     }
     if (req.method === "DELETE") {
-      await env.LIBROS.delete(id);
+      await borraLibro(env, id);
       await env.DB.prepare("DELETE FROM libros WHERE id = ?").bind(id).run();
       return json({ ok: true });
     }
   }
   return error(404, "ruta", "No existe.");
+}
+
+// ── Libros en partes ──────────────────────────────────────────────────────────────────────────────
+const claveParte = (id, i) => (i ? id + "#" + i : id);
+
+// Va pasando el cuerpo de la petición a KV parte a parte, sin juntarlo en memoria ni copiarlo
+async function guardaLibro(env, id, cuerpo, tam) {
+  const n = Math.ceil(tam / PARTE), lector = cuerpo.getReader();
+  let sobra = null;
+  for (let i = 0; i < n; i++) {
+    const largo = Math.min(PARTE, tam - i * PARTE);
+    const { readable, writable } = new FixedLengthStream(largo);
+    const w = writable.getWriter();
+    const guarda = env.LIBROS.put(claveParte(id, i), readable, i === 0 ? { metadata: { partes: n, tam } } : undefined);
+    try {
+      let falta = largo;
+      while (falta > 0) {
+        let t = sobra; sobra = null;
+        if (!t) { const r = await lector.read(); if (r.done) throw new Error("corto"); t = r.value; }
+        if (t.byteLength > falta) { sobra = t.subarray(falta); t = t.subarray(0, falta); }
+        await w.write(t); falta -= t.byteLength;
+      }
+      await w.close();
+    } catch (e) { await w.abort(e).catch(() => {}); await guarda.catch(() => {}); throw e; }
+    await guarda;
+  }
+  if ((sobra && sobra.byteLength) || !(await lector.read()).done) throw new Error("largo");
+}
+
+async function bajaLibro(env, id) {
+  const { value, metadata } = await env.LIBROS.getWithMetadata(id, { type: "stream" });
+  if (!value) return error(404, "no-esta", "Ese libro no está en el servidor.");
+  const cab = { "Content-Type": "application/epub+zip", "Cache-Control": "no-store" };
+  const n = (metadata && metadata.partes) || 1;
+  if (n === 1) return new Response(value, { headers: cab });
+  const resto = await Promise.all(Array.from({ length: n - 1 }, (_, i) => env.LIBROS.get(claveParte(id, i + 1), { type: "stream" })));
+  if (resto.some(x => !x)) {
+    for (const x of [value, ...resto]) if (x) x.cancel().catch(() => {});
+    return error(503, "incompleto", "El libro aún se está guardando en el servidor. Se reintentará.");
+  }
+  const { readable, writable } = new FixedLengthStream(metadata.tam);
+  (async () => {
+    try { for (const x of [value, ...resto]) await x.pipeTo(writable, { preventClose: true }); await writable.close(); }
+    catch (e) { await writable.abort(e).catch(() => {}); }
+  })();
+  return new Response(readable, { headers: cab });
+}
+
+async function borraLibro(env, id) {
+  const { keys } = await env.LIBROS.list({ prefix: id + "#" });
+  await Promise.all([env.LIBROS.delete(id), ...keys.map(k => env.LIBROS.delete(k.name))]);
 }
 
 export default {
