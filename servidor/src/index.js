@@ -1,0 +1,147 @@
+// © 2026 Carlos Moreno Otto. Todos los derechos reservados.
+// Servidor de sincronización de Biblioteca (Cloudflare Worker).
+//
+// Guarda dos cosas, solo para quien tenga la clave:
+//   · el «estado» (subrayados, notas, posiciones, colecciones…): un solo documento comprimido en D1,
+//     con un número de versión para que dos dispositivos no se pisen (si la versión no coincide, 409
+//     y el dispositivo vuelve a fusionar);
+//   · los libros (EPUB), uno por clave en Workers KV.
+// La fusión la hace la app (la misma de «Recuperar o fusionar una copia»); el servidor solo guarda.
+//
+// La clave nunca llega tal cual: la app envía SHA-256 de la clave y aquí se guarda SHA-256 de eso.
+// El primer dispositivo que se conecta (con «X-Nueva: 1») deja puesta la clave de la biblioteca.
+
+const ORIGENES = ["https://indalo-apps.github.io"];
+const MAX_ESTADO = 1_900_000;          // D1 admite filas de hasta 2 MB
+const MAX_LIBRO = 25 * 1024 * 1024;    // KV admite valores de hasta 25 MiB
+const ID_LIBRO = /^([0-9a-f]{24}|f[0-9a-f]{2,30})$/;
+
+const TABLAS = [
+  "CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS estado (id INTEGER PRIMARY KEY CHECK (id = 1), v INTEGER NOT NULL, datos BLOB NOT NULL, fecha INTEGER NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS libros (id TEXT PRIMARY KEY, tam INTEGER NOT NULL, fecha INTEGER NOT NULL)",
+];
+let preparado = false;
+async function prepara(env) {
+  if (preparado) return;
+  await env.DB.batch(TABLAS.map(s => env.DB.prepare(s)));
+  preparado = true;
+}
+
+function cabecerasCors(req) {
+  const o = req.headers.get("Origin") || "";
+  const vale = ORIGENES.includes(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o);
+  if (!vale) return { "Vary": "Origin" };
+  return {
+    "Access-Control-Allow-Origin": o,
+    "Access-Control-Allow-Methods": "GET, PUT, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Nueva",
+    "Access-Control-Expose-Headers": "X-Version",
+    "Access-Control-Max-Age": "86400",
+    "Vary": "Origin",
+  };
+}
+const json = (obj, estado = 200, extra = {}) =>
+  new Response(JSON.stringify(obj), { status: estado, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...extra } });
+const error = (estado, codigo, texto) => json({ error: codigo, texto }, estado);
+
+async function sha256(texto) {
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(texto));
+  return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+function iguales(a, b) {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+// null si la clave vale; si no, la respuesta de error
+async function compruebaClave(req, env) {
+  const t = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!/^[0-9a-f]{64}$/.test(t)) return error(401, "clave", "Falta la clave.");
+  const h = await sha256("biblioteca-servidor:" + t);
+  let fila = await env.DB.prepare("SELECT v FROM config WHERE k = 'clave'").first();
+  if (!fila) {
+    if (req.headers.get("X-Nueva") !== "1") return error(401, "sin-clave", "Esta biblioteca aún no tiene clave.");
+    await env.DB.prepare("INSERT OR IGNORE INTO config (k, v) VALUES ('clave', ?)").bind(h).run();
+    fila = await env.DB.prepare("SELECT v FROM config WHERE k = 'clave'").first();
+  }
+  return iguales(fila.v, h) ? null : error(401, "clave", "La clave no es correcta.");
+}
+
+async function atiende(req, env) {
+  const url = new URL(req.url), ruta = url.pathname.replace(/\/+$/, "") || "/";
+  if (ruta === "/") return new Response("Biblioteca · servidor de sincronización\n", { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  await prepara(env);
+  const mal = await compruebaClave(req, env);
+  if (mal) return mal;
+
+  if (ruta === "/info" && req.method === "GET") {
+    const e = await env.DB.prepare("SELECT v, fecha FROM estado WHERE id = 1").first();
+    const { results } = await env.DB.prepare("SELECT id, tam FROM libros ORDER BY fecha").all();
+    return json({ v: e ? e.v : 0, fecha: e ? e.fecha : 0, libros: results });
+  }
+
+  if (ruta === "/estado" && req.method === "GET") {
+    const e = await env.DB.prepare("SELECT v, datos FROM estado WHERE id = 1").first();
+    if (!e) return new Response(null, { status: 204, headers: { "X-Version": "0", "Cache-Control": "no-store" } });
+    return new Response(e.datos instanceof ArrayBuffer ? e.datos : new Uint8Array(e.datos), {
+      headers: { "Content-Type": "application/octet-stream", "X-Version": String(e.v), "Cache-Control": "no-store" },
+    });
+  }
+
+  if (ruta === "/estado" && req.method === "PUT") {
+    const v = Number(url.searchParams.get("v"));
+    if (!Number.isInteger(v) || v < 0) return error(400, "version", "Falta la versión.");
+    const datos = await req.arrayBuffer();
+    if (!datos.byteLength) return error(400, "vacio", "No llega nada.");
+    if (datos.byteLength > MAX_ESTADO) return error(413, "grande", "Los subrayados y notas ocupan demasiado para guardarlos de una vez.");
+    const ahora = Date.now();
+    // Solo se guarda si nadie ha cambiado el estado desde que el dispositivo lo leyó (versión v)
+    const r = v === 0
+      ? await env.DB.prepare("INSERT OR IGNORE INTO estado (id, v, datos, fecha) VALUES (1, 1, ?, ?)").bind(datos, ahora).run()
+      : await env.DB.prepare("UPDATE estado SET v = v + 1, datos = ?, fecha = ? WHERE id = 1 AND v = ?").bind(datos, ahora, v).run();
+    if (!r.meta.changes) return error(409, "cambiado", "Otro dispositivo ha guardado antes.");
+    return json({ v: v + 1, fecha: ahora });
+  }
+
+  const m = ruta.match(/^\/libro\/([^/]+)$/);
+  if (m) {
+    const id = m[1];
+    if (!ID_LIBRO.test(id)) return error(400, "id", "Libro no válido.");
+    if (req.method === "GET") {
+      const obj = await env.LIBROS.get(id, { type: "stream" });
+      if (!obj) return error(404, "no-esta", "Ese libro no está en el servidor.");
+      return new Response(obj, { headers: { "Content-Type": "application/epub+zip", "Cache-Control": "no-store" } });
+    }
+    if (req.method === "PUT") {
+      const tam = Number(req.headers.get("Content-Length") || 0);
+      if (tam > MAX_LIBRO) return error(413, "grande", "El libro pasa de 25 MB y no se puede guardar en el servidor.");
+      const buf = await req.arrayBuffer();
+      if (!buf.byteLength) return error(400, "vacio", "No llega nada.");
+      if (buf.byteLength > MAX_LIBRO) return error(413, "grande", "El libro pasa de 25 MB y no se puede guardar en el servidor.");
+      await env.LIBROS.put(id, buf);
+      await env.DB.prepare("INSERT OR REPLACE INTO libros (id, tam, fecha) VALUES (?, ?, ?)").bind(id, buf.byteLength, Date.now()).run();
+      return json({ ok: true, tam: buf.byteLength });
+    }
+    if (req.method === "DELETE") {
+      await env.LIBROS.delete(id);
+      await env.DB.prepare("DELETE FROM libros WHERE id = ?").bind(id).run();
+      return json({ ok: true });
+    }
+  }
+  return error(404, "ruta", "No existe.");
+}
+
+export default {
+  async fetch(req, env) {
+    const cors = cabecerasCors(req);
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+    let r;
+    try { r = await atiende(req, env); }
+    catch (e) { r = error(500, "servidor", "Error en el servidor: " + (e && e.message || e)); }
+    const h = new Headers(r.headers);
+    for (const [k, v] of Object.entries(cors)) h.set(k, v);
+    return new Response(r.body, { status: r.status, headers: h });
+  },
+};
