@@ -305,9 +305,17 @@ label.lab{display:block;font-weight:600;margin:.8rem 0 .3rem}
 /* ---------- 1.1 ---------- */
 /* subrayados pintados con cajas cuando el navegador no tiene la API de resaltado */
 #lt-cols .capa-m{position:absolute;left:0;top:0;width:0;height:0;z-index:-1;pointer-events:none}
-#lt-cols .hm{position:absolute;border-radius:2px}
-.hm-amarillo{background:rgba(255,213,74,.62)}.hm-verde{background:rgba(108,192,122,.5)}.hm-rosa{background:rgba(255,143,177,.52)}.hm-azul{background:rgba(111,177,255,.5)}
-.hm-linea{border-bottom:3px solid #d9534f}.hm-borrar{background:rgba(220,60,60,.35)}.hm-busca{background:rgba(255,150,40,.45);border-bottom:2px dotted var(--lfg)}
+#lt-cols .hm{position:absolute;left:0;top:0;box-sizing:content-box;margin:-.06em 0;padding:.06em 0;border-radius:.24em;transition:width .09s ease-out}
+/* colores como los de Libros: pastel, sin bordes duros; en oscuro, más apagados */
+.hm-amarillo{background:rgba(255,214,77,.55)}.hm-verde{background:rgba(120,205,130,.45)}.hm-rosa{background:rgba(255,150,185,.45)}.hm-azul{background:rgba(120,180,255,.42)}
+.hm-borrar{background:rgba(220,60,60,.3)}.hm-busca{background:rgba(255,150,40,.4);box-shadow:inset 0 -2px 0 rgba(120,60,0,.45)}
+#lt-cols .hm-linea{background:none;padding:0;margin:0 0 0 0;border-radius:0}
+#lt-cols .hm-linea::after{content:"";position:absolute;left:0;right:0;bottom:.02em;height:.14em;min-height:2px;border-radius:1em;background:#d9534f;opacity:.9}
+#lector[data-ld=oscuro] .hm-amarillo,#lector[data-lt=silencio] .hm-amarillo{background:rgba(255,214,77,.34)}
+#lector[data-ld=oscuro] .hm-verde,#lector[data-lt=silencio] .hm-verde{background:rgba(120,205,130,.32)}
+#lector[data-ld=oscuro] .hm-rosa,#lector[data-lt=silencio] .hm-rosa{background:rgba(255,150,185,.32)}
+#lector[data-ld=oscuro] .hm-azul,#lector[data-lt=silencio] .hm-azul{background:rgba(120,180,255,.32)}
+@media (prefers-reduced-motion:reduce){#lt-cols .hm{transition:none}}
 ::highlight(m-busca){background-color:rgba(255,150,40,.5);text-decoration:underline dotted;text-decoration-thickness:2px;color:inherit}
 #lector[data-ld=oscuro] ::highlight(m-busca),#lector[data-lt=silencio] ::highlight(m-busca){background-color:rgba(255,150,40,.45);color:#fff}
 /* marcapáginas: cinta en la esquina de la página */
