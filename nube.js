@@ -11,7 +11,7 @@
    Se sincroniza al abrir la app, al volver a ella, al recuperar la conexión y unos segundos después de cada cambio. */
 "use strict";
 const NUBE_SERVIDOR="https://biblioteca-nube.carlos-bd9.workers.dev";
-const NUBE_MAX_LIBRO=25*1024*1024;
+const NUBE_MAX_LIBRO=95*1024*1024;   // el servidor guarda los libros grandes en partes; Cloudflare admite peticiones de hasta 100 MB
 const NUBE={conf:store.get("bib.nube",null),corre:null,sucio:false,t:null,fusionando:false,estado:"",grandes:[]};
 // conf = {url, token, v}  (token: SHA-256 de la clave; v: versión del servidor con la que está al día este dispositivo)
 
@@ -83,7 +83,7 @@ async function nubeVuelta(manual){
           for(let i=0;i<bajar.length;i++){
             const id=bajar[i],l=meta.get(id)||{};
             nubeAviso(`Bajando ${bajar.length===1?"un libro":"libro "+(i+1)+" de "+bajar.length}${l.titulo?": «"+l.titulo+"»":""}…`);
-            const rb=await nubePide("/libro/"+id,{espera:180000});if(!rb.ok)continue;
+            const rb=await nubePide("/libro/"+id,{espera:900000});if(!rb.ok)continue;
             const blob=await rb.blob();
             if(await anadirLibro(new File([blob],(l.titulo||id)+".epub",{type:"application/epub+zip"}),{silencio:true,fondo:true})){cuenta.bajados++;quitaFuera(id)}
           }
@@ -99,7 +99,7 @@ async function nubeVuelta(manual){
         const l=subir[i],blob=await DB.get("archivos",l.id);if(!blob)continue;
         if(blob.size>NUBE_MAX_LIBRO){NUBE.grandes.push(l.titulo);continue}
         nubeAviso(`Subiendo ${subir.length===1?"un libro":"libro "+(i+1)+" de "+subir.length}: «${l.titulo}»…`);
-        const ru=await nubePide("/libro/"+l.id,{metodo:"PUT",cuerpo:blob,espera:300000,cabeceras:{"Content-Type":"application/epub+zip"}});
+        const ru=await nubePide("/libro/"+l.id,{metodo:"PUT",cuerpo:blob,espera:900000,cabeceras:{"Content-Type":"application/epub+zip"}});
         if(!ru.ok)throw await nubeError(ru);
         cuenta.subidos++;
       }
@@ -124,7 +124,7 @@ async function nubeVuelta(manual){
       if(cuenta.fuera)partes.push(pl(cuenta.fuera,"libro quitado","libros quitados"));
       if(partes.length)toast("Sincronizado: "+partes.join(", "));
       else if(manual)toast("✓ Todo está al día en tus dispositivos");
-      if(NUBE.grandes.length&&manual)toast("No se ha subido «"+NUBE.grandes[0]+"»: pasa de 25 MB");
+      if(NUBE.grandes.length&&manual)toast("No se ha subido «"+NUBE.grandes[0]+"»: pasa de 95 MB");
       return cuenta;
     }
     throw new Error("Otro dispositivo está guardando a la vez. Se reintentará en un momento.");
@@ -140,7 +140,7 @@ function nubeTextoEstado(){
   const u=store.get("bib.nube-ultima",0);if(!u)return "Conectado. Aún no se ha sincronizado.";
   const d=new Date(u),hoy=new Date().toDateString()===d.toDateString();
   return "✓ Sincronizado "+(hoy?"hoy a las "+d.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"}):"el "+d.toLocaleDateString("es-ES",{day:"numeric",month:"long"})+" a las "+d.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"}))+"."+
-    (NUBE.grandes.length?" No se ha subido «"+NUBE.grandes.join("», «")+"» porque pasa de 25 MB.":"");
+    (NUBE.grandes.length?" No se ha subido «"+NUBE.grandes.join("», «")+"» porque pasa de 95 MB.":"");
 }
 
 /* ---------- Ajustes › Sincronizar entre dispositivos ---------- */
