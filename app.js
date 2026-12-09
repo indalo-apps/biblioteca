@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["1.0.1",["🖥️ En pantallas anchas, el aviso de biblioteca vacía ocupa todo el ancho.","📱 En móviles pequeños, la barra de colores ya no tapa las últimas líneas de la página."]],
   ["1.0",["📚 Primera versión: biblioteca de tus libros EPUB, con portadas y «seguir leyendo».","✍️ Subrayar con el dedo, sin menús: pasa el dedo sobre el texto y queda marcado. Cinco estilos y una goma.","📝 Notas en cada subrayado y resumen del libro, ordenado por capítulos, para Word, Markdown, copiar o imprimir."]]
 ];
 /* ===================== UTILIDADES ===================== */
