@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.7",["🖍️ Ajustes del subrayado en Aa › Subrayado: intensidad del color, forma (franja entera, media franja como un rotulador o solo una línea), esquinas redondeadas o rectas, grosor de la línea, velocidad al subrayar y tus propios colores. Se ve una muestra al momento y se sincroniza con tus otros dispositivos."]],
   ["2.6",["🔀 Muchas más formas de ordenar tus libros en «Ordenar y ver»: por fecha en que los añadiste, lo leído, el tiempo que queda, la longitud, la fecha en que los terminaste o los que tienes abandonados.","✍️ También por lo que has hecho en cada libro (subrayados y notas, el último subrayado o el tiempo que llevas leyéndolo) y por sus datos: año, editorial, idioma, serie o colección.","🔤 El título se ordena sin el artículo («El nombre de la rosa» va en la N) y el autor por el apellido. Cada orden se puede poner al revés, y bajo cada libro se ve el dato por el que está ordenado."]],
   ["2.5.3",["✨ En el iPhone, el iPad y Safari del Mac el subrayado es más suave: una sola franja por renglón con las esquinas redondeadas, sin cortes ni zonas más oscuras, y crece con suavidad mientras arrastras el dedo. En oscuro, colores más apagados."]],
   ["2.5.2",["🖍️ Arreglado: en el iPhone, el iPad y Safari del Mac el subrayado se guardaba pero no se veía en la página. Ahora se pinta al momento, mientras arrastras el dedo."]],
@@ -57,6 +58,7 @@ const anuncia=m=>{const a=$("#anuncio");if(a)a.textContent=m};
 const PREF=Object.assign({tema:"auto",fsApp:"m",lector:{}},store.get("bib.pref",{}));
 PREF.lector=Object.assign({fs:20,fuente:"tema",lh:1,margen:1,tema:"original",apariencia:"auto",justificar:true,negrita:false,dos:true,continuo:false,color:"amarillo",estilo:"libro",ancho:0,v:3},PREF.lector);
 if(!PREF.lector.v||PREF.lector.v<3){PREF.lector.v=3;PREF.lector.justificar=true;PREF.lector.estilo="libro"}   // 2.3: texto justificado y estilo del libro, como Libros (se pueden volver a cambiar en Aa)
+PREF.lector.sub=normSub(PREF.lector.sub);subColores(PREF.lector.sub);   // 2.7: ajustes del subrayado (Aa › Subrayado)
 (()=>{ // de los fondos de la 1.x a los temas de la 2.0
   const MIG={auto:["original","auto"],blanco:["original","claro"],sepia:["calma","claro"],gris:["silencio","auto"],noche:["original","oscuro"]},P=PREF.lector;
   if(MIG[P.tema]){[P.tema,P.apariencia]=MIG[P.tema]}
@@ -662,7 +664,7 @@ function crearLector(){
     cb:{pagina:alPagina,marcasDe:cap=>MARC.get(cap)||[],aplicar:aplicarMarca,toqueMarca:editarMarca,centro:()=>{if(!$("#lector").classList.contains("fija"))$("#lector").classList.toggle("chrome")},
       enlace:seguirEnlace,fin:()=>toast("Has llegado al final del libro"),
       aviso:(partes,borrar)=>toast(borrar?"Subrayado borrado":"Subrayado guardado",{label:"Deshacer",fn:()=>restaurar(partes)})}});
-  pintaColores();
+  lector.setSub(PREF.lector.sub);pintaColores();
   $("#lt-view").addEventListener("pointerdown",()=>{actLect=Date.now()});
 }
 async function abrirLector(id){
@@ -1008,7 +1010,7 @@ function abrirAjustes(){
 async function datosCopia(){
   const libros=(await DB.todos("libros")).map(m=>({id:m.id,titulo:m.titulo,autor:m.autor,pos:m.pos,prog:m.prog,resumen:m.resumen,ultimo:m.ultimo,marcadores:m.marcadores||[],colecciones:m.colecciones||[],paraLeer:!!m.paraLeer,terminado:m.terminado||0,abierto:!!m.abierto,anadido:m.anadido||0,tiempo:m.tiempo||0}));
   return {app:"biblioteca",version:5,fecha:new Date().toISOString(),libros,marcas:await DB.todos("marcas"),borradas:store.get("bib.borradas",{}),quitados:store.get("bib.quitados",{}),fuera:store.get("bib.fuera",{}),
-    colecciones:store.get("bib.colecciones",[]),lectura:store.get("bib.lectura",{}),objetivo:store.get("bib.objetivo",null),ritmo:store.get("bib.ritmo",null)};
+    colecciones:store.get("bib.colecciones",[]),lectura:store.get("bib.lectura",{}),objetivo:store.get("bib.objetivo",null),ritmo:store.get("bib.ritmo",null),subrayado:PREF.lector.sub};
 }
 async function exportarCopia(completa){
   const j=await datosCopia(),f=new Date().toISOString().slice(0,10);let ok=false;
@@ -1054,6 +1056,8 @@ async function fusionarDatos(j){
   if(j.lectura&&typeof j.lectura==="object"){const l=store.get("bib.lectura",{});Object.entries(j.lectura).forEach(([k,v])=>{l[k]=Math.max(l[k]||0,+v||0)});store.set("bib.lectura",l)}
   if(j.objetivo&&!store.get("bib.objetivo",null))store.set("bib.objetivo",j.objetivo);
   if(j.ritmo&&j.ritmo.s>ritmoDatos().s&&j.ritmo.c>0)store.set("bib.ritmo",{c:+j.ritmo.c,s:+j.ritmo.s});
+  // Ajustes del subrayado: gana el cambio más reciente
+  if(j.subrayado&&typeof j.subrayado==="object"&&(+j.subrayado.t||0)>(PREF.lector.sub.t||0)){PREF.lector.sub=normSub(j.subrayado);guardaPref();subColores(PREF.lector.sub);if(lector)lector.setSub(PREF.lector.sub);if(typeof pintaColores==="function"&&lector)pintaColores()}
   if(j.quitados&&typeof j.quitados==="object")store.set("bib.quitados",Object.assign({},j.quitados,store.get("bib.quitados",{})));
   /* Libros de la copia que no están aquí (copia solo de subrayados, en un móvil nuevo): se guardan su posición, marcadores, colecciones
      y resumen como si se hubieran quitado guardándolos, para que vuelvan solos al añadir el EPUB */

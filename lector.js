@@ -12,6 +12,46 @@ const COLORES=[
   {id:"azul",nombre:"Dato",css:"#6fb1ff",fondo:"rgba(111,177,255,.45)",fondoN:"rgba(111,177,255,.34)"},
   {id:"linea",nombre:"Subrayado",css:"#d9534f",fondo:"",fondoN:""}
 ];
+COLORES.forEach(c=>{c.css0=c.css});
+/* Ajustes del subrayado (Aa › Subrayado): se guardan en PREF.lector.sub y se sincronizan entre dispositivos (gana el más reciente, «t») */
+const SUB_DEF={int:2,forma:"franja",esq:"redonda",grosor:1,vel:"normal",cols:{},t:0};
+const SUB_INT=[.6,.8,1,1.2,1.45];            // intensidad: de «suave» a «fuerte»
+const SUB_GROSOR=[.07,.12,.18];               // grosor de la línea, en em
+const SUB_VEL={rapida:{largo:250,borde:[380,700]},normal:{largo:380,borde:[520,950]},pausada:{largo:600,borde:[800,1300]}};
+const SUB_ALFA={amarillo:[.55,.34],verde:[.45,.32],rosa:[.45,.32],azul:[.42,.32],borrar:[.3,.3],busca:[.4,.4]};
+function normSub(s){
+  const o=Object.assign({},SUB_DEF,s&&typeof s==="object"?s:{});
+  o.int=Math.max(0,Math.min(4,Math.round(+o.int)||0));if(!(s&&s.int!=null))o.int=SUB_DEF.int;
+  if(!["franja","media","linea"].includes(o.forma))o.forma="franja";
+  if(!["redonda","recta"].includes(o.esq))o.esq="redonda";
+  o.grosor=[0,1,2].includes(+o.grosor)?+o.grosor:1;
+  if(!SUB_VEL[o.vel])o.vel="normal";
+  const c={};if(o.cols&&typeof o.cols==="object")Object.entries(o.cols).forEach(([k,v])=>{if(COLORES.some(x=>x.id===k)&&/^#[0-9a-f]{6}$/i.test(v))c[k]=v.toLowerCase()});o.cols=c;
+  o.t=+o.t||0;return o;
+}
+function subColores(s){COLORES.forEach(c=>{c.css=s.cols[c.id]||c.css0});document.documentElement.style.setProperty("--c-linea",COLORES.find(c=>c.id==="linea").css)}
+function rgbaHex(h,a){const n=parseInt(h.slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${Math.max(0,Math.min(1,a)).toFixed(3)})`}
+// color de fondo de un subrayado (oscuro = tema oscuro o «Silencio»)
+function subFondo(id,s,oscuro){
+  const c=COLORES.find(x=>x.id===id),hex=c?c.css:(id==="borrar"?"#dc3c3c":"#ff9628"),m=SUB_INT[s.int];
+  if(id==="linea"||(s.forma==="linea"&&c))return rgbaHex(hex,Math.min(1,.62+.1*s.int));
+  const a=(SUB_ALFA[id]||[.5,.34])[oscuro?1:0];return rgbaHex(hex,Math.min(.92,a*(c?m:1)));
+}
+function cssSub(s){
+  const sel=(k,dark)=>dark?`#lector[data-ld=oscuro] #lt-cols .hm-${k},#lector[data-lt=silencio] #lt-cols .hm-${k}`:`#lt-cols .hm-${k}`;
+  const ids=[...COLORES.map(c=>c.id),"borrar","busca"];let t="";
+  ids.forEach(k=>{t+=`${sel(k)}{background:${subFondo(k,s,false)}}\n${sel(k,1)}{background:${subFondo(k,s,true)}}\n`});
+  const r=s.esq==="recta"?"1px":(s.forma==="media"?".18em":".24em");
+  t+=`#lt-cols .hm{border-radius:${r}}\n#lt-cols .hm.hm-l{border-radius:${s.esq==="recta"?"0":"1em"}}\n`;
+  return t;
+}
+// muestra en Aa: el mismo aspecto sobre un texto suelto
+function muestraSub(id,s,oscuro){
+  const f=subFondo(id,s,oscuro),linea=id==="linea"||s.forma==="linea",g=SUB_GROSOR[s.grosor]+"em",r=linea?(s.esq==="recta"?"0":"1em"):(s.esq==="recta"?"1px":(s.forma==="media"?".18em":".24em"));
+  if(linea)return `background:linear-gradient(${f},${f}) left bottom/100% ${g} no-repeat;padding-bottom:.08em`;
+  if(s.forma==="media")return `background:linear-gradient(transparent 45%,${f} 45%);border-radius:${r};padding:0 .12em;-webkit-box-decoration-break:clone;box-decoration-break:clone`;
+  return `background:${f};border-radius:${r};padding:.06em .12em;-webkit-box-decoration-break:clone;box-decoration-break:clone`;
+}
 // Tipos de letra: los del iPhone y el Mac (con otros parecidos si no están instalados)
 const FUENTES={
   newyork:{nombre:"New York",css:'ui-serif,"New York","Iowan Old Style",Georgia,serif'},
@@ -33,11 +73,10 @@ class Lector{
     this.estiloEl=document.createElement("style");this.estiloEl.id="estilo-libro";document.head.appendChild(this.estiloEl);
     this.cc=null;this.pt=null;this.g=null;this.at=null;this.cargando=false;this.off=0;this.idioma="es";
     this.busca=null;this.salto=null;
-    // Se pinta con cajas debajo del texto: sin la API de resaltado (iOS < 17.2, navegadores antiguos) y también en Safari
-    // (iPhone, iPad y Mac, y todos los navegadores del iPhone), porque WebKit no dibuja ::highlight en texto con
-    // user-select:none, que es lo que evita el menú del sistema: el subrayado se guardaba pero no se veía.
-    const ua=navigator.userAgent||"",webkit=/AppleWebKit/.test(ua)&&!/Chrome\/|Chromium|Edg\/|Android/.test(ua);
-    this.simple=webkit||!(window.CSS&&CSS.highlights&&window.Highlight);
+    // Los subrayados se pintan siempre con cajas debajo del texto (no con la API de resaltado): Safari no dibuja ::highlight en texto
+    // con user-select:none (lo que evita el menú del sistema) y las cajas permiten los ajustes de Aa › Subrayado (forma, esquinas, grosor…).
+    this.simple=true;
+    this.sub=normSub(null);this.subEl=document.createElement("style");this.subEl.id="estilo-subrayado";document.head.appendChild(this.subEl);this.subEl.textContent=cssSub(this.sub);
     const v=this.view;
     v.addEventListener("pointerdown",e=>this.abajo(e));
     v.addEventListener("pointermove",e=>this.mueve(e));
@@ -54,6 +93,7 @@ class Lector{
   }
   activo(){return !document.getElementById("lector").hidden}
 
+  setSub(x){this.sub=normSub(x);subColores(this.sub);this.subEl.textContent=cssSub(this.sub);this.pintar()}
   /* ---------- ajustes y medidas ---------- */
   aplicarPref(p,mantener=true){
     const off=mantener&&this.tok?this.offActual():0,estiloAntes=this.pref.estilo;
@@ -290,7 +330,7 @@ class Lector{
   pintarSimple(por){ // cajas de color detrás del texto, en una capa dentro del propio bloque de columnas
     let capa=this.cols.querySelector(".capa-m");
     if(!capa){capa=document.createElement("div");capa.className="capa-m";capa.setAttribute("aria-hidden","true");this.cols.appendChild(capa)}
-    const b=this.cols.getBoundingClientRect(),fs=parseFloat(getComputedStyle(this.cols).fontSize)||20,pad=fs*0.14,cajas=[];
+    const b=this.cols.getBoundingClientRect(),fs=parseFloat(getComputedStyle(this.cols).fontSize)||20,pad=fs*0.14,cajas=[],sb=this.sub;
     // Una sola caja por renglón y por subrayado, como en Libros: se juntan los trozos de un mismo renglón
     // (palabras, guion de corte, cursivas…) para que no queden muescas ni zonas más oscuras donde se solapan.
     Object.keys(por).forEach(k=>por[k].forEach(r=>{
@@ -305,15 +345,20 @@ class Lector{
         const x0=l.l-b.left,x1=l.r-b.left;let c0=0,c1=b.width;
         if(!this.continuo){const P=this.W+this.gap,c=Math.floor((x0+1)/P);c0=c*P;c1=c0+this.W}
         const L=Math.max(x0-pad,Math.min(x0,c0)),R=Math.min(x1+pad,Math.max(x1,c1));
-        cajas.push({k,l:L,t:l.t-b.top,w:R-L,h:l.b-l.t});
+        let t=l.t-b.top,h=l.b-l.t,cl="";
+        if(k==="linea"||(sb.forma==="linea"&&!/^(borrar|busca)$/.test(k))){const g=Math.max(1.5,fs*SUB_GROSOR[sb.grosor]);t+=h-g;h=g;cl=" hm-l"}
+        else if(sb.forma==="media"&&!/^(borrar|busca)$/.test(k)){t+=h*.42;h=h*.58+fs*.04}
+        else{t-=fs*.06;h+=fs*.12}
+        cajas.push({k,cl,l:L,t,w:R-L,h});
       });
     }));
     // Se reutilizan las cajas que ya había: mientras el dedo arrastra, crecen con una transición corta en vez de parpadear
     const ya=[...capa.children];
     cajas.forEach((c,i)=>{
       let e=ya[i];
-      if(!e||e.dataset.k!==c.k){
-        const n=document.createElement("i");n.dataset.k=c.k;n.className="hm hm-"+c.k;
+      const cn="hm hm-"+c.k+c.cl;
+      if(!e||e.className!==cn){
+        const n=document.createElement("i");n.className=cn;
         if(e)capa.replaceChild(n,e);else capa.appendChild(n);e=n;
       }
       e.style.cssText=`transform:translate(${c.l.toFixed(1)}px,${c.t.toFixed(1)}px);width:${c.w.toFixed(1)}px;height:${c.h.toFixed(1)}px`;
@@ -373,7 +418,7 @@ class Lector{
         g.m="sub";g.largo=true;g.a=h.i;g.mov=true;this.actualizaSel();
         try{navigator.vibrate&&navigator.vibrate(8)}catch(_){}
         if(this.cb.largo)this.cb.largo();
-      },380);
+      },SUB_VEL[this.sub.vel].largo);
     }
     if(e.pointerType!=="mouse")e.preventDefault();
   }
@@ -412,7 +457,7 @@ class Lector{
     const d=g.x>r.right-26?1:(g.x<r.left+26?-1:0);
     if(!d){clearTimeout(this.at);this.at=null;return}
     if(this.at)return;
-    const espera=this.giros?950:520;
+    const bv=SUB_VEL[this.sub.vel].borde,espera=this.giros?bv[1]:bv[0];
     this.at=setTimeout(async()=>{
       this.at=null;const g2=this.g;if(!g2||g2.a==null)return;
       const r2=this.view.getBoundingClientRect();const d2=g2.x>r2.right-26?1:(g2.x<r2.left+26?-1:0);

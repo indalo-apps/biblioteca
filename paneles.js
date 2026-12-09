@@ -205,11 +205,12 @@ function abrirTexto(ancla){
     <div class="hint" id="aa-cont">Al leer</div><div class="seg" role="group" aria-labelledby="aa-cont"><button data-cont="0" aria-pressed="${!P.continuo}">Pasar páginas</button><button data-cont="1" aria-pressed="${!!P.continuo}">Desplazamiento continuo</button></div>
     <label class="cita-f aa-neg"><input type="checkbox" id="aa-est" ${P.estilo==="app"?"":"checked"}> Respetar el estilo del libro (títulos centrados, sangrías, versalitas…)</label>
     ${ancho?`<div class="hint" id="aa-anc">Columna (una página)</div><div class="seg" role="group" aria-labelledby="aa-anc"><button data-anc="0" aria-pressed="${!P.ancho}">Normal</button><button data-anc="1" aria-pressed="${!!P.ancho}">Ancha</button></div>
-    <div class="hint" id="aa-dos">Páginas</div><div class="seg" role="group" aria-labelledby="aa-dos"><button data-dos="0" aria-pressed="${P.dos===false}">Una</button><button data-dos="1" aria-pressed="${P.dos!==false}">Dos, en horizontal</button></div>`:""}`,
+    <div class="hint" id="aa-dos">Páginas</div><div class="seg" role="group" aria-labelledby="aa-dos"><button data-dos="0" aria-pressed="${P.dos===false}">Una</button><button data-dos="1" aria-pressed="${P.dos!==false}">Dos, en horizontal</button></div>`:""}
+    ${seccionSub()}`,
     `<button class="btn primario block" data-cerrar="1">Listo</button>`,null,{ancla,clase:"aa"});
   const marca=(sel,val,attr="aria-pressed")=>h.querySelectorAll(sel).forEach(b=>b.setAttribute(attr,String(b.dataset[Object.keys(b.dataset)[0]])===String(val)));
   h.addEventListener("click",e=>{
-    const b=e.target.closest("button");if(!b)return;
+    const b=e.target.closest("button");if(!b||b.closest("#aa-subr"))return;
     if(b.dataset.fs){P.fs=Math.max(14,Math.min(40,P.fs+(+b.dataset.fs)*2));$("#v-fs").textContent=P.fs+" px"}
     else if(b.dataset.ap){P.apariencia=b.dataset.ap;marca("[data-ap]",P.apariencia);setTimeout(()=>h.querySelectorAll(".tema").forEach(x=>x.dataset.ld=ld()))}
     else if(b.dataset.t){P.tema=b.dataset.t;h.querySelectorAll(".tema").forEach(x=>x.setAttribute("aria-checked",x===b))}
@@ -225,4 +226,46 @@ function abrirTexto(ancla){
   });
   h.querySelector("#aa-est").addEventListener("change",e=>{P.estilo=e.target.checked?"libro":"app";guardaPref();aplicaPrefLector(true)});
   h.querySelector("#aa-neg").addEventListener("change",e=>{P.negrita=e.target.checked;guardaPref();aplicaPrefLector(true)});
+  enlazaSub(h.querySelector("#aa-subr"));
+}
+
+/* ---------- Aa › Subrayado ---------- */
+function seccionSub(){
+  const S=PREF.lector.sub,b=(k,v,t)=>`<button data-${k}="${v}" aria-pressed="${String(S[{sf:"forma",se:"esq",sg:"grosor",sv:"vel"}[k]])===String(v)}">${t}</button>`;
+  return `<section id="aa-subr" aria-labelledby="aa-sub">
+    <h3 id="aa-sub">Subrayado</h3>
+    <p class="aa-sub-m" id="aa-sub-m" aria-label="Muestra de cómo quedan los subrayados"></p>
+    <div class="hint" id="aa-si">Intensidad del color</div>
+    <div class="aa-int"><span class="hint" aria-hidden="true">Suave</span><input type="range" id="aa-sint" min="0" max="4" step="1" value="${S.int}" aria-labelledby="aa-si" aria-valuetext="${["Muy suave","Suave","Normal","Fuerte","Muy fuerte"][S.int]}"><span class="hint" aria-hidden="true">Fuerte</span></div>
+    <div class="hint" id="aa-sf">Forma</div><div class="seg" role="group" aria-labelledby="aa-sf">${b("sf","franja","Franja entera")}${b("sf","media","Media franja")}${b("sf","linea","Solo línea")}</div>
+    <div class="hint" id="aa-se">Esquinas</div><div class="seg" role="group" aria-labelledby="aa-se">${b("se","redonda","Redondeadas")}${b("se","recta","Rectas")}</div>
+    <div class="hint" id="aa-sg">Grosor de la línea</div><div class="seg" role="group" aria-labelledby="aa-sg">${b("sg",0,"Fina")}${b("sg",1,"Media")}${b("sg",2,"Gruesa")}</div>
+    <div class="hint" id="aa-sv">Velocidad al subrayar</div><div class="seg" role="group" aria-labelledby="aa-sv" aria-describedby="aa-svd">${b("sv","rapida","Rápida")}${b("sv","normal","Normal")}${b("sv","pausada","Pausada")}</div>
+    <p class="hint" id="aa-svd">Cuánto hay que mantener el dedo para empezar a subrayar y lo que tarda en pasar de página al llegar al borde.</p>
+    <div class="hint" id="aa-sc">Colores</div>
+    <div class="aa-cols" role="group" aria-labelledby="aa-sc">${COLORES.map(c=>`<label><input type="color" data-scol="${c.id}" value="${c.css}" aria-label="Color de «${c.nombre}»">${esc(c.nombre)}</label>`).join("")}</div>
+    <button class="btn" data-sreset="1" ${Object.keys(S.cols).length?"":"disabled"}>Volver a los colores de siempre</button>
+    <p class="hint">Estos ajustes se sincronizan con tus otros dispositivos.</p>
+  </section>`;
+}
+function enlazaSub(caja){
+  if(!caja)return;
+  const S=()=>PREF.lector.sub;
+  const muestra=()=>{
+    caja.querySelector("#aa-sub-m").innerHTML=COLORES.map(c=>`<span style="${muestraSub(c.id,S(),false)}">${esc(c.nombre)}</span>`).join(" ");
+    const r=caja.querySelector("[data-sreset]");if(r)r.disabled=!Object.keys(S().cols).length};
+  const cambia=f=>{const s=normSub(S());f(s);s.t=Date.now();PREF.lector.sub=s;guardaPref();subColores(s);if(lector){lector.setSub(s);pintaColores()}muestra();avisaCambio()};
+  caja.addEventListener("click",e=>{
+    const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+    const marca=(k,v)=>caja.querySelectorAll(`[data-${k}]`).forEach(x=>x.setAttribute("aria-pressed",String(x.dataset[k])===String(v)));
+    if(d.sf){cambia(s=>{s.forma=d.sf});marca("sf",d.sf)}
+    else if(d.se){cambia(s=>{s.esq=d.se});marca("se",d.se)}
+    else if(d.sg!=null){cambia(s=>{s.grosor=+d.sg});marca("sg",d.sg)}
+    else if(d.sv){cambia(s=>{s.vel=d.sv});marca("sv",d.sv)}
+    else if(d.sreset){cambia(s=>{s.cols={}});caja.querySelectorAll("[data-scol]").forEach(i=>{i.value=COLORES.find(c=>c.id===i.dataset.scol).css});toast("Colores de siempre")}
+  });
+  const rng=caja.querySelector("#aa-sint");
+  rng.addEventListener("input",()=>{cambia(s=>{s.int=+rng.value});rng.setAttribute("aria-valuetext",["Muy suave","Suave","Normal","Fuerte","Muy fuerte"][+rng.value])});
+  caja.querySelectorAll("[data-scol]").forEach(i=>i.addEventListener("input",()=>cambia(s=>{s.cols=Object.assign({},s.cols,{[i.dataset.scol]:i.value})})));
+  muestra();
 }

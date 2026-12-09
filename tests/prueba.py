@@ -148,10 +148,10 @@ def nuevas_11(pg, cdp, ctx, vp):
     n = pg.locator("#bq-r [data-k]").count(); ok(n > 0, f"buscar encuentra la frase sin mirar tildes ni mayúsculas ({n})")
     axe(pg, "Buscar")
     pg.locator("#bq-r [data-k]").first.click(); pg.wait_for_timeout(700)
-    ok(pg.evaluate("()=>!!lector.busca&&!!CSS.highlights.get('m-busca')"), "el resultado se señala en la página")
+    ok(pg.evaluate("()=>!!lector.busca&&!!document.querySelector('#lt-cols .hm-busca')"), "el resultado se señala en la página")
     # subrayados sin la API de resaltado (iOS antiguo)
-    k = pg.evaluate("()=>{lector.simple=true;lector.pintar();const n=document.querySelectorAll('#lt-cols .hm').length;lector.limpiarPintura();lector.simple=false;lector.pintar();return n}")
-    ok(k > 0, f"sin la API de resaltado, los subrayados se pintan con cajas ({k})")
+    k = pg.evaluate("()=>{lector.pintar();return document.querySelectorAll('#lt-cols .hm').length}")
+    ok(k > 0, f"los subrayados se pintan con cajas ({k})")
     # ---------- biblioteca ----------
     pg.evaluate("()=>{location.hash=''}"); pg.wait_for_timeout(700)
     ok("subrayado" in pg.inner_text(".lib-i"), "la tarjeta del libro dice cuántos subrayados tiene")
@@ -443,7 +443,7 @@ with sync_playwright() as p:
         # subrayar
         arrastra(pg, cdp, 8, 16)
         ms = pg.evaluate("()=>MARC.get(lector.cap)||[]"); ok(len(ms) == 1 and ms[0]["texto"].startswith("medir"), f"el dedo subraya palabras enteras → «{ms[0]['texto'] if ms else ''}»")
-        ok(pg.evaluate("()=>!!(CSS.highlights.get('m-amarillo'))"), "el subrayado se pinta")
+        ok(pg.evaluate("()=>!!document.querySelector('#lt-cols .hm-amarillo')"), "el subrayado se pinta")
         ok(pg.evaluate("()=>getSelection().isCollapsed"), "sigue sin haber selección nativa")
         # solapar con otro color recorta
         pg.click("[data-c=verde]"); arrastra(pg, cdp, 12, 22)
@@ -499,7 +499,7 @@ with sync_playwright() as p:
         pg.reload(); pg.wait_for_timeout(1500)
         ok(pg.evaluate("()=>!document.getElementById('lector').hidden&&lector.cap")==cap, "al recargar vuelve al libro y al capítulo")
         ok(pg.evaluate("()=>(MARC.get(lector.cap)||[]).length")==n_antes, "los subrayados siguen ahí tras recargar")
-        ok(pg.evaluate("()=>!!CSS.highlights.get('m-amarillo')||!!CSS.highlights.get('m-verde')"), "y se vuelven a pintar")
+        ok(pg.evaluate("()=>!!document.querySelector('#lt-cols .hm-amarillo,#lt-cols .hm-verde')"), "y se vuelven a pintar")
         # resumen
         pg.evaluate("()=>{location.hash='#resumen/'+L.id}"); pg.wait_for_selector("#resumen:not([hidden]) .cita"); pg.wait_for_timeout(300)
         axe(pg, "resumen (editar)")
