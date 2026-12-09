@@ -1,0 +1,174 @@
+/* Biblioteca · notas de todos los libros, y lo que comparten las notas de un libro y las de toda la biblioteca:
+   etiquetas, notas fijadas, enlaces entre notas y la tarjeta de cita.
+   © 2026 Carlos Moreno Otto. Todos los derechos reservados.
+   Un subrayado es un registro de «marcas» con: id, libro, cap, ini, fin, texto, color, nota, fecha y, desde la 2.1,
+   etiq (lista de etiquetas), fija (true si está fijada arriba), rel (ids de notas enlazadas) y ord (orden manual). */
+"use strict";
+
+/* ---------- etiquetas, fijadas y enlaces ---------- */
+const etqNorm=t=>String(t||"").replace(/^#+/,"").replace(/\s+/g," ").trim().slice(0,24);
+const tieneEtq=(m,t)=>(m.etiq||[]).some(x=>plano(x)===plano(t));
+const etqUnicas=l=>{const v=new Map();l.forEach(t=>{const k=plano(t);if(!v.has(k))v.set(k,t)});return [...v.values()].sort((a,b)=>a.localeCompare(b,"es"))};
+const etqDe=ms=>etqUnicas(ms.flatMap(m=>m.etiq||[]));
+const etqChips=m=>{const l=m.etiq||[];return (m.fija||l.length)?`<span class="nt-et">${m.fija?`<span class="et fija">📌 Fijada</span>`:""}${l.map(t=>`<span class="et">#${esc(t)}</span>`).join("")}</span>`:""};
+const porOrden=(a,b)=>(a.ord==null?1e9:a.ord)-(b.ord==null?1e9:b.ord)||a.cap-b.cap||a.ini-b.ini;
+
+/* Lo que se añade al editor de una nota (en el panel del libro y en «Notas»):
+   o.sug: etiquetas ya usadas · o.rels / o.otras: notas enlazadas y notas que se pueden enlazar ({id,texto,pag}) · o.mover: botones Subir y Bajar */
+function editorExtra(m,o){
+  const id=esc(m.id),sug=(o.sug||[]).filter(t=>!tieneEtq(m,t)).slice(0,10);
+  const rel=o.rels?`<div class="lab" id="rl-${id}">Enlazada con</div>
+    <div class="et-l" role="group" aria-labelledby="rl-${id}">${o.rels.length?o.rels.map(r=>`<span class="et rel"><button class="et-j" data-ntrelj="${esc(r.id)}" aria-label="Ir a la nota «${esc(corto(r.texto,30))}», página ${r.pag}">↔ «${esc(corto(r.texto,26))}» · p. ${r.pag}</button><button class="et-x" data-ntrelx="${esc(r.id)}" aria-label="Quitar el enlace con «${esc(corto(r.texto,30))}»">✕</button></span>`).join(""):`<span class="hint">Ninguna</span>`}</div>
+    ${(o.otras||[]).length?`<label class="lab" for="rel-${id}">Enlazar con otra nota</label><select id="rel-${id}" data-ntrels="${id}"><option value="">Elige una nota…</option>${o.otras.map(r=>`<option value="${esc(r.id)}">p. ${r.pag} · ${esc(corto(r.texto,60))}</option>`).join("")}</select>`:""}`:"";
+  return `<div class="nt-x2">
+    <div class="fila"><button class="btn" data-ntpin="${id}" aria-pressed="${!!m.fija}">📌 ${m.fija?"Quitar de fijadas":"Fijar arriba"}</button>${o.mover?`<button class="btn" data-ntmov="-1" data-id="${id}">↑ Subir</button><button class="btn" data-ntmov="1" data-id="${id}">↓ Bajar</button>`:""}<button class="btn" data-nttar="${id}">🖼 Tarjeta</button></div>
+    <div class="lab" id="et-${id}">Etiquetas</div>
+    <div class="et-l" role="group" aria-labelledby="et-${id}">${(m.etiq||[]).length?m.etiq.map(t=>`<span class="et">#${esc(t)}<button class="et-x" data-ntetx="${esc(t)}" aria-label="Quitar la etiqueta ${esc(t)}">✕</button></span>`).join(""):`<span class="hint">Sin etiquetas</span>`}</div>
+    <div class="busca-f"><input type="text" class="et-in" maxlength="24" placeholder="Nueva etiqueta" aria-label="Nueva etiqueta" autocomplete="off" enterkeyhint="done"><button class="btn" data-ntetadd="${id}">Añadir</button></div>
+    ${sug.length?`<div class="et-l" role="group" aria-label="Etiquetas que ya usas">${sug.map(t=>`<button class="et sug" data-ntetsug="${esc(t)}">+ #${esc(t)}</button>`).join("")}</div>`:""}
+    ${rel}</div>`;
+}
+const nombreCita=(t,ext)=>("Cita - "+String(t||"libro")).replace(/[\\/:*?"<>|]+/g," ").replace(/\s+/g," ").trim().slice(0,60)+"."+ext;
+/* ctx: {marca(id), cambia(ids,fn)→partes, deshacer(partes)→acción del aviso, repinta(), ir(marca), meta(marca)→libro} */
+async function clicExtra(e,ctx){
+  const t=e.target,ed=t.closest(".nt-ed");if(!ed)return false;
+  const id=(ed.closest("[data-id]")||{dataset:{}}).dataset.id;
+  const pin=t.closest("[data-ntpin]");if(pin){const m=ctx.marca(id);if(!m)return true;const f=!m.fija;await ctx.cambia([id],x=>({...x,fija:f}));ctx.repinta();toast(f?"Nota fijada arriba":"Nota quitada de las fijadas");return true}
+  const tar=t.closest("[data-nttar]");if(tar){const m=ctx.marca(id);if(m)abrirTarjeta(datosTarjeta(m,ctx.meta(m)));return true}
+  const ex=t.closest("[data-ntetx]");if(ex){const v=ex.dataset.ntetx;await ctx.cambia([id],x=>({...x,etiq:(x.etiq||[]).filter(y=>plano(y)!==plano(v))}));ctx.repinta();return true}
+  const sg=t.closest("[data-ntetsug]");if(sg)return anadeEtq(ctx,id,sg.dataset.ntetsug);
+  if(t.closest("[data-ntetadd]"))return anadeEtq(ctx,id,ed.querySelector(".et-in").value);
+  const rj=t.closest("[data-ntrelj]");if(rj){const m=ctx.marca(rj.dataset.ntrelj);if(m)await ctx.ir(m);return true}
+  const rx=t.closest("[data-ntrelx]");if(rx){const o=rx.dataset.ntrelx;await ctx.cambia([id,o],x=>({...x,rel:(x.rel||[]).filter(y=>y!==(x.id===id?o:id))}));ctx.repinta();toast("Enlace quitado");return true}
+  return false;
+}
+async function anadeEtq(ctx,id,v){
+  v=etqNorm(v);if(!v)return true;
+  await ctx.cambia([id],x=>tieneEtq(x,v)?x:{...x,etiq:[...(x.etiq||[]),v]});ctx.repinta();toast("Etiqueta «"+v+"» añadida");return true;
+}
+async function teclaExtra(e,ctx){
+  if(e.key!=="Enter"||!e.target.classList||!e.target.classList.contains("et-in"))return false;
+  e.preventDefault();const id=(e.target.closest("[data-id]")||{dataset:{}}).dataset.id;return anadeEtq(ctx,id,e.target.value);
+}
+async function cambioExtra(e,ctx){
+  const s=e.target;if(!s.dataset||s.dataset.ntrels==null||!s.value)return false;
+  const id=s.dataset.ntrels,o=s.value;
+  await ctx.cambia([id,o],x=>({...x,rel:[...new Set([...(x.rel||[]),x.id===id?o:id])]}));ctx.repinta();toast("Notas enlazadas");return true;
+}
+
+/* ---------- tarjeta de cita: lo que lleva la imagen ---------- */
+function datosTarjeta(m,meta){
+  return {texto:m.texto,nota:(m.nota||"").trim(),color:m.color,titulo:meta.titulo,autor:meta.autor||"",pag:pagDeMeta(meta,m.cap,m.ini),lugar:etiquetaDe(meta,m.cap,m.ini),portada:meta.portada||null};
+}
+const citaMeta=(m,meta)=>`«${m.texto}»\n— ${meta.titulo}${meta.autor?", "+meta.autor:""}, pág. ${pagDeMeta(meta,m.cap,m.ini)} (${etiquetaDe(meta,m.cap,m.ini)})${(m.nota||"").trim()?"\nNota: "+m.nota.trim():""}`;
+
+/* ---------- Notas de todos los libros ---------- */
+const NG={q:"",color:"",etiq:"",libro:"",conNota:false,fijadas:false,orden:store.get("bib.ng-orden","libro"),abierto:null,max:150};
+let NGD=[],ngTok=0;
+const ngLibro=id=>LIBROS.find(l=>l.id===id)||null;
+const ngMarca=id=>NGD.find(m=>m.id===id)||null;
+async function pintaNotasGlobal(cont){
+  const tok=++ngTok;
+  const ids=new Set(LIBROS.map(l=>l.id));
+  let ms=[];try{ms=(await DB.todos("marcas")).filter(m=>ids.has(m.libro))}catch(e){}
+  if(tok!==ngTok||FILTRO.vista!=="notas")return;
+  NGD=ms;ngPinta(cont);
+}
+function ngVisibles(){
+  const q=plano(NG.q.trim()).replace(/\s+/g," ");
+  const l=NGD.filter(m=>(!NG.color||m.color===NG.color)&&(!NG.libro||m.libro===NG.libro)&&(!NG.conNota||(m.nota||"").trim())&&(!NG.fijadas||m.fija)&&(!NG.etiq||tieneEtq(m,NG.etiq))&&
+    (!q||plano(m.texto+" "+(m.nota||"")+" "+(m.etiq||[]).join(" ")+" "+(ngLibro(m.libro)||{}).titulo).replace(/\s+/g," ").includes(q)));
+  const tit=m=>(ngLibro(m.libro)||{titulo:""}).titulo;
+  const f=(a,b)=>(b.fija?1:0)-(a.fija?1:0);
+  return NG.orden==="fecha"?l.sort((a,b)=>f(a,b)||(b.fecha||0)-(a.fecha||0)):l.sort((a,b)=>f(a,b)||tit(a).localeCompare(tit(b),"es")||a.cap-b.cap||a.ini-b.ini);
+}
+function ngItem(m){
+  const lb=ngLibro(m.libro),c=colorInfo(m.color),ab=NG.abierto===m.id,pag=pagDeMeta(lb,m.cap,m.ini),tn=(m.nota||"").trim();
+  return `<li class="nt ng${ab?" ab":""}" data-id="${esc(m.id)}">
+    <button class="fila-m nt-b" data-ngir="${esc(m.id)}"><span class="nt-t"><span class="nt-tx"><span class="nt-x${m.color==="linea"?" linea":""}" style="--c:${c.css}">${esc(corto(m.texto,320))}</span></span>${tn?`<span class="nt-n"><span class="sr">Nota: </span>${esc(tn)}</span>`:""}${etqChips(m)}<small>${NG.orden==="fecha"?esc(lb.titulo)+" · ":""}${esc(fechaLarga(m.fecha))} · ${esc(c.nombre)}</small></span><span class="nt-p" aria-label="página ${pag}">${pag}</span></button>
+    <button class="btn icono nt-m" data-ngm="${esc(m.id)}" aria-expanded="${ab}" aria-label="Editar color, nota y etiquetas de «${esc(corto(m.texto,40))}»">···</button>
+    ${ab?`<div class="nt-ed">
+      <div class="colores mini" role="radiogroup" aria-label="Color del subrayado">${COLORES.map(k=>`<button class="col" role="radio" aria-checked="${k.id===m.color}" data-ngcol="${k.id}"><i class="${k.id==="linea"?"linea":""}" style="${k.id==="linea"?"":"background:"+k.css}"></i>${k.nombre}</button>`).join("")}</div>
+      <label class="lab" for="ng-nota">Nota</label><textarea id="ng-nota" data-ngnota="${esc(m.id)}" rows="2" placeholder="Escribe aquí lo que quieras recordar…">${esc(m.nota||"")}</textarea>
+      ${editorExtra(m,{sug:etqDe(NGD)})}
+      <div class="fila"><button class="btn" data-ngir="${esc(m.id)}">Abrir en el libro</button><button class="btn" data-ngcop="${esc(m.id)}"><span data-i="copiar"></span>Copiar</button><button class="btn" data-ngcom="${esc(m.id)}"><span data-i="compartir"></span>Compartir</button><button class="btn peligro" data-ngdel="${esc(m.id)}">Borrar</button></div></div>`:""}
+  </li>`;
+}
+function ngPinta(cont){
+  cont=cont||$("#estante");
+  const foco=document.activeElement&&document.activeElement.id==="ng-q"?document.activeElement.selectionStart:null;
+  if(!NGD.length){cont.innerHTML=`<div class="vacio"><div class="grande" aria-hidden="true">📝</div><h2>Aún no hay notas</h2><p>Cuando subrayes algo en un libro, aparecerá aquí junto con las notas que escribas. Podrás buscar en todos tus libros a la vez.</p></div>`;return}
+  const l=ngVisibles(),todas=NGD;
+  const usados=COLORES.filter(k=>todas.some(m=>m.color===k.id)),nNota=todas.filter(m=>(m.nota||"").trim()).length,nFij=todas.filter(m=>m.fija).length,etqs=etqDe(todas);
+  const libros=LIBROS.filter(b=>todas.some(m=>m.libro===b.id)).sort((a,b)=>a.titulo.localeCompare(b.titulo,"es"));
+  if(NG.libro&&!libros.some(b=>b.id===NG.libro))NG.libro="";
+  const vis=l.slice(0,NG.max);let grupos="",prev=null,hayFij=false;
+  vis.forEach(m=>{
+    if(m.fija&&!hayFij){hayFij=true;grupos+=`<li class="nt-g"><h2 class="nt-h">📌 Fijadas</h2></li>`}
+    if(!m.fija&&NG.orden==="libro"&&m.libro!==prev){const b=ngLibro(m.libro);prev=m.libro;grupos+=`<li class="nt-g"><h2 class="nt-h">${esc(b.titulo)}${b.autor?" · "+esc(b.autor):""} <span class="n-g">(${todas.filter(x=>x.libro===m.libro).length})</span></h2></li>`}
+    else if(!m.fija&&NG.orden==="fecha"&&hayFij&&prev!=="r"){prev="r";grupos+=`<li class="nt-g"><h2 class="nt-h">Las demás, de la más reciente a la más antigua</h2></li>`}
+    grupos+=ngItem(m);
+  });
+  const nada=!NG.color&&!NG.conNota&&!NG.fijadas&&!NG.etiq;
+  cont.innerHTML=`<div class="nt-cab ng-cab">
+      <input type="search" id="ng-q" value="${esc(NG.q)}" placeholder="Buscar en las notas de todos tus libros" aria-label="Buscar en las notas y subrayados de todos tus libros" autocomplete="off">
+      <div class="chips nt-f" role="group" aria-label="Mostrar">
+        <button data-ngc="" aria-pressed="${nada}">Todos <small>${todas.length}</small></button>
+        ${usados.map(k=>`<button data-ngc="${k.id}" aria-pressed="${NG.color===k.id}"><span class="chip ${k.id==="linea"?"linea":""}" style="${k.id==="linea"?"":"background:"+k.css}"></span>${esc(k.nombre)} <small>${todas.filter(m=>m.color===k.id).length}</small></button>`).join("")}
+        ${nNota?`<button data-ngn aria-pressed="${NG.conNota}">📝 Con nota <small>${nNota}</small></button>`:""}
+        ${nFij?`<button data-ngf aria-pressed="${NG.fijadas}">📌 Fijadas <small>${nFij}</small></button>`:""}
+        ${etqs.map(t=>`<button data-ngt="${esc(t)}" aria-pressed="${NG.etiq===t}">#${esc(t)} <small>${todas.filter(m=>tieneEtq(m,t)).length}</small></button>`).join("")}
+      </div>
+      <div class="nt-acc">
+        <label class="sr" for="ng-libro">Libro</label><select id="ng-libro"><option value="">Todos los libros</option>${libros.map(b=>`<option value="${esc(b.id)}"${NG.libro===b.id?" selected":""}>${esc(corto(b.titulo,50))}</option>`).join("")}</select>
+        <div class="seg mini" role="group" aria-label="Ordenar"><button data-ngo="libro" aria-pressed="${NG.orden==="libro"}">Por libro</button><button data-ngo="fecha" aria-pressed="${NG.orden==="fecha"}">Por fecha</button></div>
+      </div>
+    </div>
+    <p class="hint nt-cuenta" role="status">${l.length===todas.length?`${todas.length} resaltado${todas.length===1?"":"s"} en ${libros.length} libro${libros.length===1?"":"s"}${nNota?` · ${nNota} con nota`:""}`:`${l.length} de ${todas.length} resaltados`}</p>
+    ${l.length?`<ul class="lista-m nt-l">${grupos}</ul>${l.length>vis.length?`<button class="btn block" data-ngmas style="margin-top:.6rem">Mostrar más (${l.length-vis.length} sin ver)</button>`:""}`:`<p class="hint">No hay ningún resaltado${NG.q?` con «${esc(NG.q)}»`:""} con este filtro.</p>`}`;
+  iconos(cont);
+  if(foco!=null){const q=cont.querySelector("#ng-q");q.focus({preventScroll:true});try{q.setSelectionRange(foco,foco)}catch(_){}}
+}
+/* cambia una o varias notas; devuelve cómo eran, para Deshacer */
+async function ngCambia(ids,fn){
+  const olds=[],puts=[],dels=[];
+  for(const id of ids){const m=ngMarca(id);if(!m)continue;olds.push({...m});const n=fn({...m});if(n)puts.push(n);else dels.push(id)}
+  await DB.cambiarMarcas(puts,dels);
+  NGD=NGD.filter(x=>!dels.includes(x.id)).map(x=>puts.find(p=>p.id===x.id)||x);
+  dels.forEach(id=>{const o=olds.find(x=>x.id===id);if(o)NMARC.set(o.libro,Math.max(0,(NMARC.get(o.libro)||1)-1))});
+  return olds;
+}
+const ngDeshacer=olds=>({label:"Deshacer",fn:async()=>{await DB.cambiarMarcas(olds,[]);await renderBiblio()}});
+const ctxGlobal={marca:ngMarca,cambia:ngCambia,deshacer:ngDeshacer,repinta:()=>ngPinta(),meta:m=>ngLibro(m.libro),ir:async m=>ngIr(m)};
+function ngIr(m){SALTO={libro:m.libro,cap:m.cap,ini:m.ini,fin:m.fin};location.hash="#leer/"+m.libro}
+(()=>{
+  const est=$("#estante"),activo=()=>FILTRO.vista==="notas";
+  est.addEventListener("click",async e=>{
+    if(!activo())return;const t=e.target;
+    const c=t.closest("[data-ngc]");if(c){NG.color=c.dataset.ngc;NG.etiq="";NG.conNota=false;NG.fijadas=false;ngPinta();return}
+    if(t.closest("[data-ngn]")){NG.conNota=!NG.conNota;NG.color="";NG.etiq="";NG.fijadas=false;ngPinta();return}
+    if(t.closest("[data-ngf]")){NG.fijadas=!NG.fijadas;NG.color="";NG.etiq="";NG.conNota=false;ngPinta();return}
+    const et=t.closest("[data-ngt]");if(et){NG.etiq=NG.etiq===et.dataset.ngt?"":et.dataset.ngt;NG.color="";NG.conNota=false;NG.fijadas=false;ngPinta();return}
+    const o=t.closest("[data-ngo]");if(o){NG.orden=o.dataset.ngo;store.set("bib.ng-orden",NG.orden);ngPinta();return}
+    if(t.closest("[data-ngmas]")){NG.max+=150;ngPinta();return}
+    const mm=t.closest("[data-ngm]");if(mm){NG.abierto=NG.abierto===mm.dataset.ngm?null:mm.dataset.ngm;ngPinta();const ta=est.querySelector("#ng-nota");if(ta){autosize(ta);ta.closest(".nt").scrollIntoView({block:"nearest"})}return}
+    if(await clicExtra(e,ctxGlobal))return;
+    const ir=t.closest("[data-ngir]");if(ir){const m=ngMarca(ir.dataset.ngir);if(m)ngIr(m);return}
+    const col=t.closest("[data-ngcol]");if(col&&NG.abierto){await ngCambia([NG.abierto],m=>({...m,color:col.dataset.ngcol}));ngPinta();return}
+    const cp=t.closest("[data-ngcop]");if(cp){const m=ngMarca(cp.dataset.ngcop);if(m)toast(await copiarTexto(citaMeta(m,ngLibro(m.libro)))?"Cita copiada":"No se ha podido copiar");return}
+    const cm=t.closest("[data-ngcom]");if(cm){const m=ngMarca(cm.dataset.ngcom);if(m)compartirTexto(citaMeta(m,ngLibro(m.libro)));return}
+    const dl=t.closest("[data-ngdel]");if(dl){const p=await ngCambia([dl.dataset.ngdel],()=>null);NG.abierto=null;ngPinta();toast("Subrayado borrado",ngDeshacer(p));return}
+  });
+  let tq=null;
+  est.addEventListener("input",e=>{
+    if(!activo())return;const t=e.target;
+    if(t.id==="ng-q"){NG.q=t.value;clearTimeout(tq);tq=setTimeout(()=>ngPinta(),200);return}
+    if(t.dataset&&t.dataset.ngnota){autosize(t);const id=t.dataset.ngnota,v=t.value;clearTimeout(t._g);t._g=setTimeout(()=>ngCambia([id],m=>({...m,nota:v.trim()})),450)}
+  });
+  est.addEventListener("change",async e=>{
+    if(!activo())return;
+    if(e.target.id==="ng-libro"){NG.libro=e.target.value;ngPinta();return}
+    await cambioExtra(e,ctxGlobal);
+  });
+  est.addEventListener("keydown",e=>{if(activo())teclaExtra(e,ctxGlobal)});
+})();
