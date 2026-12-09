@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.4.1",["🖼️ Arreglado: en el iPhone, alguna portada salía rota (con un «?») después de sincronizar. Ahora las portadas se guardan de otra forma y las que estaban rotas se rehacen solas desde el libro."]],
   ["2.4",["☁️ Sincronizar entre dispositivos: en Ajustes conecta tu iPhone, tu iPad y tu Mac con la misma clave y tendrás en todos los mismos libros, subrayados, notas y la página por la que vas. Se guarda solo, en tu propio servidor.","🤝 No se pisa nada: si cambias algo en dos dispositivos a la vez, se juntan los cambios, gana la nota más reciente y lo que borras se borra en todos. Si quitas un libro, se quita también en los demás."]],
   ["2.3.3",["🛟 «Recuperar o fusionar una copia» ya no da «no es una copia» si al elegirla escoges la carpeta descomprimida, o si el iPhone o el Mac le han cambiado el nombre. Si eliges un libro EPUB por error, lo añade a tu biblioteca."]],
   ["2.3.2",["🔄 Al recuperar una copia en un móvil nuevo y añadir después el libro, vuelven también la página por la que ibas, los marcadores, las colecciones y la introducción del resumen.","🔖 Un marcador quitado ya no vuelve a aparecer al fusionar una copia de otro dispositivo, y los ajustes del resumen se quedan con el cambio más reciente."]],
@@ -92,11 +93,19 @@ const DB=(()=>{
     r.onsuccess=()=>{db=r.result;ok(db)};r.onerror=()=>no(r.error);
   });
   const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+  /* Portadas: se guardan como bytes («portadaB», «portadaT») y no como Blob. En el iPhone, un Blob leído de IndexedDB y vuelto
+     a guardar puede quedar roto (la imagen sale con «?»), y la sincronización vuelve a guardar los libros a menudo.
+     Al leer, «portada» se rehace como Blob en memoria; al guardar, se quita. */
+  const conPortada=r=>{if(r&&r.portadaB&&!(r.portada instanceof Blob))r.portada=new Blob([r.portadaB],{type:r.portadaT||"image/jpeg"});return r};
+  const sinPortadaBlob=async v=>{if(!v||!(v.portada instanceof Blob))return v;const c=Object.assign({},v);
+    if(!c.portadaB){try{const b=await c.portada.arrayBuffer();if(b.byteLength){c.portadaB=b;c.portadaT=c.portada.type||"image/jpeg"}}catch(e){}}
+    delete c.portada;return c};
   const hecho=t=>new Promise((ok,no)=>{t.oncomplete=()=>ok();t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)});
   return {
-    async todos(n){const d=await abre();return req(d.transaction(n).objectStore(n).getAll())},
-    async get(n,k){const d=await abre();return req(d.transaction(n).objectStore(n).get(k))},
-    async put(n,v,k){const d=await abre();const t=d.transaction(n,"readwrite");k===undefined?t.objectStore(n).put(v):t.objectStore(n).put(v,k);await hecho(t);if(n==="libros")avisaCambio()},
+    async todos(n){const d=await abre();const r=await req(d.transaction(n).objectStore(n).getAll());return n==="libros"?r.map(conPortada):r},
+    async get(n,k){const d=await abre();const r=await req(d.transaction(n).objectStore(n).get(k));return n==="libros"?conPortada(r):r},
+    async crudo(n){const d=await abre();return req(d.transaction(n).objectStore(n).getAll())},
+    async put(n,v,k){if(n==="libros")v=await sinPortadaBlob(v);const d=await abre();const t=d.transaction(n,"readwrite");k===undefined?t.objectStore(n).put(v):t.objectStore(n).put(v,k);await hecho(t);if(n==="libros")avisaCambio()},
     async del(n,k){const d=await abre();const t=d.transaction(n,"readwrite");t.objectStore(n).delete(k);return hecho(t)},
     async marcasDe(libro){const d=await abre();return req(d.transaction("marcas").objectStore("marcas").index("libro").getAll(libro))},
     /* Cada cambio sella la marca con «mod» (cuándo se tocó por última vez) y cada borrado se apunta en «bib.borradas»:
@@ -200,7 +209,28 @@ function pintaNav(){
 const VACIO=()=>`<div class="vacio"><div class="grande" aria-hidden="true">📚</div><h2>Tu biblioteca está vacía</h2>
   <p>Añade un libro en formato <b>EPUB</b> desde la app Archivos de tu móvil (o arrástralo aquí en el ordenador). Se queda guardado solo en este dispositivo.</p>
   <ol><li>Toca <b>Añadir libro</b>.</li><li>Elige el archivo .epub.</li><li>Ábrelo y, para subrayar, <b>mantén el dedo sobre una palabra y arrastra</b>. Para elegir el color, toca el centro de la página y luego <b>Subrayar</b>.</li></ol></div>`;
-function portadaHtml(m){const u=urlPortada(m);return u?`<img src="${u}" alt="">`:`<div class="falsa" style="background:${colorDe(m.id)}"><b>${esc(m.titulo)}</b><span>${esc(m.autor)}</span></div>`}
+const portadaFalsa=m=>`<div class="falsa" style="background:${colorDe(m.id)}"><b>${esc(m.titulo)}</b><span>${esc(m.autor)}</span></div>`;
+function portadaHtml(m){const u=urlPortada(m);return u?`<img src="${u}" alt="" data-por="${esc(m.id)}">`:portadaFalsa(m)}
+/* Si una portada no se puede pintar, se pone la portada de título y autor y se intenta rehacer desde el propio EPUB */
+document.addEventListener("error",e=>{const i=e.target;if(!(i instanceof HTMLImageElement)||!i.dataset.por)return;
+  const id=i.dataset.por,m=LIBROS.find(x=>x.id===id);if(m)i.outerHTML=portadaFalsa(m);rehacerPortada(id)},true);
+const PORT_INTENTO=new Set();
+async function rehacerPortada(id){
+  if(PORT_INTENTO.has(id))return;PORT_INTENTO.add(id);
+  try{const f=await DB.get("archivos",id);if(!f)return;const lib=await EPUB.abrir(await f.arrayBuffer()),p=await EPUB.portada(lib);if(!p)return;
+    const r=await DB.get("libros",id);if(!r)return;delete r.portadaB;r.portada=new Blob([await p.arrayBuffer()],{type:p.type});await DB.put("libros",r);
+    const u=portadas.get(id);if(u){URL.revokeObjectURL(u);portadas.delete(id)}await renderBiblio()}catch(e){}
+}
+// Pasa las portadas guardadas como Blob (hasta la 2.4) a bytes; si el Blob ya está roto, la rehace desde el EPUB
+async function migrarPortadas(){
+  if(store.get("bib.portadas-v",0)>=1)return;let n=0;
+  for(const r of await DB.crudo("libros")){if(!(r.portada instanceof Blob)||r.portadaB)continue;
+    let b=null;try{b=await r.portada.arrayBuffer();if(!b.byteLength)b=null}catch(e){}
+    if(b){r.portadaB=b;r.portadaT=r.portada.type||"image/jpeg";delete r.portada;await DB.put("libros",r);n++}
+    else{delete r.portada;await DB.put("libros",r);PORT_INTENTO.delete(r.id);await rehacerPortada(r.id);n++}}
+  store.set("bib.portadas-v",1);
+  if(n){portadas.forEach(u=>URL.revokeObjectURL(u));portadas.clear();await renderBiblio()}
+}
 function etiquetaLibro(m){const n=NMARC.get(m.id)||0;return `Abrir «${m.titulo}»${m.autor?", de "+m.autor:""}. ${textoProgreso(m)}${n?`. ${n} subrayado${n===1?"":"s"}`:""}`}
 function estadoHtml(m){
   if(m.terminado)return `<span class="lib-e">✓ Terminado</span>`;
@@ -968,6 +998,7 @@ async function exportarCopia(completa){
   if(ok){store.set("bib.ultima-copia",Date.now());store.set("bib.copia-pospuesta",0)}
 }
 /* FUSIÓN de una copia (archivo) o del estado del servidor de sincronización con lo de este dispositivo. Devuelve qué ha cambiado. */
+const meta0=m=>({r:m.resumen,p:m.pos,g:m.prog,u:m.ultimo,k:m.marcadores,c:m.colecciones,l:!!m.paraLeer,t:m.terminado||0,a:!!m.abierto});
 async function fusionarDatos(j){
   /* FUSIÓN: cada subrayado se queda en su versión más reciente (campo «mod»; en copias antiguas, su fecha);
      un subrayado borrado en un sitio después de su última edición en el otro se borra también. Nada se pisa a ciegas. */
@@ -981,7 +1012,7 @@ async function fusionarDatos(j){
   await DB.cambiarMarcas([...nuevas,...cambiadas],quitar,true);
   for(const [id,ts] of Object.entries(bj))if(+ts>(bl[id]||0))bl[id]=+ts;
   store.set("bib.borradas",bl);
-  for(const l of j.libros||[]){const m=await DB.get("libros",l.id);if(!m)continue;
+  for(const l of j.libros||[]){const m=await DB.get("libros",l.id);if(!m)continue;const antes=JSON.stringify(meta0(m));
     const rl=m.resumen||{},rc=l.resumen||{};   // el resumen: gana el cambiado más tarde («mod»); en copias sin fecha, como antes
     if(rl.mod||rc.mod){if((rc.mod||0)>(rl.mod||0))m.resumen=rc}else m.resumen=Object.assign({},rc,rl.intro?rl:{});
     if(l.pos&&(l.ultimo||0)>(m.ultimo||0)){m.pos=l.pos;m.prog=l.prog;m.ultimo=l.ultimo}   // la posición de lectura más reciente
@@ -989,6 +1020,7 @@ async function fusionarDatos(j){
     const ids=new Set((m.marcadores||[]).map(x=>x.id));m.marcadores=[...(m.marcadores||[]),...(l.marcadores||[]).filter(x=>x&&!ids.has(x.id))].filter(x=>!bl[x.id]);
     m.colecciones=[...new Set([...(m.colecciones||[]),...(l.colecciones||[])])];
     if(l.paraLeer)m.paraLeer=true;if(l.terminado&&!m.terminado)m.terminado=l.terminado;if(l.abierto)m.abierto=true;
+    if(JSON.stringify(meta0(m))===antes)continue;   // sin cambios: no se vuelve a guardar
     if(L&&L.id===m.id){Object.assign(L,{marcadores:m.marcadores,colecciones:m.colecciones,paraLeer:m.paraLeer,terminado:m.terminado,resumen:m.resumen});m.pos=L.pos;m.prog=L.prog;m.ultimo=L.ultimo} // el libro abierto manda en su página
     await DB.put("libros",m)}
   if(Array.isArray(j.colecciones))store.set("bib.colecciones",[...new Set([...store.get("bib.colecciones",[]),...j.colecciones])]);
@@ -1152,6 +1184,7 @@ addEventListener("focus",()=>buscarVersion());addEventListener("pageshow",()=>bu
   avisoInstalar();
   const vista=store.get("bib.version",null);store.set("bib.version",VERSION);
   await ruta();
+  migrarPortadas().catch(()=>{});
   if(vista&&verCmp(VERSION,vista)>0)setTimeout(()=>verNovedades(vista),600);
   buscarVersion();
 })();
