@@ -33,8 +33,11 @@ class Lector{
     this.estiloEl=document.createElement("style");this.estiloEl.id="estilo-libro";document.head.appendChild(this.estiloEl);
     this.cc=null;this.pt=null;this.g=null;this.at=null;this.cargando=false;this.off=0;this.idioma="es";
     this.busca=null;this.salto=null;
-    // sin la API de resaltado (iOS < 17.2, navegadores antiguos) se pinta con cajas debajo del texto
-    this.simple=!(window.CSS&&CSS.highlights&&window.Highlight);
+    // Se pinta con cajas debajo del texto: sin la API de resaltado (iOS < 17.2, navegadores antiguos) y también en Safari
+    // (iPhone, iPad y Mac, y todos los navegadores del iPhone), porque WebKit no dibuja ::highlight en texto con
+    // user-select:none, que es lo que evita el menú del sistema: el subrayado se guardaba pero no se veía.
+    const ua=navigator.userAgent||"",webkit=/AppleWebKit/.test(ua)&&!/Chrome\/|Chromium|Edg\/|Android/.test(ua);
+    this.simple=webkit||!(window.CSS&&CSS.highlights&&window.Highlight);
     const v=this.view;
     v.addEventListener("pointerdown",e=>this.abajo(e));
     v.addEventListener("pointermove",e=>this.mueve(e));
