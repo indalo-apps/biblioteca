@@ -2,8 +2,8 @@
 // Service worker de Biblioteca: permite usarla sin conexión.
 // CACHE y PRECACHE los escribe «node herramientas/sellar.js» a partir del contenido de los archivos:
 // al cambiar algo cambia el nombre de la caché y se borra la anterior.
-const CACHE = "biblioteca-1.1-93c3bbe9";
-const PRECACHE = ["./","index.html","app.css?r=16e6ab83","jszip.min.js?r=16e6ab83","epub.js?r=16e6ab83","lector.js?r=16e6ab83","resumen.js?r=16e6ab83","app.js?r=16e6ab83","manifest.webmanifest","apple-touch-icon.png","icon-192.png","icon-512.png","icon-152.png","icon-167.png","icon-maskable-512.png","favicon-32.png"];
+const CACHE = "biblioteca-2.0-bc488c6e";
+const PRECACHE = ["./","index.html","app.css?r=e4ef1ec1","jszip.min.js?r=e4ef1ec1","epub.js?r=e4ef1ec1","lector.js?r=e4ef1ec1","resumen.js?r=e4ef1ec1","app.js?r=e4ef1ec1","paneles.js?r=e4ef1ec1","manifest.webmanifest","apple-touch-icon.png","icon-192.png","icon-512.png","icon-152.png","icon-167.png","icon-maskable-512.png","favicon-32.png"];
 const CRITICOS = n => n === "./" || n === "index.html" || /\?r=/.test(n);
 
 self.addEventListener("install", e => {

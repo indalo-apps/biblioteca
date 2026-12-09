@@ -9,7 +9,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-version" content="1.1">
+<meta name="app-version" content="2.0">
 <meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121214" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -38,29 +38,48 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Biblioteca: un libro abierto con una frase subrayada en amarillo">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="app.css?r=16e6ab83">
+<link rel="stylesheet" href="app.css?r=e4ef1ec1">
 </head>
 <body>
 <div id="barra-act" hidden role="status">Actualizando a la versión nueva…</div>
 <div id="aviso-guardado" role="alert" hidden>⚠ Este móvil no deja guardar libros dentro de la app. Los libros no se podrán abrir la próxima vez.</div>
 
-<main id="biblio" tabindex="-1">
-  <header class="cab">
-    <h1>Biblioteca</h1>
-    <div class="cab-b">
-      <label class="btn primario" id="b-anadir"><span data-i="mas"></span><span>Añadir libro</span><input type="file" id="f-libro" accept=".epub,application/epub+zip" multiple hidden></label>
-      <button class="btn icono" id="b-ajustes" aria-label="Ajustes"><span data-i="ajustes"></span></button>
+<div id="biblio" tabindex="-1">
+  <nav id="lateral" aria-label="Secciones de la biblioteca">
+    <button class="lat-i" data-nav="buscar"><span data-i="lupa"></span><span>Buscar</span></button>
+    <button class="lat-i" data-nav="inicio"><span data-i="inicio"></span><span>Inicio</span></button>
+    <h2 class="lat-h">Biblioteca</h2>
+    <button class="lat-i" data-nav="todo"><span data-i="libros"></span><span>Todo</span></button>
+    <button class="lat-i" data-nav="para-leer"><span data-i="paraleer"></span><span>Para leer</span></button>
+    <button class="lat-i" data-nav="terminados"><span data-i="terminado"></span><span>Terminados</span></button>
+    <h2 class="lat-h">Mis colecciones</h2>
+    <div id="lat-cols"></div>
+    <button class="lat-i lat-nueva" data-nav="nueva-col"><span data-i="mas"></span><span>Nueva colección</span></button>
+  </nav>
+  <main id="vista">
+    <header class="cab">
+      <h1 id="v-titulo">Inicio</h1>
+      <div class="cab-b">
+        <label class="btn primario" id="b-anadir"><span data-i="mas"></span><span>Añadir libro</span><input type="file" id="f-libro" accept=".epub,application/epub+zip" multiple hidden></label>
+        <button class="btn icono redondo" id="b-vista" aria-label="Ordenar y ver como"><span aria-hidden="true">···</span></button>
+        <button class="btn icono redondo" id="b-ajustes" aria-label="Ajustes"><span data-i="ajustes"></span></button>
+      </div>
+    </header>
+    <div id="aviso-inst"></div>
+    <div id="aviso-copia"></div>
+    <div id="herr" hidden>
+      <input type="search" id="b-buscar" placeholder="Buscar por título o autor" aria-label="Buscar en la biblioteca" autocomplete="off" enterkeyhint="search">
     </div>
-  </header>
-  <div id="aviso-inst"></div>
-  <div id="aviso-copia"></div>
-  <div id="herr" hidden>
-    <input type="search" id="b-buscar" placeholder="Buscar por título o autor" aria-label="Buscar en la biblioteca" autocomplete="off">
-    <select id="b-orden" aria-label="Ordenar los libros"><option value="ultimo">Recientes</option><option value="titulo">Título</option><option value="autor">Autor</option><option value="prog">Lo que llevo leído</option></select>
-  </div>
-  <div id="b-cols" class="chips" role="group" aria-label="Colecciones" hidden></div>
-  <div id="estante"></div>
-</main>
+    <div id="b-cols" class="chips" role="group" aria-label="Qué libros mostrar"></div>
+    <div id="inicio" hidden></div>
+    <div id="estante"></div>
+  </main>
+  <nav id="pestanas" aria-label="Secciones">
+    <button data-nav="inicio"><span data-i="inicio"></span><span>Inicio</span></button>
+    <button data-nav="todo"><span data-i="libros"></span><span>Biblioteca</span></button>
+    <button data-nav="buscar"><span data-i="lupa"></span><span>Buscar</span></button>
+  </nav>
+</div>
 
 <section id="resumen" hidden aria-label="Resumen de subrayados"></section>
 
@@ -74,10 +93,20 @@
   </div>
   <div id="lt-volver" hidden><button class="btn" data-a="volver"><span data-i="atras"></span><span>Volver a donde estaba</span></button><button class="btn icono" data-a="volver-x" aria-label="Quitar el botón Volver">✕</button></div>
   <header id="lt-top">
-    <button class="btn icono" data-a="salir" aria-label="Volver a la biblioteca"><span data-i="atras"></span></button>
+    <button class="btn icono" data-a="salir" aria-label="Volver a la biblioteca"><span data-i="cerrar"></span></button>
+    <div class="pill solo-ancho" role="group" aria-label="Paneles del libro">
+      <button class="btn icono" data-a="p-indice" aria-label="Contenido"><span data-i="lista"></span></button>
+      <button class="btn icono" data-a="p-marcadores" aria-label="Marcadores"><span data-i="panelmarc"></span></button>
+      <button class="btn icono" data-a="p-notas" aria-label="Resaltados y notas"><span data-i="notas"></span></button>
+    </div>
     <div id="lt-titulo"></div>
-    <button class="btn icono" data-a="marcador" aria-label="Marcapáginas en esta página" aria-pressed="false"><span data-i="marcador"></span></button>
-    <button class="btn icono" data-a="resumen" aria-label="Resumen de subrayados"><span data-i="resumen"></span></button>
+    <div class="pill" role="group" aria-label="Herramientas">
+      <button class="btn icono" data-a="resumen" aria-label="Resumen y exportar"><span data-i="compartir"></span></button>
+      <button class="btn icono solo-ancho" data-a="p-aa" aria-label="Temas y ajustes"><span data-i="aa"></span></button>
+      <button class="btn icono solo-ancho" data-a="p-buscar" aria-label="Buscar en el libro"><span data-i="lupa"></span></button>
+      <button class="btn icono solo-ancho" data-a="p-subrayar" aria-label="Subrayar" aria-pressed="false"><span data-i="lapiz"></span></button>
+      <button class="btn icono" data-a="marcador" aria-label="Marcador en esta página" aria-pressed="false"><span data-i="marcador"></span></button>
+    </div>
   </header>
   <footer id="lt-bot">
     <div class="b-normal">
@@ -85,8 +114,9 @@
       <div class="b-btns">
         <button class="btn lt" data-a="indice"><span data-i="lista"></span><span>Contenido</span></button>
         <button class="btn lt" data-a="buscar"><span data-i="lupa"></span><span>Buscar</span></button>
+        <button class="btn lt" data-a="p-notas-b"><span data-i="notas"></span><span>Notas</span></button>
         <button class="btn lt" data-a="subrayar"><span data-i="lapiz"></span><span>Subrayar</span></button>
-        <button class="btn lt" data-a="aa"><span data-i="aa"></span><span>Texto</span></button>
+        <button class="btn lt" data-a="aa"><span data-i="aa"></span><span>Aa</span></button>
       </div>
     </div>
     <div class="b-marcando">
@@ -105,10 +135,11 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="imprimir" aria-hidden="true"></div>
 
-<script src="jszip.min.js?r=16e6ab83"></script>
-<script src="epub.js?r=16e6ab83"></script>
-<script src="lector.js?r=16e6ab83"></script>
-<script src="resumen.js?r=16e6ab83"></script>
-<script src="app.js?r=16e6ab83"></script>
+<script src="jszip.min.js?r=e4ef1ec1"></script>
+<script src="epub.js?r=e4ef1ec1"></script>
+<script src="lector.js?r=e4ef1ec1"></script>
+<script src="resumen.js?r=e4ef1ec1"></script>
+<script src="app.js?r=e4ef1ec1"></script>
+<script src="paneles.js?r=e4ef1ec1"></script>
 </body>
 </html>
