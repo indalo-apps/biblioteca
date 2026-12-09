@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.3.2",["🔄 Al recuperar una copia en un móvil nuevo y añadir después el libro, vuelven también la página por la que ibas, los marcadores, las colecciones y la introducción del resumen.","🔖 Un marcador quitado ya no vuelve a aparecer al fusionar una copia de otro dispositivo, y los ajustes del resumen se quedan con el cambio más reciente."]],
   ["2.3.1",["🐈‍⬛ Icono nuevo: un gato dormido sobre una pila de libros, en negro sobre fondo ocre. El icono instalado no cambia solo. Si quieres el nuevo, antes guarda una copia completa en Ajustes, porque al quitar la app se borran sus libros. Después quítala de la pantalla de inicio o del Dock, vuelve a añadirla y recupera la copia."]],
   ["2.3",["📖 El texto se parece más al de Libros: justificado, con los títulos centrados, las sangrías, las versalitas y los tamaños que puso el editor (se puede quitar en Aa › «Respetar el estilo del libro»).","🖥️ En el ordenador las barras se esconden y salen al mover el ratón; mientras lees solo se ve el título del libro arriba y el número de página abajo. La barra de abajo ya no corta el texto.","📌 Las llamadas a notas al pie salen pequeñas, elevadas y de color. En Aa: interlineado «Muy junto» y columna «Ancha».","🔢 Si el EPUB trae la numeración de la edición impresa, abajo sale ese número de página."]],
   ["2.2",["🔄 Varios dispositivos: «Recuperar o fusionar una copia» ya no pisa nada. Suma los libros y subrayados nuevos, se queda con la versión más reciente de cada nota y respeta lo que borraste. Así puedes llevar la copia completa por iCloud Drive entre tu iPhone, iPad y Mac.","📍 También se queda con la posición de lectura más reciente de cada libro, y al terminar te dice qué ha fusionado."]],
@@ -512,9 +513,11 @@ $("#lt-volver").addEventListener("click",e=>{const b=e.target.closest("[data-a]"
 /* ---- marcapáginas ---- */
 function marcaAqui(){if(!L||!lector||lector.cap<0||!lector.tok)return null;return (L.marcadores||[]).find(x=>x.cap===lector.cap&&lector.paginaDe(x.off)===lector.pag)||null}
 function pintaCinta(){const m=!!marcaAqui();$("#lt-cinta").hidden=!m;$("#lt-top [data-a=marcador]").setAttribute("aria-pressed",String(m))}
+/* Un marcador quitado se apunta en «bib.borradas» (como los subrayados) para que una copia de otro dispositivo no lo devuelva */
+function apuntaBorrado(id){if(!id)return;const b=store.get("bib.borradas",{});b[id]=Date.now();store.set("bib.borradas",b)}
 function alternarMarcador(){
   const x=marcaAqui();
-  if(x){L.marcadores=L.marcadores.filter(y=>y!==x);toast("Marcapáginas quitado")}
+  if(x){L.marcadores=L.marcadores.filter(y=>y!==x);apuntaBorrado(x.id);toast("Marcapáginas quitado")}
   else{L.marcadores=[...(L.marcadores||[]),{id:nuevoId(),cap:lector.cap,off:lector.offActual(),fecha:Date.now()}];toast("Página marcada")}
   pintaCinta();guardarPos(true);
 }
@@ -777,7 +780,7 @@ async function abrirResumen(id){
 const modeloR=(todos)=>{const r=R.meta.resumen;return RESUMEN.modelo(R.meta,R.marcas,{agrupar:r.agrupar,notas:r.notas,intro:r.intro,ubicacion:r.ubicacion,excluir:r.excluir,todos})};
 const cuentaR=()=>{const ex=R.meta.resumen.excluir||[],incl=R.marcas.filter(m=>m.incluir!==false&&!ex.includes(m.color)).length;return `${incl} de ${R.marcas.length} subrayados en el resumen. Quita la marca a los que no quieras incluir.`};
 let guardaRT=null;
-const guardaResumen=()=>{clearTimeout(guardaRT);const m=R.meta;guardaRT=setTimeout(()=>DB.put("libros",m).catch(()=>{}),500)};
+const guardaResumen=()=>{clearTimeout(guardaRT);const m=R.meta;m.resumen.mod=Date.now();guardaRT=setTimeout(()=>DB.put("libros",m).catch(()=>{}),500)};
 function pintaResumen(){
   const r=R.meta.resumen,total=R.marcas.length;
   const el=$("#resumen");
@@ -958,10 +961,11 @@ async function importarCopia(f){
     for(const [id,ts] of Object.entries(bj))if(+ts>(bl[id]||0))bl[id]=+ts;
     store.set("bib.borradas",bl);
     for(const l of j.libros||[]){const m=await DB.get("libros",l.id);if(!m)continue;
-      m.resumen=Object.assign({},l.resumen,m.resumen&&m.resumen.intro?m.resumen:{});
+      const rl=m.resumen||{},rc=l.resumen||{};   // el resumen: gana el cambiado más tarde («mod»); en copias sin fecha, como antes
+      if(rl.mod||rc.mod){if((rc.mod||0)>(rl.mod||0))m.resumen=rc}else m.resumen=Object.assign({},rc,rl.intro?rl:{});
       if(l.pos&&(l.ultimo||0)>(m.ultimo||0)){m.pos=l.pos;m.prog=l.prog;m.ultimo=l.ultimo}   // la posición de lectura más reciente
       else if(l.pos&&!m.prog){m.pos=l.pos;m.prog=l.prog}
-      const ids=new Set((m.marcadores||[]).map(x=>x.id));m.marcadores=[...(m.marcadores||[]),...(l.marcadores||[]).filter(x=>x&&!ids.has(x.id))];
+      const ids=new Set((m.marcadores||[]).map(x=>x.id));m.marcadores=[...(m.marcadores||[]),...(l.marcadores||[]).filter(x=>x&&!ids.has(x.id))].filter(x=>!bl[x.id]);
       m.colecciones=[...new Set([...(m.colecciones||[]),...(l.colecciones||[])])];
       if(l.paraLeer)m.paraLeer=true;if(l.terminado&&!m.terminado)m.terminado=l.terminado;if(l.abierto)m.abierto=true;
       await DB.put("libros",m)}
@@ -970,6 +974,12 @@ async function importarCopia(f){
     if(j.objetivo&&!store.get("bib.objetivo",null))store.set("bib.objetivo",j.objetivo);
     if(j.ritmo&&j.ritmo.s>ritmoDatos().s&&j.ritmo.c>0)store.set("bib.ritmo",{c:+j.ritmo.c,s:+j.ritmo.s});
     if(j.quitados&&typeof j.quitados==="object")store.set("bib.quitados",Object.assign({},j.quitados,store.get("bib.quitados",{})));
+    /* Libros de la copia que no están aquí (copia solo de subrayados, en un móvil nuevo): se guardan su posición, marcadores, colecciones
+       y resumen como si se hubieran quitado guardándolos, para que vuelvan solos al añadir el EPUB */
+    {const ya=new Set((await DB.todos("libros")).map(x=>x.id)),q=store.get("bib.quitados",{});let c=false;
+      for(const l of j.libros||[]){if(!l||!l.id||ya.has(l.id))continue;const fe=l.ultimo||0;if(q[l.id]&&(q[l.id].fecha||0)>=fe)continue;
+        q[l.id]={titulo:l.titulo,pos:l.pos,prog:l.prog,resumen:l.resumen,marcadores:(l.marcadores||[]).filter(x=>x&&!bl[x.id]),colecciones:l.colecciones||[],paraLeer:!!l.paraLeer,terminado:l.terminado||0,fecha:fe};c=true}
+      if(c)store.set("bib.quitados",q)}
     cerrarHoja(true);await renderBiblio();
     const pl=(n,s,p)=>n+" "+(n===1?s:p),partes=[];
     if(nl)partes.push(pl(nl,"libro nuevo","libros nuevos"));
