@@ -31,6 +31,68 @@ const PERMITIDAS=new Set("p div span a em i strong b u sub sup br hr h1 h2 h3 h4
 const BLOQUES=new Set("section article aside nav header footer main hgroup address details summary fieldset legend".split(" "));
 const XLINK="http://www.w3.org/1999/xlink";
 
+
+/* ---------- Estilo del libro (2.3) ----------
+   Libros del Mac respeta cómo maqueta el editor los títulos centrados, las sangrías, las versalitas… Aquí se hace igual pero con una
+   lista cerrada: se leen las hojas de estilo del capítulo, se quedan solo unas pocas propiedades de forma (nunca colores, tipos de letra,
+   tamaños en píxeles, posiciones ni nada que oculte texto) y cada regla se limita al capítulo y a clases con prefijo «x-».
+   El texto no cambia, así que las posiciones de los subrayados siguen valiendo (LIMPIEZA no cambia). */
+const KW_TAM={"xx-small":.6,"x-small":.7,small:.85,smaller:.85,medium:1,large:1.2,larger:1.2,"x-large":1.5,"xx-large":2};
+// Convierte una medida a em (px y pt se pasan a em; porcentajes se dejan) y la limita; devuelve null si no vale
+function medida(v,min,max,pcMax){
+  const m=/^(-?\d*\.?\d+)(em|rem|px|pt|%)?$/.exec(String(v).trim().toLowerCase());if(!m)return null;
+  let n=parseFloat(m[1]);const u=m[2]||"";
+  if(u==="%"){if(pcMax==null||n>pcMax||n<-pcMax)return null;return +n.toFixed(2)+"%"}
+  if(u==="px")n/=16;else if(u==="pt")n/=12;else if(u===""&&n!==0)return null;
+  if(n<min)n=min;if(n>max)n=max;return +n.toFixed(3)+"em";
+}
+const PROPS={
+  "text-align":v=>({left:"left",start:"left",right:"right",end:"right",center:"center",justify:"justify"})[v.trim().toLowerCase()]||null,
+  "text-indent":v=>medida(v,-3,6,null),
+  "margin-top":v=>medida(v,-1,14,30),"margin-bottom":v=>medida(v,-1,14,30),
+  "margin-left":v=>/^auto$/i.test(v.trim())?"auto":medida(v,-1,8,25),"margin-right":v=>/^auto$/i.test(v.trim())?"auto":medida(v,-1,8,25),
+  "padding-top":v=>medida(v,0,14,30),"padding-bottom":v=>medida(v,0,14,30),"padding-left":v=>medida(v,0,8,25),"padding-right":v=>medida(v,0,8,25),
+  "font-style":v=>({normal:"normal",italic:"italic",oblique:"italic"})[v.trim().toLowerCase()]||null,
+  "font-weight":v=>{v=v.trim().toLowerCase();return /^(normal|bold|bolder|lighter|[1-9]00)$/.test(v)?v:null},
+  "font-variant-caps":v=>{v=v.trim().toLowerCase();return /^(normal|small-caps|all-small-caps)$/.test(v)?v:null},
+  "text-transform":v=>{v=v.trim().toLowerCase();return /^(none|uppercase|lowercase|capitalize)$/.test(v)?v:null},
+  "letter-spacing":v=>{const m=/^(-?\d*\.?\d+)(em|px)?$/.exec(v.trim().toLowerCase());if(!m)return null;let n=parseFloat(m[1]);if(m[2]==="px")n/=16;else if(!m[2]&&n!==0)return null;return Math.max(-.1,Math.min(.5,+n.toFixed(3)))+"em"},
+  "font-size":v=>{v=v.trim().toLowerCase();if(KW_TAM[v])return KW_TAM[v]+"em";const m=/^(\d*\.?\d+)(em|rem|%)$/.exec(v);if(!m)return null;let n=parseFloat(m[1]);if(m[2]==="%")n/=100;return Math.max(.4,Math.min(3.5,+n.toFixed(3)))+"em"},
+  "line-height":v=>{v=v.trim().toLowerCase();const m=/^(\d*\.?\d+)(em|rem|%)?$/.exec(v);if(!m)return null;let n=parseFloat(m[1]);if(m[2]==="%")n/=100;return Math.max(1,Math.min(2.2,+n.toFixed(3)))+""},
+  "vertical-align":v=>/^(super|sub|baseline)$/i.test(v.trim())?v.trim().toLowerCase():null,
+  "text-decoration-line":v=>/^(none|underline|line-through)$/i.test(v.trim())?v.trim().toLowerCase():null
+};
+function declaraciones(st){
+  const out=[];
+  for(let i=0;i<st.length;i++){const k=st[i],f=PROPS[k];if(!f)continue;const v=f(st.getPropertyValue(k));if(v!=null&&v!=="")out.push(k+":"+v)}
+  return out.join(";");
+}
+function selectorLimpio(s){
+  s=String(s).trim();
+  if(!s||/[@{}\[\]]|::|:(before|after|first-letter|first-line|selection)(?![\w-])/i.test(s)||/^[>+~]/.test(s)||s.length>160)return null;
+  s=s.replace(/\.(-?[_a-zA-Z][\w-]*)/g,".x-$1");
+  s=s.replace(/(^|[\s>+~(,])(?:html|body|:root)(?![\w-])/gi,"$1.cap");
+  s=s.replace(/^(?:\.cap\s*>?\s*)+(?=\S)/,".cap ");
+  if(!/^\.cap(?![\w-])/.test(s))s=".cap "+s;
+  return "#lt-cols "+s;
+}
+function partirComas(s){const o=[];let d=0,a="";for(const c of s){if(c==="(")d++;else if(c===")")d--;if(c===","&&d===0){o.push(a);a=""}else a+=c}o.push(a);return o}
+/* Texto CSS del editor → CSS seguro y acotado. Nunca lanza: si algo falla devuelve lo que llevaba. */
+function filtraCSS(texto){
+  let out="";
+  try{
+    texto=String(texto||"").replace(/@import[^;]*;?/gi,"").slice(0,400000);
+    const d=document.implementation.createHTMLDocument(""),st=d.createElement("style");st.textContent=texto;d.head.appendChild(st);
+    const rec=rs=>{for(const r of rs){
+      if(r.type===1){const dec=declaraciones(r.style);if(!dec)continue;
+        const sels=partirComas(r.selectorText).map(selectorLimpio).filter(Boolean);
+        if(sels.length)out+=sels.join(",")+"{"+dec+"}\n"}
+      else if(r.type===4&&r.cssRules&&/^(all|screen|\s*)$/i.test(r.media.mediaText||""))rec(r.cssRules)}};
+    if(st.sheet)rec(st.sheet.cssRules);
+  }catch(_){}
+  return out;
+}
+
 async function abrir(datos){
   const JS=await JSZip.loadAsync(datos);const Z=new Zip(JS);
   const cont=xml(await Z.texto("META-INF/container.xml"));
@@ -50,7 +112,7 @@ async function abrir(datos){
   if(!cov)cov=Object.values(man).find(m=>/^image\//.test(m.tipo)&&/cover|portada/i.test(m.id+" "+m.href));
   // Índice
   const idxRuta=new Map(spine.map((m,i)=>[m.href,i]));
-  let toc=[];
+  let toc=[],pl=[];
   const navItem=Object.values(man).find(m=>/\bnav\b/.test(m.props));
   if(navItem){
     const d=xml(await Z.texto(navItem.href),"application/xhtml+xml")||(()=>{return null})();
@@ -62,6 +124,9 @@ async function abrir(datos){
         [...li.children].filter(c=>ln(c)==="ol").forEach(o=>rec(o,nivel+1));
       })};
       const ol=n&&[...n.children].find(c=>ln(c)==="ol");if(ol)rec(ol,0);
+      // lista de páginas de la edición impresa (EPUB 3: <nav epub:type="page-list">)
+      const npl=navs.find(x=>/page-list/.test(at(x,"epub:type")+" "+at(x,"type")));
+      if(npl)hijos(npl,"a").forEach(a=>{const href=at(a,"href");if(href&&txt(a))pl.push({label:txt(a),href:unir(navItem.href,href),frag:dec(href.split("#")[1]||"")})});
     }
   }
   if(!toc.length){
@@ -73,7 +138,8 @@ async function abrir(datos){
       const nm=hijos(d,"navmap")[0];if(nm)rec(nm,0)}
   }
   toc=toc.map(t=>({label:t.label||"—",cap:idxRuta.has(t.href)?idxRuta.get(t.href):-1,frag:t.frag,nivel:t.nivel})).filter(t=>t.cap>=0);
-  return {Z,meta,spine,toc,portadaRuta:cov&&cov.href,portadaTipo:cov&&cov.tipo};
+  pl=pl.map(t=>({label:t.label,cap:idxRuta.has(t.href)?idxRuta.get(t.href):-1,frag:t.frag})).filter(t=>t.cap>=0);
+  return {Z,meta,spine,toc,pl,portadaRuta:cov&&cov.href,portadaTipo:cov&&cov.tipo};
 }
 
 async function portada(libro){
@@ -83,7 +149,7 @@ async function portada(libro){
 }
 
 /* Capítulo limpio. Devuelve {raiz, urls}. Con conImg=false no se cargan las imágenes (para contar texto al importar). */
-async function capitulo(libro,i,conImg){
+async function capitulo(libro,i,conImg,conEstilo){
   const m=libro.spine[i];
   const t=await libro.Z.texto(m.href);
   let doc=xml(t,"application/xhtml+xml");
@@ -91,6 +157,17 @@ async function capitulo(libro,i,conImg){
   const body=doc.getElementsByTagName("body")[0]||doc.documentElement;
   const raiz=document.createElement("div");raiz.className="cap";
   const tareas=[];
+  // estilo del editor (solo si se pide): hojas enlazadas + <style> + atributos style, ya filtrados
+  let cssBruto="",cssLinea="",nLinea=0;
+  if(conEstilo){
+    for(const e of hijos(doc,"link")){
+      if(!/stylesheet/i.test(at(e,"rel")))continue;const h=at(e,"href");if(!h||/^[a-z][a-z0-9+.-]*:/i.test(h))continue;
+      const ruta=unir(m.href,h);libro.hojas=libro.hojas||new Map();
+      if(!libro.hojas.has(ruta))libro.hojas.set(ruta,(await libro.Z.texto(ruta))||"");
+      cssBruto+=libro.hojas.get(ruta)+"\n";
+    }
+    for(const e of hijos(doc,"style"))cssBruto+=(e.textContent||"")+"\n";
+  }
   const imagen=(dst,ruta,alt)=>{const im=document.createElement("img");im.alt=alt||"";if(ruta)tareas.push([im,ruta]);dst.appendChild(im)};
   const copia=(src,dst)=>{
     for(const n of src.childNodes){
@@ -118,6 +195,13 @@ async function capitulo(libro,i,conImg){
         const h=at(n,"href");
         if(h){if(/^[a-z][a-z0-9+.-]*:/i.test(h))el.dataset.ext=h;else{const [r,f]=h.split("#");el.dataset.ruta=r?unir(m.href,r):m.href;el.dataset.frag=dec(f||"")}}
       }
+      { // las clases se conservan siempre (con prefijo «x-»); solo se aplican si hay estilo
+        const cl=at(n,"class");if(cl)el.className=cl.split(/\s+/).filter(Boolean).map(c=>"x-"+c.replace(/[^\w-]/g,"")).join(" ");
+        if(conEstilo&&n.getAttribute("style")){
+          const t=document.createElement("div").style;t.cssText=n.getAttribute("style");const dec=declaraciones(t);
+          if(dec){const c="xi"+(++nLinea);el.classList.add(c);cssLinea+="#lt-cols .cap ."+c+"{"+dec+"}\n"}
+        }
+      }
       if(e==="td"||e==="th"){["colspan","rowspan"].forEach(a=>{if(/^\d+$/.test(at(n,a)))el.setAttribute(a,at(n,a))})}
       copia(n,el);dst.appendChild(el);
     }
@@ -131,7 +215,7 @@ async function capitulo(libro,i,conImg){
       const u=URL.createObjectURL(new Blob([d],{type:MIME[ext]||"image/jpeg"}));urls.push(u);im.src=u;
     }));
   }
-  return {raiz,urls};
+  return {raiz,urls,css:conEstilo?filtraCSS(cssBruto)+cssLinea:""};
 }
 
 /* Texto del capítulo: nodos de texto en orden y sus posiciones (la base de los subrayados). */
@@ -148,21 +232,36 @@ function posicionDeId(T,raiz,id){
   return T.total;
 }
 
+/* Páginas de la edición impresa de un libro ya importado (si el EPUB trae «page-list»): [{cap,off,label}] o [] */
+async function paginasImpresas(libro){
+  const raw=libro.pl||[];if(raw.length<5)return [];
+  const por=new Map();raw.forEach(t=>{if(!por.has(t.cap))por.set(t.cap,[]);por.get(t.cap).push(t)});
+  const out=[];
+  for(const [cap,l] of [...por].sort((a,b)=>a[0]-b[0])){
+    const {raiz}=await capitulo(libro,cap,false);const T=textoNodos(raiz);
+    l.forEach(t=>out.push({cap,off:posicionDeId(T,raiz,t.frag),label:t.label}));
+    await new Promise(r=>setTimeout(r,0));
+  }
+  return out.sort((a,b)=>a.cap-b.cap||a.off-b.off);
+}
+
 /* Importar: recorre todos los capítulos una vez para saber cuánto texto tiene cada uno y dónde empieza cada apartado del índice. */
 async function importar(datos,alProgreso){
   const libro=await abrir(datos);
   const n=libro.spine.length,longs=[];
   const porCap=new Map();libro.toc.forEach(t=>{if(!porCap.has(t.cap))porCap.set(t.cap,[]);porCap.get(t.cap).push(t)});
+  const plCap=new Map(),pl=[];(libro.pl||[]).forEach(t=>{if(!plCap.has(t.cap))plCap.set(t.cap,[]);plCap.get(t.cap).push(t)});
   for(let i=0;i<n;i++){
     const {raiz}=await capitulo(libro,i,false);
     const T=textoNodos(raiz);longs.push(T.total);
     (porCap.get(i)||[]).forEach(t=>{t.off=posicionDeId(T,raiz,t.frag)});
+    (plCap.get(i)||[]).forEach(t=>pl.push({cap:i,off:posicionDeId(T,raiz,t.frag),label:t.label}));
     if(alProgreso&&(i%4===0||i===n-1))alProgreso(i+1,n);
     if(i%8===7)await new Promise(r=>setTimeout(r,0));
   }
   libro.toc.forEach(t=>{delete t.frag});
-  return {libro,meta:libro.meta,longs,toc:libro.toc.map(({label,cap,off,nivel})=>({label,cap,off:off||0,nivel})),limpieza:LIMPIEZA};
+  return {libro,meta:libro.meta,longs,pl:pl.length>=5?pl:[],toc:libro.toc.map(({label,cap,off,nivel})=>({label,cap,off:off||0,nivel})),limpieza:LIMPIEZA};
 }
 
-return {abrir,capitulo,portada,textoNodos,posicionDeId,importar,LIMPIEZA};
+return {abrir,capitulo,portada,textoNodos,posicionDeId,importar,paginasImpresas,LIMPIEZA};
 })();

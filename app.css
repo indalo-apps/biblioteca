@@ -199,6 +199,11 @@ label.lab{display:block;font-weight:600;margin:.8rem 0 .3rem}
 #lt-cols figure{margin:.6em 0;break-inside:avoid}
 #lt-cols figcaption{font-size:.85em;color:var(--lmut);text-align:center}
 #lt-cols sup,#lt-cols sub{line-height:0}
+/* llamadas a notas al pie, como en Libros: pequeñas, elevadas y de color */
+#lt-cols a[data-nota]{color:var(--ac);text-decoration:none;vertical-align:super;font-size:.72em;line-height:0;padding:0 .18em}
+#lt-cols sup a[data-nota],#lt-cols a[data-nota] sup{vertical-align:baseline;font-size:1em}
+#lt-cols sup:has(> a[data-nota]){font-size:.72em;vertical-align:super}
+#lt-cols sup:has(> a[data-nota]) a[data-nota]{font-size:1em;vertical-align:baseline}
 ::highlight(m-amarillo){background-color:rgba(255,213,74,.62);color:inherit}
 ::highlight(m-verde){background-color:rgba(108,192,122,.5);color:inherit}
 ::highlight(m-rosa){background-color:rgba(255,143,177,.52);color:inherit}
@@ -350,14 +355,15 @@ label.lab{display:block;font-weight:600;margin:.8rem 0 .3rem}
   #lt-bot .b-btns{display:none}
   #lt-top{gap:.6rem;padding-left:max(.8rem,env(safe-area-inset-left));padding-right:max(.8rem,env(safe-area-inset-right))}
 }
-#lector.fija #lt-top,#lector.fija #lt-bot,#lector.fija.marcando #lt-top{transform:none;opacity:1;pointer-events:auto}
+/* ordenador: las barras salen al mover el ratón y se esconden solas (como en Libros); mientras tanto, solo el título y el número de página */
+#lector.fija.marcando.chrome #lt-top{transform:none;opacity:1;pointer-events:auto}   /* con el ratón se puede volver a pulsar el lápiz aunque se esté subrayando */
 #lector.fija #lt-top{border-bottom-color:transparent}
 #lector.fija #lt-bot{border-top-color:transparent}
-#lector.fija #lt-run-top,#lector.fija #lt-run-bot{display:none}
-#lector.fija .prog-fila{max-width:860px;margin:0 auto}
-#lector.fija #lt-prog-t{width:auto;max-width:30em}
-#lector.fija #lt-volver{bottom:calc(env(safe-area-inset-bottom) + 70px)}
-#lector.fija.marcando #lt-volver{display:none}
+#lector.fija #lt-run-top{font-weight:600}
+#lector.fija #lt-run-bot{font-size:.8rem;font-variant-numeric:tabular-nums}
+#lector.fija .prog-fila{max-width:980px;margin:0 auto}
+#lector.fija #lt-prog{flex:1 1 150px;min-width:120px}
+#lector.fija #lt-prog-t{flex:0 1 25em;max-width:none;min-width:12em;white-space:normal;overflow:visible;text-overflow:clip;text-align:left;line-height:1.25}
 /* dos páginas: una línea suave en el centro */
 #lt-stage.dos #lt-view::after{content:"";position:absolute;top:0;bottom:0;left:50%;width:1px;background:linear-gradient(transparent,var(--raya,rgba(0,0,0,.1)) 20%,var(--raya,rgba(0,0,0,.1)) 80%,transparent);pointer-events:none;--raya:color-mix(in srgb,var(--lfg) 14%,transparent)}
 /* colores en la barra de subrayar, legibles en cualquier tema */
