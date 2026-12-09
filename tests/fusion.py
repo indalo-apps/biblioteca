@@ -76,5 +76,29 @@ with sync_playwright() as p:
     j = copia(); j.pop("borradas"); [m.pop("mod", None) for m in j["marcas"]]; j["marcas"] = [dict(m, nota="x") for m in j["marcas"] if m["id"] == "A"]
     t = pg.evaluate(IMPORTA, j); M = pg.evaluate(MARCAS)
     ok(M["A"]["nota"] == "nota nueva", "una copia antigua no pisa lo editado aquí")
+
+    print("  -- marcadores y resumen (2.3.1) --")
+    pg.evaluate("async id=>{const m=await DB.get('libros',id);m.marcadores=[{id:'k1',cap:1,off:0,fecha:1}];await DB.put('libros',m)}", lib)
+    j = copia()
+    pg.evaluate("async id=>{const m=await DB.get('libros',id);m.marcadores=[];await DB.put('libros',m);apuntaBorrado('k1')}", lib)
+    pg.evaluate(IMPORTA, j)
+    ok(not pg.evaluate("id=>DB.get('libros',id)", lib)["marcadores"], "un marcador quitado aquí no vuelve desde una copia anterior")
+    j = copia(); j["libros"][0]["marcadores"] = [{"id": "k2", "cap": 1, "off": 0, "fecha": 1}]; j["borradas"]["k2"] = ahora
+    pg.evaluate("async id=>{const m=await DB.get('libros',id);m.marcadores=[{id:'k2',cap:1,off:0,fecha:1}];await DB.put('libros',m)}", lib)
+    pg.evaluate(IMPORTA, j)
+    ok(not pg.evaluate("id=>DB.get('libros',id)", lib)["marcadores"], "y uno quitado en el otro dispositivo se quita también aquí")
+    j = copia(); j["libros"][0]["resumen"] = {"intro": "intro vieja", "agrupar": "capitulos", "notas": True, "mod": 5}
+    pg.evaluate("async id=>{const m=await DB.get('libros',id);m.resumen={intro:'',agrupar:'colores',notas:false,mod:Date.now()};await DB.put('libros',m)}", lib)
+    pg.evaluate(IMPORTA, j); r = pg.evaluate("id=>DB.get('libros',id)", lib)["resumen"]
+    ok(r["agrupar"] == "colores" and not r["intro"], "los ajustes del resumen cambiados aquí más tarde no se pisan")
+
+    print("  -- copia solo de subrayados en un móvil nuevo --")
+    pg.evaluate("async id=>{const m=await DB.get('libros',id);m.pos={cap:2,off:50};m.prog=40;m.ultimo=Date.now();m.marcadores=[{id:'k3',cap:1,off:0,fecha:1}];m.colecciones=['Derecho'];m.resumen={intro:'Mi intro',agrupar:'capitulos',notas:true,mod:Date.now()};await DB.put('libros',m)}", lib)
+    j = copia(); b2 = b.new_context(viewport={"width": 390, "height": 844}).new_page(); b2.goto(URL); b2.wait_for_timeout(800)
+    b2.evaluate(IMPORTA, j)
+    b2.set_input_files("#f-libro", EPUB); b2.wait_for_function("()=>DB.todos('libros').then(l=>l.length>0)", timeout=20000); b2.wait_for_timeout(500)
+    L2 = b2.evaluate("()=>DB.todos('libros').then(l=>l[0])")
+    ok(L2["pos"]["cap"] == 2 and L2["prog"] == 40, "al añadir el libro vuelve la página por la que ibas")
+    ok(len(L2["marcadores"]) == 1 and L2["colecciones"] == ["Derecho"] and L2["resumen"]["intro"] == "Mi intro", "y sus marcadores, colecciones e introducción del resumen")
     b.close()
 print("\n" + ("TODO BIEN" if not fallos else f"{len(fallos)} FALLOS")); sys.exit(1 if fallos else 0)

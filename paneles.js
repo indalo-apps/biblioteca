@@ -64,7 +64,7 @@ function pintaMarcadores(c){
 async function clicMarcadores(e,c){
   if(e.target.closest("[data-mpadd]")){alternarMarcador();pintaMarcadores(c);return true}
   const mp=e.target.closest("[data-mp]");if(mp){const x=(L.marcadores||[]).find(y=>y.id===mp.dataset.mp);if(x)await saltaA(x.cap,x.off);return true}
-  const mx=e.target.closest("[data-mpx]");if(mx){L.marcadores=(L.marcadores||[]).filter(y=>y.id!==mx.dataset.mpx);guardarPos(true);pintaCinta();pintaMarcadores(c);toast("Marcador quitado");return true}
+  const mx=e.target.closest("[data-mpx]");if(mx){L.marcadores=(L.marcadores||[]).filter(y=>y.id!==mx.dataset.mpx);apuntaBorrado(mx.dataset.mpx);guardarPos(true);pintaCinta();pintaMarcadores(c);toast("Marcador quitado");return true}
   return false;
 }
 
