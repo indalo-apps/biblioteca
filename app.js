@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.5",["📜 Desplazamiento continuo, como en Libros: en Aa › «Al leer» elige «Desplazamiento continuo» y el capítulo se lee bajando con el dedo, sin pasar páginas. Al final de cada capítulo, un botón te lleva al siguiente. Se subraya igual: mantén el dedo sobre una palabra y arrastra, o con «Subrayar»."]],
   ["2.4.1",["🖼️ Arreglado: en el iPhone, alguna portada salía rota (con un «?») después de sincronizar. Ahora las portadas se guardan de otra forma y las que estaban rotas se rehacen solas desde el libro."]],
   ["2.4",["☁️ Sincronizar entre dispositivos: en Ajustes conecta tu iPhone, tu iPad y tu Mac con la misma clave y tendrás en todos los mismos libros, subrayados, notas y la página por la que vas. Se guarda solo, en tu propio servidor.","🤝 No se pisa nada: si cambias algo en dos dispositivos a la vez, se juntan los cambios, gana la nota más reciente y lo que borras se borra en todos. Si quitas un libro, se quita también en los demás."]],
   ["2.3.3",["🛟 «Recuperar o fusionar una copia» ya no da «no es una copia» si al elegirla escoges la carpeta descomprimida, o si el iPhone o el Mac le han cambiado el nombre. Si eliges un libro EPUB por error, lo añade a tu biblioteca."]],
@@ -50,7 +51,7 @@ const anuncia=m=>{const a=$("#anuncio");if(a)a.textContent=m};
 
 /* ===================== PREFERENCIAS Y TEMA ===================== */
 const PREF=Object.assign({tema:"auto",fsApp:"m",lector:{}},store.get("bib.pref",{}));
-PREF.lector=Object.assign({fs:20,fuente:"tema",lh:1,margen:1,tema:"original",apariencia:"auto",justificar:true,negrita:false,dos:true,color:"amarillo",estilo:"libro",ancho:0,v:3},PREF.lector);
+PREF.lector=Object.assign({fs:20,fuente:"tema",lh:1,margen:1,tema:"original",apariencia:"auto",justificar:true,negrita:false,dos:true,continuo:false,color:"amarillo",estilo:"libro",ancho:0,v:3},PREF.lector);
 if(!PREF.lector.v||PREF.lector.v<3){PREF.lector.v=3;PREF.lector.justificar=true;PREF.lector.estilo="libro"}   // 2.3: texto justificado y estilo del libro, como Libros (se pueden volver a cambiar en Aa)
 (()=>{ // de los fondos de la 1.x a los temas de la 2.0
   const MIG={auto:["original","auto"],blanco:["original","claro"],sepia:["calma","claro"],gris:["silencio","auto"],noche:["original","oscuro"]},P=PREF.lector;
@@ -513,7 +514,7 @@ const PROG={mov:false};
 /* Número de página aproximado de todo el libro (como en Libros): caracteres por página medidos en un capítulo largo con la letra y el tamaño de ahora */
 function midePaginas(){
   if(!L||!lector||!lector.tok)return;
-  const P=PREF.lector,k=[P.fs,P.lh,P.margen,P.fuente,P.tema,P.negrita,lector.W,lector.H].join(",");
+  const P=PREF.lector,k=[P.fs,P.lh,P.margen,P.fuente,P.tema,P.negrita,lector.W,lector.H,!!P.continuo].join(",");
   if(L.cppK===k)return;
   const np=lector.npag*(lector.dos?2:1);
   if(np>=3&&(L.longs[lector.cap]||0)>2500){L.cpp=L.longs[lector.cap]/np;L.cppK=k}
@@ -608,7 +609,7 @@ async function seguirEnlace(a){
   setVolver();
   if(!(await lector.irRuta(ruta,frag)))quitaVolver();
 }
-function prefEfectiva(){const P=PREF.lector,t=temaDe(P.tema);return {fs:P.fs,fuente:P.fuente==="tema"?t.fuente:P.fuente,lh:P.lh,margen:P.margen,justificar:P.justificar,negrita:!!(P.negrita||t.negrita),dos:P.dos!==false,estilo:P.estilo==="app"?"app":"libro",ancho:P.ancho?1:0}}
+function prefEfectiva(){const P=PREF.lector,t=temaDe(P.tema);return {fs:P.fs,fuente:P.fuente==="tema"?t.fuente:P.fuente,lh:P.lh,margen:P.margen,justificar:P.justificar,negrita:!!(P.negrita||t.negrita),dos:P.dos!==false,estilo:P.estilo==="app"?"app":"libro",ancho:P.ancho?1:0,continuo:!!P.continuo}}
 function aplicaPrefLector(mantener){
   aplicaTema();
   lector.aplicarPref(prefEfectiva(),mantener);

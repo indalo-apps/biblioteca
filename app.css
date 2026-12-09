@@ -179,6 +179,12 @@ label.lab{display:block;font-weight:600;margin:.8rem 0 .3rem}
 #lt-stage{position:absolute;inset:0;background:var(--lbg)}
 #lt-safe{position:absolute;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);pointer-events:none}
 #lt-view{position:absolute;overflow:hidden;touch-action:none}
+/* Desplazamiento continuo (Aa › Al leer): el capítulo se baja con el dedo; mientras se subraya, no se desplaza */
+#lt-view.continuo{overflow-x:hidden;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+#lt-view.continuo{-webkit-mask-image:linear-gradient(transparent,#000 14px,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(transparent,#000 14px,#000 calc(100% - 14px),transparent)}
+#lector.marcando #lt-view.continuo{touch-action:none}
+.lt-fincap{display:flex;justify-content:center;padding:2.2em 0 3em;font-family:system-ui,-apple-system,sans-serif;font-size:16px;color:var(--lmut)}
+.lt-fincap .btn{min-height:44px;color:var(--lfg);background:transparent;border:1px solid var(--lmut);border-radius:22px;padding:.5em 1.4em;font-size:16px}
 #lt-cols{position:relative;font-family:var(--lf);font-weight:var(--lw,400);font-size:var(--fs,20px);line-height:var(--lh,1.6);text-align:var(--al,left);hyphens:auto;-webkit-hyphens:auto;overflow-wrap:break-word;column-fill:auto;will-change:transform;color:var(--lfg)}
 #lt-cols .cap{display:block}
 #lt-cols .cap.solo-img{height:100%;display:flex;align-items:center;justify-content:center;text-align:center}

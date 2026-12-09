@@ -202,6 +202,7 @@ function abrirTexto(ancla){
     <div class="hint" id="aa-lh">Interlineado</div><div class="seg" role="group" aria-labelledby="aa-lh"><button data-lh="3" aria-pressed="${P.lh===3}">Muy junto</button><button data-lh="0" aria-pressed="${P.lh===0}">Junto</button><button data-lh="1" aria-pressed="${P.lh===1}">Normal</button><button data-lh="2" aria-pressed="${P.lh===2}">Amplio</button></div>
     <div class="hint" id="aa-mg">Márgenes</div><div class="seg" role="group" aria-labelledby="aa-mg"><button data-mg="0" aria-pressed="${P.margen===0}">Estrechos</button><button data-mg="1" aria-pressed="${P.margen===1}">Normales</button><button data-mg="2" aria-pressed="${P.margen===2}">Anchos</button></div>
     <div class="hint" id="aa-al">Alineación</div><div class="seg" role="group" aria-labelledby="aa-al"><button data-j="0" aria-pressed="${!P.justificar}">Izquierda</button><button data-j="1" aria-pressed="${!!P.justificar}">Justificado</button></div>
+    <div class="hint" id="aa-cont">Al leer</div><div class="seg" role="group" aria-labelledby="aa-cont"><button data-cont="0" aria-pressed="${!P.continuo}">Pasar páginas</button><button data-cont="1" aria-pressed="${!!P.continuo}">Desplazamiento continuo</button></div>
     <label class="cita-f aa-neg"><input type="checkbox" id="aa-est" ${P.estilo==="app"?"":"checked"}> Respetar el estilo del libro (títulos centrados, sangrías, versalitas…)</label>
     ${ancho?`<div class="hint" id="aa-anc">Columna (una página)</div><div class="seg" role="group" aria-labelledby="aa-anc"><button data-anc="0" aria-pressed="${!P.ancho}">Normal</button><button data-anc="1" aria-pressed="${!!P.ancho}">Ancha</button></div>
     <div class="hint" id="aa-dos">Páginas</div><div class="seg" role="group" aria-labelledby="aa-dos"><button data-dos="0" aria-pressed="${P.dos===false}">Una</button><button data-dos="1" aria-pressed="${P.dos!==false}">Dos, en horizontal</button></div>`:""}`,
@@ -218,6 +219,7 @@ function abrirTexto(ancla){
     else if(b.dataset.j!=null){P.justificar=b.dataset.j==="1";marca("[data-j]",b.dataset.j)}
     else if(b.dataset.anc!=null){P.ancho=b.dataset.anc==="1"?1:0;marca("[data-anc]",b.dataset.anc)}
     else if(b.dataset.dos!=null){P.dos=b.dataset.dos==="1";marca("[data-dos]",b.dataset.dos)}
+    else if(b.dataset.cont!=null){P.continuo=b.dataset.cont==="1";marca("[data-cont]",b.dataset.cont)}
     else return;
     guardaPref();aplicaPrefLector(true);
   });
