@@ -76,6 +76,25 @@ async function carpUnirFichas(){
   return n;
 }
 
+/* ---- Dónde está cada archivo (2.16): se apunta en la ficha del libro («ubic») y viaja a los demás dispositivos.
+   Solo para libros cuya huella ya se conoce (o con el mismo nombre y tamaño); nunca pisa una nota escrita a mano. ---- */
+async function carpApuntaUbic(){
+  const lista=(CARP.lista||[]).filter(x=>x.tipo==="epub");if(!lista.length)return 0;
+  const libros=await DB.todos("libros"),idx=carpIdx(),porId=new Map(libros.map(m=>[m.id,m]));
+  const porNombre=new Map(libros.filter(m=>m.archivo&&m.tam).map(m=>[m.archivo+"|"+m.tam,m.id]));
+  let n=0;const hechos=new Set();
+  for(const x of lista){
+    const id=idx[carpClave(x)]||porNombre.get(x.nombre+"|"+x.tam),m=id&&porId.get(id);if(!m||hechos.has(id))continue;hechos.add(id);
+    if((m.ubic||"").trim()&&!m.ubicA)continue;   // nota escrita a mano: manda la persona
+    const v=(CARP.nombre?[CARP.nombre]:[]).concat(x.ruta).join(" › ")||"la carpeta conectada";
+    if(m.ubic===v&&m.archivo===x.nombre)continue;
+    m.ubic=v;m.ubicA=true;m.ubicT=Date.now();if(!m.archivo)m.archivo=x.nombre;await DB.put("libros",m);
+    if(typeof L!=="undefined"&&L&&L.id===m.id)Object.assign(L,{ubic:m.ubic,ubicA:true,ubicT:m.ubicT});n++;
+  }
+  if(n&&typeof nubeCambio==="function")nubeCambio();
+  return n;
+}
+
 /* ---- _subrayados: un .md legible y un .json completo por libro ---- */
 const carpNombre=t=>String(t||"Libro").replace(/[^\p{L}\p{N} ._-]/gu," ").replace(/\s+/g," ").trim().slice(0,80).replace(/[. ]+$/,"")||"Libro";
 function carpFirma(s){let h=2166136261>>>0;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h.toString(36)+"-"+s.length}
@@ -122,6 +141,7 @@ async function carpRepasar(conAviso){
   try{
     await carpListar();
     const n=await carpUnirFichas();
+    try{await carpApuntaUbic()}catch(e){}
     if(n){await renderBiblio()}else if(typeof avisoSinArchivo==="function")avisoSinArchivo();
     const e=await carpEscribir();
     if(conAviso||n)toast([n?n+(n===1?" libro unido a su archivo de la carpeta":" libros unidos a sus archivos de la carpeta"):"",conAviso?"Carpeta lista"+(e?": "+e+(e===1?" resumen guardado":" resúmenes guardados")+" en «"+CARP_SUB+"»":""):""].filter(Boolean).join(". "));
@@ -188,7 +208,7 @@ async function carpVer(){
   if(q)q.addEventListener("input",()=>{const v=plano(q.value.trim());h.querySelectorAll(".carp-g").forEach(g=>{let n=0;g.querySelectorAll(".carp-f").forEach(li=>{const si=!v||li.dataset.n.includes(v);li.hidden=!si;if(si)n++});g.hidden=!n;if(v)g.open=true})});
   h.addEventListener("click",async e=>{const b=e.target.closest("[data-cadd]");if(!b)return;const x=lista[+b.dataset.cadd];b.disabled=true;
     try{const f=await x.h.getFile();const id=await anadirLibro(new File([f],x.nombre,{type:"application/epub+zip"}),{silencio:true,fondo:true});
-      if(id){const idx2=carpIdx();idx2[carpClave(x)]=id;store.set("bib.carp-idx",idx2);b.outerHTML=`<span class="carp-e">✓ En tu biblioteca</span>`;await renderBiblio();carpCambio();toast("«"+x.nombre.replace(/\.epub$/i,"")+"» en tu biblioteca")}
+      if(id){const idx2=carpIdx();idx2[carpClave(x)]=id;store.set("bib.carp-idx",idx2);b.outerHTML=`<span class="carp-e">✓ En tu biblioteca</span>`;try{await carpApuntaUbic()}catch(e){}await renderBiblio();carpCambio();toast("«"+x.nombre.replace(/\.epub$/i,"")+"» en tu biblioteca")}
       else{b.disabled=false;toast("No se ha podido añadir ese libro")}}
     catch(err){b.disabled=false;toast("No se ha podido leer el archivo")}});
 }
