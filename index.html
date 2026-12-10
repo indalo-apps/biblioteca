@@ -9,7 +9,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-version" content="2.20">
+<meta name="app-version" content="2.21">
 <meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121214" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -38,7 +38,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Biblioteca: un libro abierto con una frase subrayada en amarillo">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="app.css?r=5a3377ca">
+<link rel="stylesheet" href="app.css?r=45f90c72">
 </head>
 <body>
 <div id="barra-act" hidden role="status">Actualizando a la versión nueva…</div>
@@ -102,6 +102,8 @@
     <div id="lt-run-bot" aria-hidden="true"></div>
     <div id="lt-cinta" aria-hidden="true" hidden></div>
   </div>
+  <div id="lt-hora" aria-hidden="true" hidden></div>
+  <div id="lt-otro" role="status" hidden><span id="lt-otro-t"></span><span class="lt-otro-b"><button class="btn primario" data-a="otro-ir">Ir</button><button class="btn" data-a="otro-no">Quedarme</button></span></div>
   <div id="lt-volver" hidden><button class="btn" data-a="volver"><span data-i="atras"></span><span>Volver a donde estaba</span></button><button class="btn icono" data-a="volver-x" aria-label="Quitar el botón Volver">✕</button></div>
   <header id="lt-top">
     <button class="btn icono" data-a="salir" aria-label="Volver a la biblioteca"><span data-i="cerrar"></span></button>
@@ -140,26 +142,31 @@
     </div>
   </footer>
   <div id="anuncio" class="sr" role="status" aria-live="polite"></div>
+  <div id="lt-atenua" aria-hidden="true" hidden></div>
 </section>
+
+<div id="zoom" role="dialog" aria-modal="true" aria-label="Imagen ampliada. Amplía con dos dedos o con la rueda; cierra con Escape" hidden><button class="xbtn" aria-label="Cerrar la imagen">✕</button><img alt=""></div>
 
 <div id="sheet" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="imprimir" aria-hidden="true"></div>
 
-<script src="jszip.min.js?r=5a3377ca"></script>
-<script src="epub.js?r=5a3377ca"></script>
-<script src="lector.js?r=5a3377ca"></script>
-<script src="resumen.js?r=5a3377ca"></script>
-<script src="orden.js?r=5a3377ca"></script>
-<script src="seguridad.js?r=5a3377ca"></script>
-<script src="organizar.js?r=5a3377ca"></script>
-<script src="datos.js?r=5a3377ca"></script>
-<script src="explorar.js?r=5a3377ca"></script>
-<script src="app.js?r=5a3377ca"></script>
-<script src="tarjeta.js?r=5a3377ca"></script>
-<script src="notas.js?r=5a3377ca"></script>
-<script src="paneles.js?r=5a3377ca"></script>
-<script src="nube.js?r=5a3377ca"></script>
-<script src="carpeta.js?r=5a3377ca"></script>
+<script src="jszip.min.js?r=45f90c72"></script>
+<script src="epub.js?r=45f90c72"></script>
+<script src="lector.js?r=45f90c72"></script>
+<script src="resumen.js?r=45f90c72"></script>
+<script src="orden.js?r=45f90c72"></script>
+<script src="seguridad.js?r=45f90c72"></script>
+<script src="organizar.js?r=45f90c72"></script>
+<script src="datos.js?r=45f90c72"></script>
+<script src="explorar.js?r=45f90c72"></script>
+<script src="app.js?r=45f90c72"></script>
+<script src="tarjeta.js?r=45f90c72"></script>
+<script src="notas.js?r=45f90c72"></script>
+<script src="paneles.js?r=45f90c72"></script>
+<script src="extras.js?r=45f90c72"></script>
+<script src="vocab.js?r=45f90c72"></script>
+<script src="nube.js?r=45f90c72"></script>
+<script src="carpeta.js?r=45f90c72"></script>
 </body>
 </html>

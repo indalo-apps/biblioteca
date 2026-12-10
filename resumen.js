@@ -107,7 +107,7 @@ function docxDocumento(M){
   const P=[];
   P.push(par("Title",run(M.titulo)));
   if(M.autor)P.push(par("Subtitle",run(M.autor)));
-  P.push(par("Fecha",run("Resumen de subrayados · "+M.fecha)));
+  P.push(par("Fecha",run((M.sub||"Resumen de subrayados")+" · "+M.fecha)));
   if(M.intro)M.intro.split(/\n{2,}/).forEach(b=>P.push(par("Normal",run(b.trim()))));
   if(M.indice&&M.indice.length){P.push(par("Heading1",run("Índice")));M.indice.forEach(x=>P.push(par("Indice",run(x.texto)+(x.n?run("\t"+x.n,{color:"666666"}):""),`<w:ind w:left="${x.nivel*360}"/>`)))}
   M.secciones.forEach(s=>{
@@ -118,7 +118,7 @@ function docxDocumento(M){
       if(it.etiqueta)r+=run("  "+it.etiqueta,{b:1,sz:18,color:"666666",caps:1});
       if(it.ubic)r+=run("  ("+it.ubic+")",{sz:20,color:"666666"});
       P.push(par("Cita",r));
-      if(it.nota)P.push(par("Nota",run("Nota: ",{b:1})+run(it.nota)));
+      if(it.nota)P.push(par("Nota",run(it.notaEt||"Nota: ",{b:1})+run(it.nota)));
     });
   });
   const sect=`<w:sectPr><w:footerReference w:type="default" r:id="rId2"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1418" w:right="1418" w:bottom="1418" w:left="1418" w:header="709" w:footer="709" w:gutter="0"/></w:sectPr>`;

@@ -547,6 +547,11 @@ class Lector{
     const el=document.elementFromPoint(x,y),a=el&&el.closest&&el.closest("a");
     if(el&&el.closest&&el.closest(".lt-fincap")){if(el.closest(".lt-sigcap"))this.irACap(this.cap+1,"ini");return} // (con el dedo capturado, el clic no llega al botón)
     if(a&&this.cb.enlace){this.cb.enlace(a);return}
+    // 2.21: tocar una imagen (en el centro de la página, o en cualquier sitio con desplazamiento continuo) la amplía
+    const im=el&&el.closest&&el.closest("#lt-cols img");
+    if(im&&this.modo==="off"&&this.cb.imagen&&im.getBoundingClientRect().width>=40){
+      const st=this.stage.getBoundingClientRect(),f=(x-st.left)/st.width;
+      if((this.continuo||(f>=0.28&&f<=0.72))&&this.cb.imagen(im))return}
     const h=this.dentro(x,y);
     if(h){const m=this.marcaEn(this.tok.s[h.i]);if(m){if(this.cb.toqueMarca)this.cb.toqueMarca(m);return}}
     if(this.modo!=="off")return;

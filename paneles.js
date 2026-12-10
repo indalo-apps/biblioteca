@@ -222,7 +222,7 @@ async function changeNotas(e,c){
 
 /* ---------- Temas y ajustes (Aa) ---------- */
 // 2.15: «Personalizar texto» y «Subrayado» van en apartados que se abren; se recuerda cuáles dejaste abiertos
-const AA_ABRE=Object.assign({texto:false,sub:false},store.get("bib.aa-abre",{}));
+const AA_ABRE=Object.assign({texto:false,sub:false,pantalla:false},store.get("bib.aa-abre",{}));
 // 2.12: explica qué tamaño se está cambiando
 function textoFsl(){return fsPropio()?`Este libro tiene su propio tamaño. Los demás usan ${PREF.lector.fs} px.`:"El tamaño se cambia en todos los libros que no tengan uno propio."}
 function abrirTexto(ancla){
@@ -233,7 +233,8 @@ function abrirTexto(ancla){
     <h3 id="aa-ap">Apariencia</h3><div class="seg" role="group" aria-labelledby="aa-ap"><button data-ap="auto" aria-pressed="${P.apariencia==="auto"}">Automática</button><button data-ap="claro" aria-pressed="${P.apariencia==="claro"}">Clara</button><button data-ap="oscuro" aria-pressed="${P.apariencia==="oscuro"}">Oscura</button></div>
     <h3 id="aa-t">Temas</h3><div class="temas" role="radiogroup" aria-labelledby="aa-t">${TEMAS.map(t=>`<button class="tema" role="radio" aria-checked="${P.tema===t.id}" data-t="${t.id}" data-lt="${t.id}" data-ld="${ld()}"><span class="tema-aa" aria-hidden="true" style="font-family:${FUENTES[t.fuente].css};font-weight:${t.negrita?700:400}">Aa</span><span class="tema-n">${t.nombre}</span></button>`).join("")}</div>
     <details class="aa-sec" data-sec="texto" ${AA_ABRE.texto?"open":""}><summary>Personalizar texto<small>letra, márgenes…</small></summary><div class="aa-sec-c">
-    <div class="hint" id="aa-f">Tipo de letra</div><div class="fuentes" role="radiogroup" aria-labelledby="aa-f"><button role="radio" data-f="tema" aria-checked="${P.fuente==="tema"}">La del tema</button>${Object.entries(FUENTES).filter(([k])=>k===P.fuente||hayFuente(k)).map(([k,f])=>`<button role="radio" data-f="${k}" aria-checked="${P.fuente===k}" style="font-family:${f.css}">${f.nombre}</button>`).join("")}</div>
+    <div class="hint" id="aa-f">Tipo de letra</div><div class="fuentes" role="radiogroup" aria-labelledby="aa-f"><button role="radio" data-f="tema" aria-checked="${P.fuente==="tema"}">La del tema</button>${Object.entries(FUENTES).filter(([k])=>k===P.fuente||hayFuente(k)).map(([k,f])=>`<button role="radio" data-f="${k}" aria-checked="${P.fuente===k}" style="font-family:${f.css}">${esc(f.nombre)}</button>`).join("")}</div>
+    ${typeof letrasAaHTML==="function"?letrasAaHTML():""}
     <label class="cita-f aa-neg"><input type="checkbox" id="aa-neg" ${P.negrita?"checked":""}> Texto en negrita</label>
     <div class="hint" id="aa-lh">Interlineado</div><div class="seg" role="group" aria-labelledby="aa-lh"><button data-lh="3" aria-pressed="${P.lh===3}">Muy junto</button><button data-lh="0" aria-pressed="${P.lh===0}">Junto</button><button data-lh="1" aria-pressed="${P.lh===1}">Normal</button><button data-lh="2" aria-pressed="${P.lh===2}">Amplio</button></div>
     <div class="hint" id="aa-mg">Márgenes</div><div class="seg" role="group" aria-labelledby="aa-mg"><button data-mg="0" aria-pressed="${P.margen===0}">Estrechos</button><button data-mg="1" aria-pressed="${P.margen===1}">Normales</button><button data-mg="2" aria-pressed="${P.margen===2}">Anchos</button></div>
@@ -244,6 +245,7 @@ function abrirTexto(ancla){
     ${ancho?`<div class="hint" id="aa-anc">Columna (una página)</div><div class="seg" role="group" aria-labelledby="aa-anc"><button data-anc="0" aria-pressed="${!P.ancho}">Normal</button><button data-anc="1" aria-pressed="${!!P.ancho}">Ancha</button></div>
     <div class="hint" id="aa-dos">Páginas</div><div class="seg" role="group" aria-labelledby="aa-dos"><button data-dos="0" aria-pressed="${P.dos===false}">Una</button><button data-dos="1" aria-pressed="${P.dos!==false}">Dos, en horizontal</button></div>`:""}
     </div></details>
+    ${typeof pantallaAaHTML==="function"?`<details class="aa-sec" data-sec="pantalla" ${AA_ABRE.pantalla?"open":""}><summary>Pantalla<small>encendida, más oscuro, hora</small></summary><div class="aa-sec-c">${pantallaAaHTML()}</div></details>`:""}
     <details class="aa-sec" data-sec="sub" ${AA_ABRE.sub?"open":""}><summary>Subrayado<small>forma, colores…</small></summary><div class="aa-sec-c">${seccionSub()}</div></details>`,
     null,null,{ancla,clase:"aa"});
   h.querySelectorAll("details.aa-sec").forEach(d=>d.addEventListener("toggle",()=>{AA_ABRE[d.dataset.sec]=d.open;store.set("bib.aa-abre",AA_ABRE)}));
@@ -253,7 +255,7 @@ function abrirTexto(ancla){
     if(b.dataset.fs){const n=Math.max(14,Math.min(40,fsActual()+(+b.dataset.fs)*2));if(fsPropio())P.fsLibro[L.id]=n;else P.fs=n;$("#v-fs").textContent=n+" px";const hl=h.querySelector("#aa-fsl-h");if(hl)hl.textContent=textoFsl()}
     else if(b.dataset.ap){P.apariencia=b.dataset.ap;marca("[data-ap]",P.apariencia);setTimeout(()=>h.querySelectorAll(".tema").forEach(x=>x.dataset.ld=ld()))}
     else if(b.dataset.t){P.tema=b.dataset.t;h.querySelectorAll(".tema").forEach(x=>x.setAttribute("aria-checked",x===b))}
-    else if(b.dataset.f){P.fuente=b.dataset.f;marca("[data-f]",P.fuente,"aria-checked")}
+    else if(b.dataset.f){P.fuente=b.dataset.f;P.fuenteN=(FUENTES[P.fuente]||{}).nombre||"";P.fuenteT=Date.now();marca("[data-f]",P.fuente,"aria-checked");avisaCambio()}
     else if(b.dataset.lh){P.lh=+b.dataset.lh;marca("[data-lh]",P.lh)}
     else if(b.dataset.mg){P.margen=+b.dataset.mg;marca("[data-mg]",P.margen)}
     else if(b.dataset.j!=null){P.justificar=b.dataset.j==="1";marca("[data-j]",b.dataset.j)}
@@ -273,6 +275,7 @@ function abrirTexto(ancla){
   h.querySelector("#aa-est").addEventListener("change",e=>{P.estilo=e.target.checked?"libro":"app";guardaPref();aplicaPrefLector(true)});
   h.querySelector("#aa-neg").addEventListener("change",e=>{P.negrita=e.target.checked;guardaPref();aplicaPrefLector(true)});
   enlazaSub(h.querySelector("#aa-subr"));
+  if(typeof letrasAaEnlaza==="function"){letrasAaEnlaza(h);pantallaAaEnlaza(h)}
 }
 
 /* ---------- Aa › Subrayado ---------- */

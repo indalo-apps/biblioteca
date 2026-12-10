@@ -1,0 +1,262 @@
+/* Biblioteca · 2.21: al leer (pantalla encendida, más oscuro, hora discreta, ampliar imágenes, aviso de otro dispositivo),
+   tu propia letra y abrir directamente donde ibas.
+   © 2026 Carlos Moreno Otto. Todos los derechos reservados.
+   Va después de app.js y paneles.js: usa PREF, L, lector, store, toast… solo cuando se le llama. */
+"use strict";
+
+/* ---------- ajustes nuevos ---------- */
+(()=>{const P=PREF.lector;
+  if(P.despierta===undefined)P.despierta=true;     // pantalla encendida mientras se lee
+  if(!(+P.atenua>=0&&+P.atenua<=.8))P.atenua=0;     // más oscuro que el brillo mínimo (0 = nada)
+  if(P.calido===undefined)P.calido=false;          // tono cálido en esa capa
+  if(P.hora===undefined)P.hora=false;              // hora discreta con las barras escondidas
+  if(!PREF.alAbrir)PREF.alAbrir="biblioteca";      // al abrir la app: «biblioteca» o «libro» (el último)
+})();
+
+/* ---------- este dispositivo (para el aviso «ibas por… en el iPad») ---------- */
+const DISP_ID=(()=>{let i=store.get("bib.disp-id","");if(!i){i=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);store.set("bib.disp-id",i)}return i})();
+const DISP=(()=>{const u=navigator.userAgent||"",ipad=/iPad/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1);
+  return ipad?"iPad":/iPhone|iPod/.test(u)?"iPhone":/Android/.test(u)?"móvil":/Macintosh|Mac OS X/.test(u)?"Mac":"ordenador"})();
+const dispTexto=n=>!n?"otro dispositivo":(n===DISP?"otro "+n:"el "+n);
+
+/* ---------- pantalla siempre encendida (Screen Wake Lock) ---------- */
+const DESP={lock:null,t:null,pidiendo:false};
+const DESP_MIN=10;   // minutos sin tocar nada: se suelta para no gastar batería si el libro se queda abierto
+const despiertaPuede=()=>"wakeLock" in navigator;
+async function despiertaPide(){
+  if(!PREF.lector.despierta||!despiertaPuede()||document.hidden||!L||$("#lector").hidden||DESP.lock||DESP.pidiendo)return;
+  DESP.pidiendo=true;
+  try{const l=await navigator.wakeLock.request("screen");DESP.lock=l;l.addEventListener("release",()=>{if(DESP.lock===l)DESP.lock=null})}catch(e){}
+  finally{DESP.pidiendo=false}
+}
+function despiertaSuelta(){clearTimeout(DESP.t);const l=DESP.lock;DESP.lock=null;if(l)l.release().catch(()=>{})}
+function despiertaToque(){if(!L||$("#lector").hidden)return;clearTimeout(DESP.t);despiertaPide();DESP.t=setTimeout(despiertaSuelta,DESP_MIN*60000)}
+["pointerdown","keydown","wheel"].forEach(n=>$("#lector").addEventListener(n,()=>despiertaToque(),{passive:true}));
+document.addEventListener("visibilitychange",()=>{if(document.hidden)despiertaSuelta();else despiertaToque()});
+
+/* ---------- más oscuro y hora ---------- */
+function pintaPantalla(){
+  const P=PREF.lector,a=$("#lt-atenua"),h=$("#lt-hora");
+  if(a){a.hidden=!(+P.atenua>0||P.calido);a.style.setProperty("--atenua",String(+P.atenua||0));a.classList.toggle("calido",!!P.calido)}
+  if(h){h.hidden=!P.hora;$("#lector").classList.toggle("con-hora",!!P.hora);ponHora()}
+}
+function ponHora(){const h=$("#lt-hora");if(!h||h.hidden)return;const t=new Date().toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"});if(h.textContent!==t)h.textContent=t}
+setInterval(()=>{if(L&&!document.hidden)ponHora()},15000);
+
+/* ---------- al abrir y cerrar un libro (lo llama app.js) ---------- */
+function extrasAbrir(){pintaPantalla();despiertaToque();letraAvisoFalta()}
+function extrasCerrar(){despiertaSuelta();cierraOtro();cierraZoom()}
+
+/* ---------- aviso de otro dispositivo ---------- */
+// La posición de cada libro lleva de qué dispositivo viene (posD, posN). Al fusionar, si llega una posición de otro
+// dispositivo, la de este se guarda aparte («posAqui», solo aquí) y al abrir el libro se pregunta, en vez de saltar.
+const absDe=(cap,off)=>(L.cum[cap]||0)+(off||0);
+function lejos(a,b){return !!(a&&b)&&Math.abs(absDe(a.cap,a.off)-absDe(b.cap,b.off))>cpp()}
+// Devuelve dónde abrir y, si hace falta, el aviso
+function posInicial(m){
+  const otra=m.pos,pa=m.posAqui,aqui=pa&&pa.pos;
+  delete m.posAqui;
+  if(!aqui||!otra||!m.posD||m.posD===DISP_ID||!lejos(aqui,otra))return {pos:otra||aqui||{cap:0,off:0},aviso:null};
+  const aviso={pos:otra,prog:m.prog,n:m.posN||""};
+  m.pos=aqui;if(pa.prog!=null)m.prog=pa.prog;
+  return {pos:aqui,aviso};
+}
+let OTRO=null;
+function textoPag(p){const imp=impresaDe(p.cap,p.off);return "la p. "+(imp||Math.min(pagTotal(),pagDe(p.cap,p.off)))}
+function muestraOtro(av){
+  if(!L||!lector||!av||!av.pos)return;
+  OTRO=av;const b=$("#lt-otro");
+  const pct=Math.min(100,Math.round(100*absDe(av.pos.cap,av.pos.off)/Math.max(1,L.total)));
+  const delante=absDe(av.pos.cap,av.pos.off)>absDe(lector.cap,lector.offActual());
+  $("#lt-otro-t").textContent=`Ibas por ${textoPag(av.pos)} (${pct} %) en ${dispTexto(av.n)}${delante?"":", más atrás"}. ¿Quieres ir?`;
+  b.hidden=false;
+}
+function cierraOtro(){OTRO=null;const b=$("#lt-otro");if(b)b.hidden=true}
+$("#lt-otro").addEventListener("click",async e=>{
+  const x=e.target.closest("[data-a]");if(!x)return;
+  const av=OTRO;cierraOtro();
+  if(x.dataset.a==="otro-ir"&&av&&lector)await irA(Math.min(av.pos.cap,L.nCap-1),av.pos.off);   // deja «Volver a donde estaba»
+});
+// Mientras el libro está abierto: lo llama la fusión cuando llega otra posición más reciente de otro dispositivo
+function otroEnVivo(l){
+  if(!L||!lector||lector.cap<0||!l||!l.pos||!l.posD||l.posD===DISP_ID)return;
+  const aqui={cap:lector.cap,off:lector.offActual()};
+  if(lejos(aqui,l.pos))muestraOtro({pos:l.pos,prog:l.prog,n:l.posN||""});
+}
+
+/* ---------- ampliar imágenes ---------- */
+const ZM={s:1,x:0,y:0,p:new Map(),d0:0,s0:1,x0:0,y0:0,t:0,foco:null};
+function abrirZoom(src,alt){
+  const z=$("#zoom");ZM.foco=document.activeElement;
+  const im=z.querySelector("img");im.src=src;im.alt=alt||"Imagen del libro";
+  ZM.s=1;ZM.x=0;ZM.y=0;ZM.p.clear();zoomPinta();
+  z.hidden=false;document.body.classList.add("con-zoom");
+  setTimeout(()=>z.querySelector(".xbtn").focus({preventScroll:true}),30);
+}
+function cierraZoom(){const z=$("#zoom");if(!z||z.hidden)return;z.hidden=true;document.body.classList.remove("con-zoom");z.querySelector("img").removeAttribute("src");
+  if(ZM.foco&&document.contains(ZM.foco))try{ZM.foco.focus({preventScroll:true})}catch(_){}}
+function zoomPinta(){const im=$("#zoom img");im.style.transform=`translate(${ZM.x}px,${ZM.y}px) scale(${ZM.s})`;$("#zoom").classList.toggle("ampliada",ZM.s>1.01)}
+function zoomA(s,cx,cy){   // amplía manteniendo quieto el punto (cx,cy) de la pantalla
+  const z=$("#zoom").getBoundingClientRect(),ox=cx-(z.left+z.width/2),oy=cy-(z.top+z.height/2);
+  s=Math.max(1,Math.min(6,s));const k=s/ZM.s;
+  ZM.x=ox-(ox-ZM.x)*k;ZM.y=oy-(oy-ZM.y)*k;ZM.s=s;if(s<=1.01){ZM.s=1;ZM.x=0;ZM.y=0}zoomPinta();
+}
+(()=>{
+  const z=$("#zoom");
+  z.addEventListener("click",e=>{if(e.target.closest(".xbtn"))cierraZoom()});
+  z.addEventListener("keydown",e=>{
+    e.stopPropagation();   // las teclas no llegan al lector (Escape cerraría el libro; las flechas pasarían la página)
+    if(e.key==="Escape"){e.preventDefault();cierraZoom()}
+    else if(e.key==="+"||e.key==="="){const r=z.getBoundingClientRect();zoomA(ZM.s*1.4,r.left+r.width/2,r.top+r.height/2)}
+    else if(e.key==="-"){const r=z.getBoundingClientRect();zoomA(ZM.s/1.4,r.left+r.width/2,r.top+r.height/2)}
+    else if(e.key==="Tab"){e.preventDefault();z.querySelector(".xbtn").focus()}
+  });
+  z.addEventListener("wheel",e=>{e.preventDefault();zoomA(ZM.s*(e.deltaY<0?1.15:1/1.15),e.clientX,e.clientY)},{passive:false});
+  z.addEventListener("pointerdown",e=>{
+    if(e.target.closest(".xbtn"))return;
+    z.setPointerCapture&&z.setPointerCapture(e.pointerId);
+    ZM.p.set(e.pointerId,{x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY});
+    if(ZM.p.size===2){const [a,b]=[...ZM.p.values()];ZM.d0=Math.hypot(a.x-b.x,a.y-b.y);ZM.s0=ZM.s}
+    ZM.x0=ZM.x;ZM.y0=ZM.y;
+  });
+  z.addEventListener("pointermove",e=>{
+    const p=ZM.p.get(e.pointerId);if(!p)return;const px=p.x,py=p.y;p.x=e.clientX;p.y=e.clientY;
+    if(ZM.p.size>=2){const [a,b]=[...ZM.p.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);if(ZM.d0>0)zoomA(ZM.s0*d/ZM.d0,(a.x+b.x)/2,(a.y+b.y)/2);return}
+    if(ZM.s>1){ZM.x+=p.x-px;ZM.y+=p.y-py;zoomPinta()}
+    else{const dy=p.y-p.y0;$("#zoom img").style.transform=`translateY(${Math.max(0,dy)}px)`;z.style.setProperty("--fuera",String(Math.min(1,Math.max(0,dy)/240)))}
+  });
+  const fin=e=>{
+    const p=ZM.p.get(e.pointerId);if(!p)return;ZM.p.delete(e.pointerId);
+    if(ZM.p.size===1){const q=[...ZM.p.values()][0];q.x0=q.x;q.y0=q.y}
+    z.style.setProperty("--fuera","0");
+    if(ZM.s<=1&&ZM.p.size===0){
+      const dy=p.y-p.y0,dx=p.x-p.x0;
+      if(dy>110&&Math.abs(dx)<dy){cierraZoom();return}   // deslizar hacia abajo: cerrar
+      zoomPinta();
+    }
+    if(Math.hypot(p.x-p.x0,p.y-p.y0)<8&&ZM.p.size===0){   // doble toque: ampliar o volver
+      const ahora=Date.now();if(ahora-ZM.t<320){zoomA(ZM.s>1?1:2.5,p.x,p.y);ZM.t=0}else ZM.t=ahora}
+  };
+  z.addEventListener("pointerup",fin);z.addEventListener("pointercancel",fin);
+})();
+function tocaImagen(im){
+  if(!im||!im.currentSrc&&!im.src)return false;
+  abrirZoom(im.currentSrc||im.src,im.alt);return true;
+}
+
+/* ---------- tu propia letra ---------- */
+// Cada letra que eliges (.ttf, .otf, .woff, .woff2) se guarda en este dispositivo (IndexedDB «biblioteca-letras») y se añade
+// a FUENTES como «u-<nombre>». El nombre sale del archivo, así la misma letra tiene el mismo nombre en todos tus dispositivos.
+// Lo que viaja con la sincronización es la letra elegida (PREF.lector.fuente, con su nombre y su fecha), no el archivo.
+const LETRAS=(()=>{
+  let db=null;
+  const abre=()=>db||(db=new Promise((ok,no)=>{if(!window.indexedDB){no(new Error("sin indexedDB"));return}
+    const r=indexedDB.open("biblioteca-letras",1);r.onupgradeneeded=()=>r.result.createObjectStore("l",{keyPath:"id"});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}));
+  const tx=async(modo,f)=>{const d=await abre();return new Promise((ok,no)=>{const t=d.transaction("l",modo),s=t.objectStore("l");const r=f(s);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)})};
+  return {todas:()=>tx("readonly",s=>s.getAll()).then(l=>l||[]).catch(()=>[]),
+    pon:v=>tx("readwrite",s=>s.put(v)),quita:id=>tx("readwrite",s=>s.delete(id)),listas:null};
+})();
+const nombreLetra=n=>String(n||"").replace(/\.(ttf|otf|woff2?)$/i,"").replace(/[_]+/g," ").replace(/\s+/g," ").trim().slice(0,40)||"Mi letra";
+const idLetra=n=>"u-"+(plano(nombreLetra(n)).replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"letra");
+const LETRA_CARGADA=new Map();   // id → FontFace
+async function cargaLetra(r){
+  const fam="BibL-"+r.id.slice(2);
+  const ff=new FontFace(fam,await r.blob.arrayBuffer());await ff.load();
+  if(LETRA_CARGADA.has(r.id))try{document.fonts.delete(LETRA_CARGADA.get(r.id))}catch(_){}
+  document.fonts.add(ff);LETRA_CARGADA.set(r.id,ff);
+  FUENTES[r.id]={nombre:r.nombre,css:`"${fam}",Georgia,serif`,propia:true};
+}
+LETRAS.listas=(async()=>{for(const r of await LETRAS.todas()){try{await cargaLetra(r)}catch(e){}}})();
+const letraFalta=()=>{const f=PREF.lector.fuente;return /^u-/.test(f||"")&&!FUENTES[f]};
+function letraAvisoFalta(){
+  if(!letraFalta())return;
+  toast(`La letra «${PREF.lector.fuenteN||"tuya"}» no está en este dispositivo`,{label:"Elegir archivo",fn:()=>eligeLetra()});
+}
+function eligeLetra(){
+  const i=document.createElement("input");i.type="file";i.accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2";
+  i.addEventListener("change",async()=>{const f=i.files&&i.files[0];if(f)await anadeLetra(f)});
+  i.click();
+}
+async function anadeLetra(f,sinElegir){
+  if(!/\.(ttf|otf|woff2?)$/i.test(f.name)){toast("Elige un archivo de letra .ttf, .otf, .woff o .woff2");return false}
+  if(f.size>12*1024*1024){toast("Ese archivo de letra es demasiado grande (más de 12 MB)");return false}
+  const P=PREF.lector;
+  // si la letra que falta tiene ese nombre, se reconoce aunque el archivo se llame algo distinto
+  const r={id:idLetra(f.name),nombre:nombreLetra(f.name),blob:f,fecha:Date.now()};
+  if(letraFalta()&&!sinElegir&&r.id!==P.fuente){r.id=P.fuente;r.nombre=P.fuenteN||r.nombre}
+  try{await cargaLetra(r)}catch(e){toast("No he podido leer esa letra: puede que el archivo esté dañado");return false}
+  try{await LETRAS.pon(r)}catch(e){toast("No se ha podido guardar la letra en este dispositivo");return false}
+  if(!sinElegir){P.fuente=r.id;P.fuenteN=r.nombre;P.fuenteT=Date.now();guardaPref();avisaCambio()}
+  if(L&&lector)aplicaPrefLector(true);
+  const h=document.querySelector(".sheet.aa");if(h)abrirTexto();
+  toast(`Letra «${r.nombre}» añadida`);return true;
+}
+async function quitaLetra(id){
+  const n=(FUENTES[id]||{}).nombre||"";
+  await LETRAS.quita(id).catch(()=>{});
+  const ff=LETRA_CARGADA.get(id);if(ff)try{document.fonts.delete(ff)}catch(_){}
+  LETRA_CARGADA.delete(id);delete FUENTES[id];
+  const P=PREF.lector;if(P.fuente===id){P.fuente="tema";P.fuenteN="";P.fuenteT=Date.now();guardaPref();avisaCambio()}
+  if(L&&lector)aplicaPrefLector(true);
+  abrirTexto();toast(`Letra «${n}» quitada de este dispositivo`);
+}
+// Aa › Personalizar texto: lo que va debajo de los tipos de letra
+function letrasAaHTML(){
+  const P=PREF.lector,propias=Object.entries(FUENTES).filter(([,f])=>f.propia);
+  const falta=letraFalta()?`<button class="btn block aa-falta" data-lfalta="1">⚠ «${esc(P.fuenteN||"Tu letra")}» no está en este dispositivo · Elegir archivo</button>`:"";
+  return `${falta}<div class="fila aa-letras"><button class="btn" data-lnueva="1"><span data-i="mas"></span><span>Añadir letra…</span></button></div>
+    ${propias.length?`<div class="hint" id="aa-lp">Tus letras</div><ul class="aa-lp" aria-labelledby="aa-lp">${propias.map(([k,f])=>`<li><span style="font-family:${f.css}">${esc(f.nombre)}</span><button class="btn" data-lquita="${esc(k)}" aria-label="Quitar la letra ${esc(f.nombre)} de este dispositivo">Quitar</button></li>`).join("")}</ul>`:""}
+    <p class="hint">Tus letras (.ttf, .otf, .woff) se guardan en este dispositivo. La letra que elijas pasa a tus otros dispositivos; si allí no está, te lo dice para que elijas el archivo.</p>`;
+}
+function letrasAaEnlaza(h){
+  h.addEventListener("click",e=>{
+    const b=e.target.closest("button");if(!b)return;
+    if(b.dataset.lnueva||b.dataset.lfalta){e.stopPropagation();eligeLetra()}
+    else if(b.dataset.lquita){e.stopPropagation();quitaLetra(b.dataset.lquita)}
+  },true);
+}
+// La letra elegida viaja: datosCopia la manda y la fusión se queda con la más reciente
+function letraParaCopia(){const P=PREF.lector;return P.fuenteT?{f:P.fuente,n:P.fuenteN||"",t:P.fuenteT}:null}
+function letraFusiona(x){
+  const P=PREF.lector;if(!x||typeof x!=="object"||typeof x.f!=="string"||!(+x.t>(P.fuenteT||0)))return;
+  P.fuente=x.f.slice(0,60);P.fuenteN=String(x.n||"").slice(0,40);P.fuenteT=+x.t;guardaPref();
+  if(L&&lector){aplicaPrefLector(true);letraAvisoFalta()}
+}
+
+/* ---------- Aa › Pantalla ---------- */
+function pantallaAaHTML(){
+  const P=PREF.lector,v=Math.round((+P.atenua||0)*100);
+  return `<label class="cita-f aa-neg"><input type="checkbox" id="aa-desp" ${P.despierta?"checked":""} ${despiertaPuede()?"":"disabled"} aria-describedby="aa-desp-h"> Mantener la pantalla encendida mientras lees</label>
+    <p class="hint" id="aa-desp-h">${despiertaPuede()?`Se apaga sola si no tocas nada en ${DESP_MIN} minutos o al cerrar el libro.`:"Este navegador no lo permite (en el iPhone y el iPad hace falta iOS 16.4 o más)."}</p>
+    <div class="hint" id="aa-at">Más oscuro que el brillo mínimo</div>
+    <div class="aa-int"><span class="hint" aria-hidden="true">Nada</span><input type="range" id="aa-aten" min="0" max="70" step="5" value="${v}" aria-labelledby="aa-at" aria-valuetext="${v?v+" % más oscuro":"Sin oscurecer"}"><span class="hint" aria-hidden="true">Mucho</span></div>
+    <label class="cita-f aa-neg"><input type="checkbox" id="aa-cal" ${P.calido?"checked":""}> Tono cálido (menos luz azul)</label>
+    <label class="cita-f aa-neg"><input type="checkbox" id="aa-hora" ${P.hora?"checked":""} aria-describedby="aa-hora-h"> Ver la hora</label>
+    <p class="hint" id="aa-hora-h">Pequeña, en una esquina, solo mientras las barras están escondidas.</p>`;
+}
+function pantallaAaEnlaza(h){
+  const P=PREF.lector,g=()=>{guardaPref();pintaPantalla()};
+  const d=h.querySelector("#aa-desp");if(d)d.addEventListener("change",()=>{P.despierta=d.checked;guardaPref();if(d.checked)despiertaToque();else despiertaSuelta()});
+  const r=h.querySelector("#aa-aten");if(r)r.addEventListener("input",()=>{P.atenua=+r.value/100;r.setAttribute("aria-valuetext",+r.value?r.value+" % más oscuro":"Sin oscurecer");g()});
+  const c=h.querySelector("#aa-cal");if(c)c.addEventListener("change",()=>{P.calido=c.checked;g()});
+  const o=h.querySelector("#aa-hora");if(o)o.addEventListener("change",()=>{P.hora=o.checked;g()});
+}
+
+/* ---------- abrir directamente donde ibas ---------- */
+function alAbrirAjustesHTML(){
+  return `<h3>Al abrir la app</h3><div class="seg" role="group" aria-label="Al abrir la app"><button data-alabrir="biblioteca" aria-pressed="${PREF.alAbrir!=="libro"}">Ver la biblioteca</button><button data-alabrir="libro" aria-pressed="${PREF.alAbrir==="libro"}">Ir al último libro</button></div>
+    <p class="hint">Con «Ir al último libro», la app se abre en el libro que leíste por última vez, por donde ibas. Si en este dispositivo no está su archivo, verás la biblioteca.</p>`;
+}
+function alAbrirEnlaza(h){
+  h.addEventListener("click",e=>{const b=e.target.closest("[data-alabrir]");if(!b)return;PREF.alAbrir=b.dataset.alabrir;guardaPref();
+    h.querySelectorAll("[data-alabrir]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)))});
+}
+// En el arranque, antes de la primera ruta: si toca, se entra en el último libro
+async function alAbrirApp(){
+  if(PREF.alAbrir!=="libro"||location.hash)return;
+  try{
+    const l=(await DB.todos("libros")).filter(m=>!m.sinArchivo&&m.ultimo).sort((a,b)=>(b.ultimo||0)-(a.ultimo||0))[0];
+    if(!l||!(await DB.get("archivos",l.id)))return;
+    history.replaceState(null,"","#leer/"+l.id);
+  }catch(e){}
+}
