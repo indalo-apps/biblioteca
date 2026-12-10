@@ -38,7 +38,7 @@ Usa la API de resaltado CSS (iOS 17.2 o más); en navegadores sin ella, los subr
 
 1. Cambiar la versión en `index.html` (`app-version`), `version.json` y `NOVEDADES` de `app.js`.
 2. Ejecutar `node herramientas/sellar.js` (sella las versiones de los archivos y la caché de `sw.js`).
-3. Pasar las pruebas: `python3 tests/hacer_epub.py tests/datos/prueba.epub`, servir la carpeta (`python3 -m http.server 8123`) y `python3 tests/prueba.py`.
+3. Pasar las pruebas: `bash tests/todas.sh` las pasa todas (sirve la carpeta, arranca el servidor de sincronización local para las que lo necesitan y dice cuáles fallan). GitHub las pasa también solo en cada PR y en cada cambio de `main` (`.github/workflows/pruebas.yml`).
 4. Commit con mensaje que empiece por la versión (`v1.1: …`) y push a `main`.
 
 ## Servidor de sincronización

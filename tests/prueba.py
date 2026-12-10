@@ -107,6 +107,8 @@ def nuevas_11(pg, cdp, ctx, vp):
     # subrayar de un capítulo al siguiente
     pg.evaluate("()=>lector.irACap(2,'fin')"); pg.wait_for_timeout(400)
     pg.evaluate("()=>{document.getElementById('lector').classList.add('chrome')}"); pg.click("[data-a=subrayar]"); pg.wait_for_timeout(200); pg.click("[data-c=rosa]")
+    # con la barra de colores la página es más corta y el final del capítulo puede pasar a otra página: se va otra vez a la última (2.20.1)
+    pg.evaluate("()=>lector.irACap(2,'fin')"); pg.wait_for_timeout(400)
     ft = fichas(pg); a = centro(ft[-6]["r"][0])
     cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": a[0], "y": a[1]}]})
     for k in range(1, 4): cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": a[0] + (vp["width"] - 12 - a[0]) * k / 3, "y": a[1]}]})
