@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.11",["🧹 En Ajustes › Sincronizar, «Libros que aún guarda tu servidor»: ves qué libros quedaron subidos y los borras para liberar sitio. Solo deja borrar los que ya tienes en este dispositivo, comprobados uno a uno, y puedes guardar antes una copia del archivo."]],
   ["2.10",["📁 En el ordenador, con Chrome o Edge: en Ajustes, «Conectar la carpeta» de tus libros (por ejemplo, iCloud Drive › Biblioteca). La app une sola los libros que te faltan y te deja añadir libros desde la carpeta.","📝 Tus subrayados, también en tu carpeta: la app guarda en «_subrayados» un resumen de cada libro (.md, se abre con cualquier programa) y una copia completa (.json), y los pone al día sola."]],
   ["2.9",["☁︎ Los libros ya no se suben a tu servidor: cada dispositivo usa el archivo que tú le das, por ejemplo de tu carpeta de libros de iCloud Drive. Solo viajan los subrayados, las notas, los marcadores y la página.","📚 Un libro que tienes en otro dispositivo sale aquí en gris, con todo lo suyo. Tócalo y elige su archivo: se une solo y sigues donde lo dejaste. Puedes elegir varios a la vez.","🧹 En el botón ··· de cada libro, «Quitar solo de este dispositivo» libera sitio sin perder nada, y el libro sigue en tus otros dispositivos."]],
   ["2.8.1",["📖 Más texto en cada página: al leer, el texto llega hasta justo encima del número de página. Solo en el modo Subrayar la página se acorta un poco, para que la barra de colores no tape nada."]],

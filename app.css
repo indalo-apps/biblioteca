@@ -545,3 +545,7 @@ label.lab{display:block;font-weight:600;margin:.8rem 0 .3rem}
 .carp-f .btn{flex:none;min-height:44px}
 .carp-e{flex:none;font-size:.85rem;color:var(--mut);max-width:9rem;text-align:right}
 #carp-q{width:100%;min-height:44px;margin-bottom:.4rem}
+/* 2.11 · lista de libros del servidor */
+.lista-n{list-style:none;margin:.4rem 0 .8rem;padding:0}
+.lista-n li{padding:.5rem 0;border-bottom:1px solid var(--lin,rgba(128,128,128,.25))}
+.lista-n li:last-child{border-bottom:0}
