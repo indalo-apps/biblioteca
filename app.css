@@ -533,3 +533,15 @@ label.lab{display:block;font-weight:600;margin:.8rem 0 .3rem}
 #aviso-arch .aviso label.btn{flex:none}
 #estante.lista .nube-b{min-width:20px;height:20px;font-size:11px;right:1px;bottom:1px;padding:0 3px;border-width:1px}
 .lib-p.sin-arch .falsa{filter:none;opacity:1;background:#5c5c5c!important}
+
+/* 2.10 · Carpeta conectada */
+.carp-l{margin:.2rem 0 .7rem;padding-left:1.2rem;line-height:1.45}
+.carp-g{border:1px solid var(--line);border-radius:12px;margin:.5rem 0;padding:0 .6rem}
+.carp-g summary{min-height:44px;display:flex;align-items:center;gap:.4rem;cursor:pointer;font-weight:600}
+.carp-g summary .hint{margin:0;font-weight:400}
+.carp-ul{list-style:none;margin:0 0 .5rem;padding:0;display:flex;flex-direction:column;gap:.35rem}
+.carp-f{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.35rem 0;border-top:1px solid var(--line)}
+.carp-f>div{min-width:0}.carp-f b{overflow-wrap:anywhere}.carp-f .hint{margin:0}
+.carp-f .btn{flex:none;min-height:44px}
+.carp-e{flex:none;font-size:.85rem;color:var(--mut);max-width:9rem;text-align:right}
+#carp-q{width:100%;min-height:44px;margin-bottom:.4rem}

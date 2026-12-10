@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.10",["📁 En el ordenador, con Chrome o Edge: en Ajustes, «Conectar la carpeta» de tus libros (por ejemplo, iCloud Drive › Biblioteca). La app une sola los libros que te faltan y te deja añadir libros desde la carpeta.","📝 Tus subrayados, también en tu carpeta: la app guarda en «_subrayados» un resumen de cada libro (.md, se abre con cualquier programa) y una copia completa (.json), y los pone al día sola."]],
   ["2.9",["☁︎ Los libros ya no se suben a tu servidor: cada dispositivo usa el archivo que tú le das, por ejemplo de tu carpeta de libros de iCloud Drive. Solo viajan los subrayados, las notas, los marcadores y la página.","📚 Un libro que tienes en otro dispositivo sale aquí en gris, con todo lo suyo. Tócalo y elige su archivo: se une solo y sigues donde lo dejaste. Puedes elegir varios a la vez.","🧹 En el botón ··· de cada libro, «Quitar solo de este dispositivo» libera sitio sin perder nada, y el libro sigue en tus otros dispositivos."]],
   ["2.8.1",["📖 Más texto en cada página: al leer, el texto llega hasta justo encima del número de página. Solo en el modo Subrayar la página se acorta un poco, para que la barra de colores no tape nada."]],
   ["2.8",["🛟 Red de seguridad para tus subrayados: la app guarda sola una copia al día, otra cada vez que se actualiza y otra antes de recuperar o fusionar. Tu servidor de sincronización guarda además las versiones anteriores.","↩️ En Ajustes › Copia de seguridad, «Recuperar lo perdido»: eliges una copia de antes, ves qué falta (subrayados, notas, marcadores, la página por la que ibas) y recuperas solo eso, sin tocar lo que tienes ahora."]],
@@ -93,7 +94,7 @@ mqOscuro.addEventListener("change",aplicaTema);
 
 /* ===================== BASE DE DATOS (en este dispositivo) ===================== */
 // Cada cambio guardado se avisa a la sincronización (nube.js), que lo sube al rato si está conectada
-function avisaCambio(){if(typeof nubeCambio==="function")nubeCambio()}
+function avisaCambio(){if(typeof nubeCambio==="function")nubeCambio();if(typeof carpCambio==="function")carpCambio()}
 const DB=(()=>{
   let db=null,ko=null;
   const abre=()=>db?Promise.resolve(db):new Promise((ok,no)=>{
@@ -401,6 +402,8 @@ function avisoCopia(n,ant){
 }
 function avisoSinArchivo(){
   const c=$("#aviso-arch");if(!c)return;const s=LIBROS.filter(m=>m.sinArchivo).length;
+  // carpeta conectada (2.10) a la que el navegador quiere volver a dar permiso
+  if(typeof CARP!=="undefined"&&CARP.h&&CARP.permiso&&CARP.permiso!=="granted"){c.innerHTML=`<div class="aviso" role="note"><div><b>📁 Biblioteca necesita permiso para usar tu carpeta «${esc(CARP.nombre)}».</b><br>Con él une sola los libros que te faltan y pone al día tus subrayados en «_subrayados».</div><button class="btn" data-carp="permiso">Dar permiso</button></div>`;return}
   c.innerHTML=s>store.get("bib.aviso-arch-oculto",0)?`<div class="aviso" role="note"><div><b>☁︎ ${s===1?"Un libro de tu biblioteca no tiene":s+" libros de tu biblioteca no tienen"} el archivo en este dispositivo.</b><br>Aparecen en gris. Elige sus archivos (puedes elegir varios a la vez) y cada uno se une solo a su libro, con sus subrayados.</div>
     <label class="btn">Elegir archivos<input type="file" accept=".epub,application/epub+zip" multiple id="f-arch" hidden></label><button class="x" data-x="ocultar" aria-label="Ocultar este aviso">×</button></div>`:"";
 }
@@ -529,7 +532,7 @@ async function anadirLibro(file,o={}){
     quitaFuera(id);
     const q=store.get("bib.quitados",{}),prev=q[id]; // se había quitado guardando los subrayados
     if(prev){Object.assign(rec,{pos:prev.pos||rec.pos,prog:prev.prog||0,resumen:prev.resumen||rec.resumen,marcadores:prev.marcadores||[],colecciones:prev.colecciones||[],paraLeer:!!prev.paraLeer,terminado:prev.terminado||0,abierto:true});delete q[id];store.set("bib.quitados",q)}
-    rec.archivo=file.name||"";
+    rec.archivo=file.name||"";rec.tam=buf.byteLength;
     if(ya)Object.assign(rec,usuarioDe(ya));   // tenía ficha sin archivo: sigue donde se dejó, con todo lo suyo
     await DB.put("archivos",new Blob([buf],{type:"application/epub+zip"}),id);
     await DB.put("libros",rec);
@@ -556,7 +559,7 @@ async function anadirLibroFondo(file){
       anadido:Date.now(),ultimo:0,pos:{cap:0,off:0},prog:0,resumen:{intro:"",agrupar:"capitulos",notas:true},marcadores:[],colecciones:[]};
     const q=store.get("bib.quitados",{}),prev=q[id];
     if(prev){Object.assign(rec,{pos:prev.pos||rec.pos,prog:prev.prog||0,resumen:prev.resumen||rec.resumen,marcadores:prev.marcadores||[],colecciones:prev.colecciones||[],paraLeer:!!prev.paraLeer,terminado:prev.terminado||0,abierto:true});delete q[id];store.set("bib.quitados",q)}
-    rec.archivo=file.name||"";
+    rec.archivo=file.name||"";rec.tam=buf.byteLength;
     if(ya)Object.assign(rec,usuarioDe(ya));
     await DB.put("archivos",new Blob([buf],{type:"application/epub+zip"}),id);
     await DB.put("libros",rec);
@@ -572,7 +575,7 @@ const usuarioDe=m=>{const o={};USUARIO.forEach(k=>{if(m[k]!==undefined)o[k]=m[k]
 const tocCorto=t=>(t||[]).slice(0,400).map(x=>({label:String(x.label||"").slice(0,120),cap:+x.cap||0,off:+x.off||0,nivel:+x.nivel||0}));
 function fichaDe(l,bl){
   bl=bl||{};
-  return {id:l.id,titulo:l.titulo||"Libro sin título",autor:l.autor||"",idioma:l.idioma||"",archivo:l.archivo||"",...metaOrden(l),
+  return {id:l.id,titulo:l.titulo||"Libro sin título",autor:l.autor||"",idioma:l.idioma||"",archivo:l.archivo||"",tam:+l.tam||0,...metaOrden(l),
     nCap:+l.nCap||(l.longs||[]).length||0,longs:Array.isArray(l.longs)?l.longs:[],total:+l.total||0,toc:tocCorto(l.toc),pl:[],
     anadido:l.anadido||Date.now(),ultimo:l.ultimo||0,pos:l.pos||{cap:0,off:0},prog:l.prog||0,
     resumen:l.resumen||{intro:"",agrupar:"capitulos",notas:true},
@@ -592,6 +595,13 @@ async function fichasDeQuitados(){
     await DB.put("libros",fichaDe({...prev,id,ultimo:prev.fecha||0}));delete q[id];n++}
   if(n)store.set("bib.quitados",q);
   return n;
+}
+// 2.10: el tamaño de cada archivo, para encontrar el libro en la carpeta conectada sin leer todos los archivos
+async function migrarTam(){
+  if(store.get("bib.tam-v",0)>=1)return;let n=0;
+  for(const r of await DB.crudo("libros")){if(r.tam||r.sinArchivo)continue;const b=await DB.get("archivos",r.id);if(!b||!b.size)continue;
+    const g=await DB.get("libros",r.id);if(!g)continue;g.tam=b.size;if(L&&L.id===g.id)L.tam=b.size;await DB.put("libros",g);n++}
+  store.set("bib.tam-v",1);
 }
 async function migrarFichas(){
   if(store.get("bib.fichas-v",0)>=1)return;
@@ -1077,6 +1087,7 @@ function abrirAjustes(){
     <h3>Instalar en el móvil</h3>
     <button class="btn block" data-x="instalar">${isStandalone()?"✓ Ya la estás usando como app instalada":"📲 Cómo añadirla a la pantalla de inicio"}</button>
     ${nubeAjustesHTML()}
+    ${carpAjustesHTML()}
     <h3>Copia de seguridad</h3>
     <p class="hint">${nubeConectada()?"Los libros y los subrayados se guardan en este dispositivo y en tu servidor de sincronización.":"Los libros y los subrayados se guardan solo en este móvil."} ${(()=>{const u=store.get("bib.ultima-copia",0);return u?"Última copia: "+new Date(u).toLocaleDateString("es-ES",{day:"numeric",month:"long",year:"numeric"})+".":"Aún no has hecho ninguna copia."})()}</p>
     <div class="lista-b"><button class="btn block" data-x="exportar">Guardar copia de subrayados y notas (.json)</button>
@@ -1116,7 +1127,7 @@ function abrirAjustes(){
 }
 async function datosCopia(){
   const libros=(await DB.todos("libros")).map(m=>({id:m.id,titulo:m.titulo,autor:m.autor,idioma:m.idioma||"",archivo:m.archivo||"",
-    nCap:m.nCap||0,longs:m.longs||[],total:m.total||0,toc:tocCorto(m.toc),autorOrden:m.autorOrden||"",editorial:m.editorial||"",anio:m.anio||0,serie:m.serie||"",serieN:m.serieN||0,
+    tam:m.tam||0,nCap:m.nCap||0,longs:m.longs||[],total:m.total||0,toc:tocCorto(m.toc),autorOrden:m.autorOrden||"",editorial:m.editorial||"",anio:m.anio||0,serie:m.serie||"",serieN:m.serieN||0,
     pos:m.pos,prog:m.prog,resumen:m.resumen,ultimo:m.ultimo,marcadores:m.marcadores||[],colecciones:m.colecciones||[],paraLeer:!!m.paraLeer,terminado:m.terminado||0,abierto:!!m.abierto,anadido:m.anadido||0,tiempo:m.tiempo||0}));
   return {app:"biblioteca",version:5,fecha:new Date().toISOString(),libros,marcas:await DB.todos("marcas"),borradas:store.get("bib.borradas",{}),quitados:store.get("bib.quitados",{}),fuera:store.get("bib.fuera",{}),
     colecciones:store.get("bib.colecciones",[]),lectura:store.get("bib.lectura",{}),objetivo:store.get("bib.objetivo",null),ritmo:store.get("bib.ritmo",null),subrayado:PREF.lector.sub};
@@ -1159,6 +1170,7 @@ async function fusionarDatos(j){
     if(l.paraLeer)m.paraLeer=true;if(l.terminado&&!m.terminado)m.terminado=l.terminado;if(l.abierto)m.abierto=true;
     if((+l.tiempo||0)>(m.tiempo||0))m.tiempo=+l.tiempo;   // tiempo de lectura: el mayor de los dos
     let completa=false;   // una ficha sin archivo que aún no tenía el índice o los capítulos (llegó de una versión anterior)
+    if(m.sinArchivo&&((!m.tam&&+l.tam)||(!m.archivo&&l.archivo))){m.tam=m.tam||+l.tam||0;m.archivo=m.archivo||l.archivo||"";completa=true}   // para buscarlo en la carpeta (2.10)
     if(m.sinArchivo&&!m.nCap&&+l.nCap){Object.assign(m,{nCap:+l.nCap,longs:l.longs||[],total:+l.total||0,toc:tocCorto(l.toc),idioma:l.idioma||m.idioma||"",archivo:l.archivo||m.archivo||""},metaOrden(l));completa=true}
     if(JSON.stringify(meta0(m))===antes&&!completa)continue;   // sin cambios: no se vuelve a guardar
     if(L&&L.id===m.id){Object.assign(L,{marcadores:m.marcadores,colecciones:m.colecciones,paraLeer:m.paraLeer,terminado:m.terminado,resumen:m.resumen,tiempo:Math.max(L.tiempo||0,m.tiempo||0)});m.tiempo=L.tiempo;m.pos=L.pos;m.prog=L.prog;m.ultimo=L.ultimo} // el libro abierto manda en su página
@@ -1340,7 +1352,7 @@ addEventListener("focus",()=>buscarVersion());addEventListener("pageshow",()=>bu
   store.set("bib.version",VERSION);
   setTimeout(()=>segDiaria(),3000);
   await ruta();
-  migrarFichas().catch(()=>{}).then(migrarPortadas).then(migrarMeta).catch(()=>{});
+  migrarFichas().catch(()=>{}).then(migrarTam).catch(()=>{}).then(()=>carpInicio()).catch(()=>{}).then(migrarPortadas).then(migrarMeta).catch(()=>{});
   if(vista&&verCmp(VERSION,vista)>0)setTimeout(()=>verNovedades(vista),600);
   buscarVersion();
 })();
