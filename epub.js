@@ -104,7 +104,7 @@ function leerMeta(opf){
   let serie=nom("calibre:series"),serieN=parseFloat(nom("calibre:series_index"))||0;
   if(!serie){const c=metas.find(m=>at(m,"property")==="belongs-to-collection");if(c){serie=txt(c);serieN=parseFloat(porRef(at(c,"id"),"group-position"))||0}}
   return {titulo:txt(hijos(opf,"title")[0])||"Sin título",autor:cr.map(txt).filter(Boolean).join(", "),idioma:(txt(hijos(opf,"language")[0])||"es").toLowerCase(),
-    autorOrden:fileAs,editorial:txt(hijos(opf,"publisher")[0]),anio:fechas.length?Math.min(...fechas.map(Number)):0,serie,serieN};
+    autorOrden:fileAs,isbn:(hijos(opf,"identifier").map(x=>txt(x).toUpperCase().replace(/^URN:ISBN:/,"").replace(/[^0-9X]/g,"")).find(x=>/^97[89]\d{10}$/.test(x)||/^\d{9}[\dX]$/.test(x))||""),editorial:txt(hijos(opf,"publisher")[0]),anio:fechas.length?Math.min(...fechas.map(Number)):0,serie,serieN};
 }
 // Solo los datos del libro, sin leer los capítulos (para completar libros añadidos antes de la 2.6)
 async function soloMeta(datos){

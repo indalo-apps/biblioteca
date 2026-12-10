@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.20",["✏️ Datos del libro: en el botón ··· de cada libro, «Datos del libro» deja cambiar el título, el autor, la serie y su número, el año, la editorial, el idioma y la portada (con una imagen tuya o sin portada). Se ve igual en todos tus dispositivos.","📚 «Buscar en Open Library»: con el ISBN (si el libro lo trae, ya sale puesto) o con el título y el autor, trae los datos y la portada; los revisas antes de guardar. «Volver a los datos del archivo» deshace todo."]],
   ["2.19",["🔎 «Buscar» busca en todo: además del título y el autor, en tus subrayados y notas de todos los libros y en el texto de dentro de tus libros. Toca un resultado para ir a esa página, o «Ver todas en el libro». La primera vez que busca dentro de un libro tarda un poco más.","👤 Autores y Series se hacen solos con los datos de cada libro: en la barra lateral (o arriba, en el iPhone) ves todos tus autores y tus series, y dentro de una serie los libros van en su orden.","✓ Arreglado: «Para leer» y «Terminado» ya no vuelven solos desde otro dispositivo. Gana el último cambio que hiciste."]],
   ["2.18",["🗂️ Colecciones dentro de colecciones: crea «Civil» dentro de «Derecho» (o mueve una colección dentro de otra con «Cambiar el nombre o el lugar»). Un libro de «Civil» sale también en «Derecho».","📁 Tu carpeta Libros de iCloud Drive, con sus subcarpetas, sale sola como colecciones en «Carpeta de libros». Se rellena con lo que apunta el ordenador con la carpeta conectada.","☑️ «Elegir»: marca varios libros a la vez y mételos en una colección, en «Para leer», márcalos como terminados o quítalos.","🔎 «Filtrar»: combina estado, colección, carpeta, idioma y si tiene subrayados, y guarda la combinación como una vista con nombre.","🔀 Segundo orden en «Ordenar y ver»: por ejemplo, por autor y, dentro de cada autor, por año."]],
   ["2.17",["🖍 La barra de subrayar es más bonita: colores redondos con su forma siempre visible, el elegido se marca con un aro, y en el iPad y el ordenador todo va en una sola franja centrada."]],
@@ -198,7 +199,7 @@ $("#sheet").addEventListener("click",e=>{
 
 /* ===================== BIBLIOTECA ===================== */
 const portadas=new Map();
-function urlPortada(m){if(!m.portada)return "";if(!portadas.has(m.id))portadas.set(m.id,URL.createObjectURL(m.portada));return portadas.get(m.id)}
+function urlPortada(m){const pp=portadaPropia(m);if(pp!==null)return pp;if(!m.portada)return "";if(!portadas.has(m.id))portadas.set(m.id,URL.createObjectURL(m.portada));return portadas.get(m.id)}
 const COLS_PORTADA=["#7b2d26","#2d5a4a","#2f4a7a","#6b4a2a","#4a3a6b","#8a5a1e","#1f5f6b","#5a2d4a"];
 function colorDe(id){let h=0;for(const c of id)h=(h*31+c.charCodeAt(0))>>>0;return COLS_PORTADA[h%COLS_PORTADA.length]}
 const esNuevo=m=>!m.abierto&&!(m.prog>0)&&!(m.pos&&(m.pos.cap>0||m.pos.off>0));
@@ -277,7 +278,7 @@ async function migrarMeta(){
     let x=null;try{const f=await DB.get("archivos",r.id);if(f)x=await EPUB.soloMeta(await f.arrayBuffer())}catch(e){}
     if(!x)continue;   // sin EPUB todavía (llega con la sincronización): se intenta en la próxima apertura
     const g=await DB.get("libros",r.id);if(!g)continue;
-    Object.assign(g,metaOrden(x));if(L&&L.id===g.id)Object.assign(L,metaOrden(x));   // el libro abierto también, o lo pisaría al guardar
+    Object.assign(g,metaOrden(x));aplicaEd(g);if(L&&L.id===g.id){Object.assign(L,metaOrden(x));aplicaEd(L)}   // el libro abierto también, o lo pisaría al guardar
     await DB.put("libros",g);n++}
   if(n)await renderBiblio();
 }
@@ -521,6 +522,7 @@ async function opcionesLibro(id,btn){
     <button class="btn block" data-x="terminado"><span data-i="terminado"></span>${m.terminado?"Marcar como no terminado":"Marcar como terminado"}</button>
     ${autoresDe(m).slice(0,2).map(a=>`<button class="btn block" data-x="autor" data-k="${esc(claveNombre(a))}"><span data-i="persona"></span>Libros de ${esc(a)}</button>`).join("")}
     ${m.serie?`<button class="btn block" data-x="serie" data-k="${esc(claveNombre(m.serie))}"><span data-i="serie"></span>Serie «${esc(m.serie)}»${m.serieN?" · nº "+esc(String(m.serieN).replace(".",",")):""}</button>`:""}
+    <button class="btn block" data-x="datos"><span data-i="lapiz"></span>Datos del libro</button>
     <button class="btn block" data-x="cols"><span data-i="coleccion"></span>Colecciones${(m.colecciones||[]).length?" ("+esc(m.colecciones.join(", "))+")":""}</button>
     ${m.sinArchivo?"":`<button class="btn block" data-x="sin-arch">Quitar solo de este dispositivo</button>`}
     <button class="btn block peligro" data-x="quitar">Quitar de la biblioteca</button></div>`,null,null,{ancla:btn});
@@ -528,6 +530,7 @@ async function opcionesLibro(id,btn){
   h.addEventListener("click",async e=>{
     const x=e.target.closest("[data-x]");if(!x)return;
     if(x.dataset.x==="leer"){cerrarHoja(true);abrirLibro(id)}
+    else if(x.dataset.x==="datos"){cerrarHoja(true);editarDatos(id,btn)}
     else if(x.dataset.x==="autor"||x.dataset.x==="serie"){cerrarHoja(true);irVista(x.dataset.x==="autor"?"aut":"ser",x.dataset.k)}
     else if(x.dataset.x==="sin-arch"){quitarDeAqui(m)}
     else if(x.dataset.x==="resumen"){cerrarHoja(true);location.hash="#resumen/"+id}
@@ -630,7 +633,7 @@ async function anadirLibro(file,o={}){
     const q=store.get("bib.quitados",{}),prev=q[id]; // se había quitado guardando los subrayados
     if(prev){Object.assign(rec,{pos:prev.pos||rec.pos,prog:prev.prog||0,resumen:prev.resumen||rec.resumen,marcadores:prev.marcadores||[],colecciones:prev.colecciones||[],paraLeer:!!prev.paraLeer,terminado:prev.terminado||0,estT:prev.estT||0,abierto:true});delete q[id];store.set("bib.quitados",q)}
     rec.archivo=file.name||"";rec.tam=buf.byteLength;
-    if(ya)Object.assign(rec,usuarioDe(ya));   // tenía ficha sin archivo: sigue donde se dejó, con todo lo suyo
+    if(ya)Object.assign(rec,usuarioDe(ya));aplicaEd(rec);   // tenía ficha sin archivo: sigue donde se dejó, con todo lo suyo
     await DB.put("archivos",new Blob([buf],{type:"application/epub+zip"}),id);
     await DB.put("libros",rec);
     const nm=(await DB.marcasDe(id)).length;
@@ -657,7 +660,7 @@ async function anadirLibroFondo(file){
     const q=store.get("bib.quitados",{}),prev=q[id];
     if(prev){Object.assign(rec,{pos:prev.pos||rec.pos,prog:prev.prog||0,resumen:prev.resumen||rec.resumen,marcadores:prev.marcadores||[],colecciones:prev.colecciones||[],paraLeer:!!prev.paraLeer,terminado:prev.terminado||0,estT:prev.estT||0,abierto:true});delete q[id];store.set("bib.quitados",q)}
     rec.archivo=file.name||"";rec.tam=buf.byteLength;
-    if(ya)Object.assign(rec,usuarioDe(ya));
+    if(ya)Object.assign(rec,usuarioDe(ya));aplicaEd(rec);
     await DB.put("archivos",new Blob([buf],{type:"application/epub+zip"}),id);
     await DB.put("libros",rec);
     return id;
@@ -667,7 +670,7 @@ async function anadirLibroFondo(file){
    página, marcadores, resumen, colecciones…) llega con la sincronización y se guarda en «libros» con «sinArchivo».
    No se suben ni se bajan libros: al elegir el archivo (de iCloud Drive, por ejemplo) se une solo a su ficha, porque
    el libro se reconoce por la huella de su contenido. Los subrayados están en «marcas», como los de cualquier libro. */
-const USUARIO=["pos","prog","ultimo","anadido","resumen","marcadores","colecciones","paraLeer","terminado","estT","abierto","tiempo","ubic","ubicA","ubicT"];
+const USUARIO=["pos","prog","ultimo","anadido","resumen","marcadores","colecciones","paraLeer","terminado","estT","abierto","tiempo","ubic","ubicA","ubicT","ed"];
 /* Dónde está el archivo (2.16): nota de texto en la ficha del libro («ubic»). La rellena sola el ordenador con la carpeta
    conectada (ubicA: puesta por la app; no pisa nunca una nota escrita a mano) y se puede escribir en las opciones del libro.
    Viaja con la sincronización y las copias: gana la cambiada más tarde (ubicT). */
@@ -689,12 +692,12 @@ const usuarioDe=m=>{const o={};USUARIO.forEach(k=>{if(m[k]!==undefined)o[k]=m[k]
 const tocCorto=t=>(t||[]).slice(0,400).map(x=>({label:String(x.label||"").slice(0,120),cap:+x.cap||0,off:+x.off||0,nivel:+x.nivel||0}));
 function fichaDe(l,bl){
   bl=bl||{};
-  return {id:l.id,titulo:l.titulo||"Libro sin título",autor:l.autor||"",idioma:l.idioma||"",archivo:l.archivo||"",tam:+l.tam||0,...metaOrden(l),
+  return aplicaEd({ed:normEd(l.ed)||undefined,id:l.id,titulo:l.titulo||"Libro sin título",autor:l.autor||"",idioma:l.idioma||"",archivo:l.archivo||"",tam:+l.tam||0,...metaOrden(l),
     nCap:+l.nCap||(l.longs||[]).length||0,longs:Array.isArray(l.longs)?l.longs:[],total:+l.total||0,toc:tocCorto(l.toc),pl:[],
     anadido:l.anadido||Date.now(),ultimo:l.ultimo||0,pos:l.pos||{cap:0,off:0},prog:l.prog||0,
     resumen:l.resumen||{intro:"",agrupar:"capitulos",notas:true},
     marcadores:(l.marcadores||[]).filter(x=>x&&!(bl[x.id]&&bl[x.id]>=(x.mod||x.fecha||0))),colecciones:l.colecciones||[],
-    paraLeer:!!l.paraLeer,terminado:l.terminado||0,estT:+l.estT||0,abierto:!!l.abierto,tiempo:+l.tiempo||0,...ubicDe(l),sinArchivo:true};
+    paraLeer:!!l.paraLeer,terminado:l.terminado||0,estT:+l.estT||0,abierto:!!l.abierto,tiempo:+l.tiempo||0,...ubicDe(l),sinArchivo:true});
 }
 // Quitar solo el archivo de este dispositivo (para liberar sitio): el libro sigue en la biblioteca con todo lo suyo
 async function quitarArchivo(id){
@@ -1238,7 +1241,7 @@ function abrirAjustes(){
     <p class="hint">Autor: Carlos Moreno Otto.<br>© 2026 Carlos Moreno Otto. Todos los derechos reservados. Uso personal y educativo gratuito.</p>
     <div class="fila"><a class="btn" href="https://github.com/indalo-apps/biblioteca/issues" target="_blank" rel="noopener">✉️ Contacto y sugerencias</a><button class="btn" data-x="privacidad">🔒 Privacidad</button></div>
     <h3>Fuentes</h3>
-    <p class="hint">Lectura de archivos .zip: JSZip 3.10 (licencia MIT). Los libros son tuyos: la app no incluye ni descarga ninguno. El botón de diccionario abre el <i>Diccionario de la lengua española</i> de la RAE (dle.rae.es), o Wiktionary en libros de otros idiomas.</p>
+    <p class="hint">Lectura de archivos .zip: JSZip 3.10 (licencia MIT). Los libros son tuyos: la app no incluye ni descarga ninguno. El botón de diccionario abre el <i>Diccionario de la lengua española</i> de la RAE (dle.rae.es), o Wiktionary en libros de otros idiomas. «Buscar en Open Library» (en Datos del libro) usa los datos y las portadas de <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a> (Internet Archive).</p>
     <h3>Aviso</h3>
     <p class="hint">Esta app es una ayuda de lectura y puede contener errores. Si vas a citar un texto, comprueba la cita en el libro original. Solo abre EPUB sin protección (sin DRM).</p>
     <h3>Versión</h3>
@@ -1256,7 +1259,7 @@ function abrirAjustes(){
     else if(x==="exportar-todo")exportarCopia(true);
     else if(x==="huerfanos"){const h2=abrirHoja("¿Borrar esos subrayados?",`<p>Se borrarán para siempre los ${HUERF} subrayados de libros que ya no están en la biblioteca.</p>`,`<button class="btn block peligro" data-hb="1">Sí, borrarlos</button><button class="btn block" data-cerrar="1" style="margin-top:8px">Cancelar</button>`);
       h2.querySelector("[data-hb]").addEventListener("click",async()=>{const ids=new Set((await DB.todos("libros")).map(l=>l.id));await DB.cambiarMarcas([],(await DB.todos("marcas")).filter(m=>!ids.has(m.libro)).map(m=>m.id));store.set("bib.quitados",{});cerrarHoja(true);await renderBiblio();toast("Subrayados borrados")})}
-    else if(x==="privacidad")abrirHoja("Privacidad",`<p>Esta app <b>no recoge ningún dato</b>. No hay cuentas, ni publicidad, ni rastreo.</p><p>Tus libros, subrayados, notas y ajustes se guardan en este dispositivo, dentro del navegador o de la app instalada. Si borras los datos del navegador o desinstalas la app, se pierden: por eso conviene guardar de vez en cuando una copia de seguridad.</p><p>Si activas «Sincronizar entre dispositivos», tus libros, subrayados, notas y posiciones de lectura se guardan también en tu propio servidor de Cloudflare (no en uno de la app ni de nadie más), protegidos con tu clave. La clave no sale del dispositivo: solo se envía una huella de ella.</p><p>El botón «en el diccionario» abre la web de la RAE (o de Wiktionary) en el navegador: solo se envía la palabra que buscas.</p>`);
+    else if(x==="privacidad")abrirHoja("Privacidad",`<p>Esta app <b>no recoge ningún dato</b>. No hay cuentas, ni publicidad, ni rastreo.</p><p>Tus libros, subrayados, notas y ajustes se guardan en este dispositivo, dentro del navegador o de la app instalada. Si borras los datos del navegador o desinstalas la app, se pierden: por eso conviene guardar de vez en cuando una copia de seguridad.</p><p>Si activas «Sincronizar entre dispositivos», tus libros, subrayados, notas y posiciones de lectura se guardan también en tu propio servidor de Cloudflare (no en uno de la app ni de nadie más), protegidos con tu clave. La clave no sale del dispositivo: solo se envía una huella de ella.</p><p>El botón «en el diccionario» abre la web de la RAE (o de Wiktionary) en el navegador: solo se envía la palabra que buscas.</p><p>«Buscar en Open Library», en Datos del libro, solo envía a openlibrary.org el ISBN o el título y el autor que tengas escritos, y solo cuando tocas Buscar.</p>`);
     else if(x==="buscar"){const v=await buscarVersion(true);$("#a-act").textContent=!v?"No se ha podido comprobar (¿sin conexión?).":(verCmp(v,VERSION)>0?"Hay una versión nueva ("+v+"): se está instalando…":"✓ Tienes la última versión ("+VERSION+")")}
     else if(x==="novedades")verNovedades();
   });
@@ -1265,7 +1268,7 @@ function abrirAjustes(){
 async function datosCopia(){
   const libros=(await DB.todos("libros")).map(m=>({id:m.id,titulo:m.titulo,autor:m.autor,idioma:m.idioma||"",archivo:m.archivo||"",
     tam:m.tam||0,nCap:m.nCap||0,longs:m.longs||[],total:m.total||0,toc:tocCorto(m.toc),autorOrden:m.autorOrden||"",editorial:m.editorial||"",anio:m.anio||0,serie:m.serie||"",serieN:m.serieN||0,
-    pos:m.pos,prog:m.prog,resumen:m.resumen,ultimo:m.ultimo,marcadores:m.marcadores||[],colecciones:m.colecciones||[],paraLeer:!!m.paraLeer,terminado:m.terminado||0,estT:m.estT||0,abierto:!!m.abierto,anadido:m.anadido||0,tiempo:m.tiempo||0,...ubicDe(m)}));
+    pos:m.pos,prog:m.prog,resumen:m.resumen,ultimo:m.ultimo,marcadores:m.marcadores||[],colecciones:m.colecciones||[],paraLeer:!!m.paraLeer,terminado:m.terminado||0,estT:m.estT||0,abierto:!!m.abierto,anadido:m.anadido||0,tiempo:m.tiempo||0,...ubicDe(m),ed:m.ed||null}));
   return {app:"biblioteca",version:5,fecha:new Date().toISOString(),libros,marcas:await DB.todos("marcas"),borradas:store.get("bib.borradas",{}),quitados:store.get("bib.quitados",{}),fuera:store.get("bib.fuera",{}),
     colecciones:store.get("bib.colecciones",[]),colFuera:store.get("bib.col-fuera",{}),colAlta:store.get("bib.col-alta",{}),vistas:vistasTodas(),lectura:store.get("bib.lectura",{}),objetivo:store.get("bib.objetivo",null),ritmo:store.get("bib.ritmo",null),subrayado:PREF.lector.sub};
 }
@@ -1283,7 +1286,7 @@ async function exportarCopia(completa){
   if(ok){store.set("bib.ultima-copia",Date.now());store.set("bib.copia-pospuesta",0)}
 }
 /* FUSIÓN de una copia (archivo) o del estado del servidor de sincronización con lo de este dispositivo. Devuelve qué ha cambiado. */
-const meta0=m=>({r:m.resumen,p:m.pos,g:m.prog,u:m.ultimo,k:m.marcadores,c:m.colecciones,l:!!m.paraLeer,t:m.terminado||0,e:m.estT||0,a:!!m.abierto,s:m.tiempo||0,w:[m.ubic||"",!!m.ubicA,m.ubicT||0]});
+const meta0=m=>({r:m.resumen,p:m.pos,g:m.prog,u:m.ultimo,k:m.marcadores,c:m.colecciones,l:!!m.paraLeer,t:m.terminado||0,e:m.estT||0,a:!!m.abierto,s:m.tiempo||0,d:(m.ed&&m.ed.t)||0,w:[m.ubic||"",!!m.ubicA,m.ubicT||0]});
 async function fusionarDatos(j){
   /* FUSIÓN: cada subrayado se queda en su versión más reciente (campo «mod»; en copias antiguas, su fecha);
      un subrayado borrado en un sitio después de su última edición en el otro se borra también. Nada se pisa a ciegas. */
@@ -1315,6 +1318,7 @@ async function fusionarDatos(j){
     if(l.abierto)m.abierto=true;
     if((+l.tiempo||0)>(m.tiempo||0))m.tiempo=+l.tiempo;   // tiempo de lectura: el mayor de los dos
     if(typeof l.ubic==="string"&&(+l.ubicT||0)>(m.ubicT||0)){m.ubic=l.ubic.slice(0,300);m.ubicA=!!l.ubicA;m.ubicT=+l.ubicT}   // dónde está el archivo: la nota más reciente
+    if(uneEd(m,l)&&L&&L.id===m.id)aplicaL(m);   // datos del libro cambiados a mano (2.20): gana el cambio más reciente
     let completa=false;   // una ficha sin archivo que aún no tenía el índice o los capítulos (llegó de una versión anterior)
     if(m.sinArchivo&&((!m.tam&&+l.tam)||(!m.archivo&&l.archivo))){m.tam=m.tam||+l.tam||0;m.archivo=m.archivo||l.archivo||"";completa=true}   // para buscarlo en la carpeta (2.10)
     if(m.sinArchivo&&!m.nCap&&+l.nCap){Object.assign(m,{nCap:+l.nCap,longs:l.longs||[],total:+l.total||0,toc:tocCorto(l.toc),idioma:l.idioma||m.idioma||"",archivo:l.archivo||m.archivo||""},metaOrden(l));completa=true}
