@@ -9,7 +9,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-version" content="2.17">
+<meta name="app-version" content="2.18">
 <meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121214" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -38,7 +38,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Biblioteca: un libro abierto con una frase subrayada en amarillo">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="app.css?r=ec4b35cb">
+<link rel="stylesheet" href="app.css?r=472abb7f">
 </head>
 <body>
 <div id="barra-act" hidden role="status">Actualizando a la versión nueva…</div>
@@ -56,12 +56,15 @@
     <h2 class="lat-h">Mis colecciones</h2>
     <div id="lat-cols"></div>
     <button class="lat-i lat-nueva" data-nav="nueva-col"><span data-i="mas"></span><span>Nueva colección</span></button>
+    <div id="lat-extra"></div>
   </nav>
   <main id="vista">
     <header class="cab">
       <h1 id="v-titulo">Inicio</h1>
       <div class="cab-b">
         <label class="btn primario" id="b-anadir"><span data-i="mas"></span><span>Añadir libro</span><input type="file" id="f-libro" accept=".epub,application/epub+zip" multiple hidden></label>
+        <button class="btn" id="b-elegir" hidden>Elegir</button>
+        <button class="btn icono redondo" id="b-filtro" aria-label="Filtrar" hidden><span data-i="filtro"></span><span id="b-filtro-n" class="cnt" aria-hidden="true"></span></button>
         <button class="btn icono redondo" id="b-vista" aria-label="Ordenar y ver como"><span aria-hidden="true">···</span></button>
         <button class="btn icono redondo" id="b-ajustes" aria-label="Ajustes"><span data-i="ajustes"></span></button>
       </div>
@@ -73,9 +76,12 @@
       <input type="search" id="b-buscar" placeholder="Buscar por título o autor" aria-label="Buscar en la biblioteca" autocomplete="off" enterkeyhint="search">
     </div>
     <div id="b-cols" class="chips" role="group" aria-label="Qué libros mostrar"></div>
+    <div id="filtro-res"></div>
+    <div id="b-sub" hidden></div>
     <div id="inicio" hidden></div>
     <div id="estante"></div>
   </main>
+  <div id="barra-sel" role="region" aria-label="Libros elegidos" hidden></div>
   <nav id="pestanas" aria-label="Secciones">
     <button data-nav="inicio"><span data-i="inicio"></span><span>Inicio</span></button>
     <button data-nav="todo"><span data-i="libros"></span><span>Biblioteca</span></button>
@@ -138,17 +144,18 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="imprimir" aria-hidden="true"></div>
 
-<script src="jszip.min.js?r=ec4b35cb"></script>
-<script src="epub.js?r=ec4b35cb"></script>
-<script src="lector.js?r=ec4b35cb"></script>
-<script src="resumen.js?r=ec4b35cb"></script>
-<script src="orden.js?r=ec4b35cb"></script>
-<script src="seguridad.js?r=ec4b35cb"></script>
-<script src="app.js?r=ec4b35cb"></script>
-<script src="tarjeta.js?r=ec4b35cb"></script>
-<script src="notas.js?r=ec4b35cb"></script>
-<script src="paneles.js?r=ec4b35cb"></script>
-<script src="nube.js?r=ec4b35cb"></script>
-<script src="carpeta.js?r=ec4b35cb"></script>
+<script src="jszip.min.js?r=472abb7f"></script>
+<script src="epub.js?r=472abb7f"></script>
+<script src="lector.js?r=472abb7f"></script>
+<script src="resumen.js?r=472abb7f"></script>
+<script src="orden.js?r=472abb7f"></script>
+<script src="seguridad.js?r=472abb7f"></script>
+<script src="organizar.js?r=472abb7f"></script>
+<script src="app.js?r=472abb7f"></script>
+<script src="tarjeta.js?r=472abb7f"></script>
+<script src="notas.js?r=472abb7f"></script>
+<script src="paneles.js?r=472abb7f"></script>
+<script src="nube.js?r=472abb7f"></script>
+<script src="carpeta.js?r=472abb7f"></script>
 </body>
 </html>

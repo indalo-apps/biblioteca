@@ -58,13 +58,17 @@ const de=k=>POR[k]||POR.ultimo;
 const asc=k=>{const d=store.get("bib.sentido",{});return typeof d[k]==="boolean"?d[k]:de(k).asc};
 function ponAsc(k,v){const d=store.get("bib.sentido",{});if(v===de(k).asc)delete d[k];else d[k]=v;store.set("bib.sentido",d)}
 const etiquetasSentido=k=>SENTIDO[de(k).tipo];   // [ascendente, descendente]
-function comparador(k){
+/* 2.18: segundo criterio. Si el primero empata (o falta en los dos), manda el segundo con su propio sentido; al final, el título */
+function base(k){
   const o=de(k),up=asc(k)?1:-1,cache=new Map(),val=m=>{if(!cache.has(m))cache.set(m,o.v(m));return cache.get(m)};
   return (a,b)=>{const x=val(a),y=val(b),nx=x==null||x==="",ny=y==null||y==="";
-    if(nx||ny){if(nx&&ny)return claveTitulo(a).localeCompare(claveTitulo(b),"es");return nx?1:-1}
-    const r=typeof x==="string"?x.localeCompare(y,"es",{numeric:true}):x-y;
-    return r*up||claveTitulo(a).localeCompare(claveTitulo(b),"es")};
+    if(nx||ny)return nx&&ny?0:nx?1:-1;
+    return (typeof x==="string"?x.localeCompare(y,"es",{numeric:true}):x-y)*up};
+}
+function comparador(k,k2){
+  const c1=base(k),c2=k2&&k2!==de(k).k&&POR[k2]?base(k2):null;
+  return (a,b)=>c1(a,b)||(c2?c2(a,b):0)||claveTitulo(a).localeCompare(claveTitulo(b),"es");
 }
 const dato=(k,m)=>{const o=de(k);return o.d?o.d(m):""};
-return {L,de,asc,ponAsc,etiquetasSentido,comparador,dato,claveTitulo,claveAutor};
+return {L,POR,de,asc,ponAsc,etiquetasSentido,comparador,dato,claveTitulo,claveAutor};
 })();
