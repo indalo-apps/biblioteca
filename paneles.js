@@ -190,10 +190,13 @@ async function changeNotas(e,c){
 }
 
 /* ---------- Temas y ajustes (Aa) ---------- */
+// 2.12: explica qué tamaño se está cambiando
+function textoFsl(){return fsPropio()?`Este libro tiene su propio tamaño. Los demás usan ${PREF.lector.fs} px.`:"El tamaño se cambia en todos los libros que no tengan uno propio."}
 function abrirTexto(ancla){
   const P=PREF.lector,ld=()=>lectorOscuro()?"oscuro":"claro",ancho=innerWidth>=900;
   const h=abrirHoja("Temas y ajustes",`
-    <div class="aa-tam"><button class="btn" data-fs="-1" aria-label="Letra más pequeña"><span class="aa-p" aria-hidden="true">A</span></button><span id="v-fs" class="hint">${P.fs} px</span><button class="btn" data-fs="1" aria-label="Letra más grande"><span class="aa-g" aria-hidden="true">A</span></button></div>
+    <div class="aa-tam"><button class="btn" data-fs="-1" aria-label="Letra más pequeña"><span class="aa-p" aria-hidden="true">A</span></button><span id="v-fs" class="hint">${fsActual()} px</span><button class="btn" data-fs="1" aria-label="Letra más grande"><span class="aa-g" aria-hidden="true">A</span></button></div>
+    ${L?`<label class="cita-f aa-neg"><input type="checkbox" id="aa-fsl" ${fsPropio()?"checked":""} aria-describedby="aa-fsl-h"> Solo en este libro</label><div class="hint" id="aa-fsl-h">${textoFsl()}</div>`:""}
     <h3 id="aa-ap">Apariencia</h3><div class="seg" role="group" aria-labelledby="aa-ap"><button data-ap="auto" aria-pressed="${P.apariencia==="auto"}">Automática</button><button data-ap="claro" aria-pressed="${P.apariencia==="claro"}">Clara</button><button data-ap="oscuro" aria-pressed="${P.apariencia==="oscuro"}">Oscura</button></div>
     <h3 id="aa-t">Temas</h3><div class="temas" role="radiogroup" aria-labelledby="aa-t">${TEMAS.map(t=>`<button class="tema" role="radio" aria-checked="${P.tema===t.id}" data-t="${t.id}" data-lt="${t.id}" data-ld="${ld()}"><span class="tema-aa" aria-hidden="true" style="font-family:${FUENTES[t.fuente].css};font-weight:${t.negrita?700:400}">Aa</span><span class="tema-n">${t.nombre}</span></button>`).join("")}</div>
     <h3>Personalizar</h3>
@@ -211,7 +214,7 @@ function abrirTexto(ancla){
   const marca=(sel,val,attr="aria-pressed")=>h.querySelectorAll(sel).forEach(b=>b.setAttribute(attr,String(b.dataset[Object.keys(b.dataset)[0]])===String(val)));
   h.addEventListener("click",e=>{
     const b=e.target.closest("button");if(!b||b.closest("#aa-subr"))return;
-    if(b.dataset.fs){P.fs=Math.max(14,Math.min(40,P.fs+(+b.dataset.fs)*2));$("#v-fs").textContent=P.fs+" px"}
+    if(b.dataset.fs){const n=Math.max(14,Math.min(40,fsActual()+(+b.dataset.fs)*2));if(fsPropio())P.fsLibro[L.id]=n;else P.fs=n;$("#v-fs").textContent=n+" px";const hl=h.querySelector("#aa-fsl-h");if(hl)hl.textContent=textoFsl()}
     else if(b.dataset.ap){P.apariencia=b.dataset.ap;marca("[data-ap]",P.apariencia);setTimeout(()=>h.querySelectorAll(".tema").forEach(x=>x.dataset.ld=ld()))}
     else if(b.dataset.t){P.tema=b.dataset.t;h.querySelectorAll(".tema").forEach(x=>x.setAttribute("aria-checked",x===b))}
     else if(b.dataset.f){P.fuente=b.dataset.f;marca("[data-f]",P.fuente,"aria-checked")}
@@ -222,6 +225,12 @@ function abrirTexto(ancla){
     else if(b.dataset.dos!=null){P.dos=b.dataset.dos==="1";marca("[data-dos]",b.dataset.dos)}
     else if(b.dataset.cont!=null){P.continuo=b.dataset.cont==="1";marca("[data-cont]",b.dataset.cont)}
     else return;
+    guardaPref();aplicaPrefLector(true);
+  });
+  const fsl=h.querySelector("#aa-fsl");
+  if(fsl)fsl.addEventListener("change",e=>{
+    if(e.target.checked)P.fsLibro[L.id]=fsActual();else delete P.fsLibro[L.id];
+    $("#v-fs").textContent=fsActual()+" px";h.querySelector("#aa-fsl-h").textContent=textoFsl();
     guardaPref();aplicaPrefLector(true);
   });
   h.querySelector("#aa-est").addEventListener("change",e=>{P.estilo=e.target.checked?"libro":"app";guardaPref();aplicaPrefLector(true)});
