@@ -5,6 +5,8 @@
 //   · el «estado» (subrayados, notas, posiciones, colecciones…): un solo documento comprimido en D1,
 //     con un número de versión para que dos dispositivos no se pisen (si la versión no coincide, 409
 //     y el dispositivo vuelve a fusionar);
+//   · el historial del estado (desde la 2.8): cada versión guardada se apunta también en «historial»; se conservan las
+//     30 últimas y la última de cada día durante 60 días, para poder recuperar lo que se haya perdido;
 //   · los libros (EPUB) en Workers KV. KV admite valores de hasta 25 MiB, así que un libro más grande se
 //     guarda en partes de 20 MiB: «id» (primera parte, con {partes, tam} en los metadatos), «id#1», «id#2»…
 // La fusión la hace la app (la misma de «Recuperar o fusionar una copia»); el servidor solo guarda.
@@ -16,11 +18,13 @@ const ORIGENES = ["https://indalo-apps.github.io"];
 const MAX_ESTADO = 1_900_000;          // D1 admite filas de hasta 2 MB
 const PARTE = 20 * 1024 * 1024;        // KV admite valores de hasta 25 MiB: los libros se guardan en partes de 20 MiB
 const MAX_LIBRO = 95 * 1024 * 1024;    // Cloudflare (plan gratuito) admite peticiones de hasta 100 MB
+const HIST_ULTIMAS = 30, HIST_DIAS = 60, DIA = 86_400_000, HORA_ES = 3_600_000;   // los días se cuentan en hora de España (invierno)
 const ID_LIBRO = /^([0-9a-f]{24}|f[0-9a-f]{2,30})$/;
 
 const TABLAS = [
   "CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS estado (id INTEGER PRIMARY KEY CHECK (id = 1), v INTEGER NOT NULL, datos BLOB NOT NULL, fecha INTEGER NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS historial (v INTEGER PRIMARY KEY, datos BLOB NOT NULL, fecha INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS libros (id TEXT PRIMARY KEY, tam INTEGER NOT NULL, fecha INTEGER NOT NULL)",
 ];
 let preparado = false;
@@ -100,11 +104,34 @@ async function atiende(req, env) {
     if (datos.byteLength > MAX_ESTADO) return error(413, "grande", "Los subrayados y notas ocupan demasiado para guardarlos de una vez.");
     const ahora = Date.now();
     // Solo se guarda si nadie ha cambiado el estado desde que el dispositivo lo leyó (versión v)
-    const r = v === 0
-      ? await env.DB.prepare("INSERT OR IGNORE INTO estado (id, v, datos, fecha) VALUES (1, 1, ?, ?)").bind(datos, ahora).run()
-      : await env.DB.prepare("UPDATE estado SET v = v + 1, datos = ?, fecha = ? WHERE id = 1 AND v = ?").bind(datos, ahora, v).run();
+    // El estado que se va a sustituir pasa antes al historial (si es de antes de la 2.8 aún no estaba); va en el mismo lote
+    const [, r] = await env.DB.batch([
+      env.DB.prepare("INSERT OR IGNORE INTO historial (v, datos, fecha) SELECT v, datos, fecha FROM estado WHERE id = 1"),
+      v === 0
+        ? env.DB.prepare("INSERT OR IGNORE INTO estado (id, v, datos, fecha) VALUES (1, 1, ?, ?)").bind(datos, ahora)
+        : env.DB.prepare("UPDATE estado SET v = v + 1, datos = ?, fecha = ? WHERE id = 1 AND v = ?").bind(datos, ahora, v),
+    ]);
     if (!r.meta.changes) return error(409, "cambiado", "Otro dispositivo ha guardado antes.");
+    await env.DB.batch([
+      env.DB.prepare("INSERT OR REPLACE INTO historial (v, datos, fecha) VALUES (?, ?, ?)").bind(v + 1, datos, ahora),
+      env.DB.prepare(`DELETE FROM historial WHERE v NOT IN (SELECT v FROM historial ORDER BY v DESC LIMIT ${HIST_ULTIMAS})
+        AND v NOT IN (SELECT MAX(v) FROM historial WHERE fecha > ? GROUP BY (fecha + ${HORA_ES}) / ${DIA})`).bind(ahora - HIST_DIAS * DIA),
+    ]);
     return json({ v: v + 1, fecha: ahora });
+  }
+
+  // Historial: lista de versiones guardadas (la más nueva primero) y cada una entera
+  if (ruta === "/historial" && req.method === "GET") {
+    const { results } = await env.DB.prepare("SELECT v, fecha, length(datos) AS tam FROM historial ORDER BY v DESC").all();
+    return json({ versiones: results });
+  }
+  const mh = ruta.match(/^\/historial\/(\d+)$/);
+  if (mh && req.method === "GET") {
+    const e = await env.DB.prepare("SELECT v, datos FROM historial WHERE v = ?").bind(Number(mh[1])).first();
+    if (!e) return error(404, "no-esta", "Esa versión ya no está en el historial.");
+    return new Response(e.datos instanceof ArrayBuffer ? e.datos : new Uint8Array(e.datos), {
+      headers: { "Content-Type": "application/octet-stream", "X-Version": String(e.v), "Cache-Control": "no-store" },
+    });
   }
 
   const m = ruta.match(/^\/libro\/([^/]+)$/);

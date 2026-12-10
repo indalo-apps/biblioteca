@@ -515,3 +515,13 @@ label.lab{display:block;font-weight:600;margin:.8rem 0 .3rem}
 .aa-cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:.4rem;margin:.3rem 0}
 .aa-cols label{display:flex;align-items:center;gap:.5rem;min-height:44px}
 .aa-cols input[type=color]{width:44px;height:44px;padding:0;border:1px solid var(--line,#ccc);border-radius:10px;background:none}
+
+/* 2.8 · Recuperar lo perdido */
+.seg-l{list-style:none;margin:.3rem 0 .6rem;padding:0;display:flex;flex-direction:column;gap:.45rem}
+.seg-f{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.55rem .7rem;border-radius:12px;background:var(--ac2)}
+.seg-f .hint{margin:0}
+.seg-f .btn{flex:none;min-height:44px}
+.seg-plan{margin:.3rem 0 .8rem;padding-left:1.2rem;line-height:1.5}
+.seg-pag{display:flex;gap:.6rem;align-items:flex-start;padding:.6rem .7rem;border-radius:12px;background:var(--ac2);margin:.4rem 0;line-height:1.4}
+.seg-pag input{width:22px;height:22px;flex:none;margin-top:.1rem}
+.seg-pers{margin-top:1rem}

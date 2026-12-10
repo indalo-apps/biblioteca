@@ -143,6 +143,17 @@ function nubeTextoEstado(){
     (NUBE.grandes.length?" No se ha subido «"+NUBE.grandes.join("», «")+"» porque pasa de 95 MB.":"");
 }
 
+/* ---------- Historial del servidor (2.8): versiones anteriores del estado, para «Recuperar lo perdido» ---------- */
+async function nubeHistorial(){
+  const r=await nubePide("/historial");if(!r.ok)throw await nubeError(r);
+  return (await r.json()).versiones||[];
+}
+async function nubeEstadoDe(v){
+  const r=await nubePide("/historial/"+v,{espera:60000});if(!r.ok)throw await nubeError(r);
+  const vs=await nubeHistorial().catch(()=>[]),f=(vs.find(x=>x.v===v)||{}).fecha;
+  return {j:JSON.parse(await nubeDescomprime(await r.arrayBuffer())),fecha:f};
+}
+
 /* ---------- Ajustes › Sincronizar entre dispositivos ---------- */
 function nubeAjustesHTML(){
   const titulo=`<h3>Sincronizar entre dispositivos</h3>`;
