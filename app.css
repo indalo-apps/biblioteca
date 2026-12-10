@@ -701,3 +701,20 @@ input[type=range]{accent-color:var(--ac)}
   #b-anadir{width:44px;padding:0;border-radius:50%}
   #b-anadir span:not([data-i]){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 }
+
+/* 2.19: autores, series y buscar en todo */
+.idx{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.5rem}
+.idx-l{grid-column:1/-1;font-size:1rem;font-weight:800;margin:.8rem .2rem 0;color:var(--fg)}
+.idx-l:first-child{margin-top:0}
+#estante.buscar{align-items:start}
+.bt-h{grid-column:1/-1;font-size:1.1rem;font-weight:800;margin:1rem 0 -.6rem;color:var(--fg)}
+.bt-h:first-child{margin-top:0}
+.bt-c{font-size:.85rem;font-weight:700;color:var(--mut)}
+.bt-n{grid-column:1/-1;color:var(--mut);margin:0}
+.bt-l,#bt-texto{grid-column:1/-1}
+#bt-texto .bt-est{margin-bottom:.6rem}
+.bt-libro{margin:0 0 1.1rem}
+.bt-lt{display:flex;align-items:baseline;gap:.6rem;flex-wrap:wrap;padding:.3rem 0;border-bottom:1px solid var(--line)}
+.bt-lt b{font-size:1rem}.bt-lt small{color:var(--mut)}
+.bt-ver{margin-top:.5rem;min-height:44px}
+.bq-t small{margin-top:.2rem}

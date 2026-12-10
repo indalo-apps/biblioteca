@@ -92,7 +92,7 @@ function hojaGuardarVista(f,cuando){
 }
 
 /* ---- hoja Filtrar ---- */
-const VISTAS_LIB=["todo","para-leer","terminados","col","carp","vg","buscar"];
+const VISTAS_LIB=["todo","para-leer","terminados","col","carp","vg","aut","ser","buscar"];
 function opcionesArbol(lista,elegida,vacio){
   return `<option value="">${esc(vacio)}</option>`+lista.map(c=>`<option value="${esc(c)}"${c===elegida?" selected":""}>${"   ".repeat(COL.nivel(c))}${esc(COL.nombre(c))}</option>`).join("");
 }
@@ -131,7 +131,7 @@ function menuFiltro(btn){
 // lo que muestra la vista (sin el filtro): para contar en la hoja Filtrar
 function pasaBase(m){
   const v=FILTRO.vista;
-  return v==="para-leer"?(m.paraLeer&&!m.terminado):v==="terminados"?!!m.terminado:v==="col"?enCol(m,FILTRO.col):v==="carp"?enCarp(m,FILTRO.col):true;
+  return v==="para-leer"?(m.paraLeer&&!m.terminado):v==="terminados"?!!m.terminado:v==="col"?enCol(m,FILTRO.col):v==="carp"?enCarp(m,FILTRO.col):v==="aut"?enAutor(m,FILTRO.col):v==="ser"?enSerie(m,FILTRO.col):true;
 }
 // Línea bajo las fichas: qué filtro hay puesto, con Guardar y Quitar (no depende del color: va escrito)
 function pintaFiltroRes(n){
@@ -152,6 +152,7 @@ document.getElementById("filtro-res").addEventListener("click",e=>{const b=e.tar
 /* ---- subcolecciones y subcarpetas: migas arriba y una ficha por cada una ---- */
 function pintaSub(){
   const el=document.getElementById("b-sub"),v=FILTRO.vista;
+  if((v==="aut"||v==="ser")&&LIBROS.length&&!SEL.on){el.innerHTML=migasGrupo(v);el.hidden=!el.innerHTML;return}
   if(!(v==="col"||v==="carp")||!LIBROS.length||SEL.on){el.innerHTML="";el.hidden=true;return}
   const lista=v==="col"?coleccionesDe():carpetas(),c=FILTRO.col,hijas=COL.hijas(lista,c),partes=c.split(SEP);
   const cuenta=x=>LIBROS.filter(m=>v==="col"?enCol(m,x):enCarp(m,x)).length;
@@ -161,7 +162,7 @@ function pintaSub(){
     return `<button class="sub-b" data-sub="${esc(x)}"><span data-i="${v==="col"?"coleccion":"carpeta"}"></span><span class="sub-t"><b>${esc(COL.nombre(x))}</b><small>${n} libro${n===1?"":"s"}</small></span><span class="sub-f" aria-hidden="true">›</span></button>`}).join("")}</div>`:"";
   el.innerHTML=migas+tiles;el.hidden=!el.innerHTML;iconos(el);
 }
-document.getElementById("b-sub").addEventListener("click",e=>{const b=e.target.closest("[data-sub]");if(b)irVista(FILTRO.vista,b.dataset.sub)});
+document.getElementById("b-sub").addEventListener("click",e=>{const i=e.target.closest("[data-indice]");if(i)return irVista(i.dataset.indice);const b=e.target.closest("[data-sub]");if(b)irVista(FILTRO.vista,b.dataset.sub)});
 
 /* ---- elegir varios libros ---- */
 const SEL={on:false,ids:new Set()};
@@ -190,9 +191,9 @@ document.getElementById("barra-sel").addEventListener("click",async e=>{const b=
   if(x==="listo")return selTermina();
   if(x==="todos"){const vis=selVisibles();if(vis.every(id=>SEL.ids.has(id)))vis.forEach(id=>SEL.ids.delete(id));else vis.forEach(id=>SEL.ids.add(id));pintaEstante();selPinta();return}
   if(x==="paraleer"){const pl=selLibros().filter(m=>!m.terminado),quita=pl.every(m=>m.paraLeer);
-    await selCambia(r=>{if(r.terminado)return false;r.paraLeer=!quita});toast(`${pl.length} libro${pl.length===1?"":"s"} ${quita?"quitado"+(pl.length===1?"":"s")+" de":"añadido"+(pl.length===1?"":"s")+" a"} «Para leer»`);return}
+    await selCambia(r=>{if(r.terminado)return false;r.paraLeer=!quita;r.estT=Date.now()});toast(`${pl.length} libro${pl.length===1?"":"s"} ${quita?"quitado"+(pl.length===1?"":"s")+" de":"añadido"+(pl.length===1?"":"s")+" a"} «Para leer»`);return}
   if(x==="terminado"){const l=selLibros(),quita=l.every(m=>m.terminado),ahora=Date.now();
-    await selCambia(r=>{if(quita)r.terminado=0;else{if(r.terminado)return false;r.terminado=ahora;r.paraLeer=false}});toast(`${l.length} libro${l.length===1?"":"s"} ${quita?"ya no está"+(l.length===1?"":"n")+" en «Terminados»":"marcado"+(l.length===1?"":"s")+" como terminado"+(l.length===1?"":"s")}`);return}
+    await selCambia(r=>{if(quita)r.terminado=0;else{if(r.terminado)return false;r.terminado=ahora;r.paraLeer=false}r.estT=ahora});toast(`${l.length} libro${l.length===1?"":"s"} ${quita?"ya no está"+(l.length===1?"":"n")+" en «Terminados»":"marcado"+(l.length===1?"":"s")+" como terminado"+(l.length===1?"":"s")}`);return}
   if(x==="cols")return selColecciones();
   if(x==="quitar")return selQuitar();
 });
@@ -228,7 +229,7 @@ async function selQuitar(){
     if(k==="aqui"){for(const m of conArch){await quitarArchivo(m.id);portadas.delete(m.id)}cerrarHoja(true);SEL.ids.clear();await renderBiblio();selPinta();toast(`${conArch.length} libro${conArch.length===1?"":"s"} quitado${conArch.length===1?"":"s"} de este dispositivo; siguen en tu biblioteca`);return}
     const todo=k==="todo",q=store.get("bib.quitados",{});
     for(const m of l){const r=await DB.get("libros",m.id);if(!r)continue;
-      if(todo)delete q[m.id];else q[m.id]={titulo:r.titulo,pos:r.pos,prog:r.prog,resumen:r.resumen,marcadores:r.marcadores||[],colecciones:r.colecciones||[],paraLeer:!!r.paraLeer,terminado:r.terminado||0,fecha:Date.now(),quitado:1};
+      if(todo)delete q[m.id];else q[m.id]={titulo:r.titulo,pos:r.pos,prog:r.prog,resumen:r.resumen,marcadores:r.marcadores||[],colecciones:r.colecciones||[],paraLeer:!!r.paraLeer,terminado:r.terminado||0,estT:r.estT||0,fecha:Date.now(),quitado:1};
       store.set("bib.quitados",q);ponFuera(m.id);await DB.borrarLibro(m.id,todo);portadas.delete(m.id);
       if(todo&&PREF.lector.fsLibro[m.id]){delete PREF.lector.fsLibro[m.id];guardaPref()}}
     cerrarHoja(true);SEL.ids.clear();await renderBiblio();selPinta();toast(`${l.length} libro${l.length===1?"":"s"} quitado${l.length===1?"":"s"}${!todo&&n?"; sus subrayados quedan guardados":""}`)});

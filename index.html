@@ -9,7 +9,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-version" content="2.18">
+<meta name="app-version" content="2.19">
 <meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121214" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -38,7 +38,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Biblioteca: un libro abierto con una frase subrayada en amarillo">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="app.css?r=472abb7f">
+<link rel="stylesheet" href="app.css?r=0f04eaa5">
 </head>
 <body>
 <div id="barra-act" hidden role="status">Actualizando a la versión nueva…</div>
@@ -53,6 +53,8 @@
     <button class="lat-i" data-nav="todo"><span data-i="libros"></span><span>Todo</span></button>
     <button class="lat-i" data-nav="para-leer"><span data-i="paraleer"></span><span>Para leer</span></button>
     <button class="lat-i" data-nav="terminados"><span data-i="terminado"></span><span>Terminados</span></button>
+    <button class="lat-i" data-nav="autores"><span data-i="persona"></span><span>Autores</span></button>
+    <button class="lat-i" data-nav="series"><span data-i="serie"></span><span>Series</span></button>
     <h2 class="lat-h">Mis colecciones</h2>
     <div id="lat-cols"></div>
     <button class="lat-i lat-nueva" data-nav="nueva-col"><span data-i="mas"></span><span>Nueva colección</span></button>
@@ -73,7 +75,7 @@
     <div id="aviso-copia"></div>
     <div id="aviso-arch"></div>
     <div id="herr" hidden>
-      <input type="search" id="b-buscar" placeholder="Buscar por título o autor" aria-label="Buscar en la biblioteca" autocomplete="off" enterkeyhint="search">
+      <input type="search" id="b-buscar" placeholder="Libros, notas o texto de los libros" aria-label="Buscar en la biblioteca: libros, subrayados, notas y texto" autocomplete="off" enterkeyhint="search">
     </div>
     <div id="b-cols" class="chips" role="group" aria-label="Qué libros mostrar"></div>
     <div id="filtro-res"></div>
@@ -144,18 +146,19 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="imprimir" aria-hidden="true"></div>
 
-<script src="jszip.min.js?r=472abb7f"></script>
-<script src="epub.js?r=472abb7f"></script>
-<script src="lector.js?r=472abb7f"></script>
-<script src="resumen.js?r=472abb7f"></script>
-<script src="orden.js?r=472abb7f"></script>
-<script src="seguridad.js?r=472abb7f"></script>
-<script src="organizar.js?r=472abb7f"></script>
-<script src="app.js?r=472abb7f"></script>
-<script src="tarjeta.js?r=472abb7f"></script>
-<script src="notas.js?r=472abb7f"></script>
-<script src="paneles.js?r=472abb7f"></script>
-<script src="nube.js?r=472abb7f"></script>
-<script src="carpeta.js?r=472abb7f"></script>
+<script src="jszip.min.js?r=0f04eaa5"></script>
+<script src="epub.js?r=0f04eaa5"></script>
+<script src="lector.js?r=0f04eaa5"></script>
+<script src="resumen.js?r=0f04eaa5"></script>
+<script src="orden.js?r=0f04eaa5"></script>
+<script src="seguridad.js?r=0f04eaa5"></script>
+<script src="organizar.js?r=0f04eaa5"></script>
+<script src="explorar.js?r=0f04eaa5"></script>
+<script src="app.js?r=0f04eaa5"></script>
+<script src="tarjeta.js?r=0f04eaa5"></script>
+<script src="notas.js?r=0f04eaa5"></script>
+<script src="paneles.js?r=0f04eaa5"></script>
+<script src="nube.js?r=0f04eaa5"></script>
+<script src="carpeta.js?r=0f04eaa5"></script>
 </body>
 </html>
