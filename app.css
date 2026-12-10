@@ -203,6 +203,7 @@ label.lab{display:block;font-weight:600;margin:.8rem 0 .3rem}
 #lt-cols .cap.solo-img{height:100%;display:flex;align-items:center;justify-content:center;text-align:center}
 #lt-cols p{margin:0;text-indent:1.3em;widows:2;orphans:2}
 #lt-cols p:first-child,#lt-cols h1+p,#lt-cols h2+p,#lt-cols h3+p,#lt-cols h4+p,#lt-cols blockquote p:first-child,#lt-cols hr+p{text-indent:0}
+#lt-cols.sin-guiones,#lt-cols.sin-guiones *{hyphens:none!important;-webkit-hyphens:none!important}   /* 2.13: Aa › Guiones › Sin guiones */
 #lt-cols h1,#lt-cols h2,#lt-cols h3,#lt-cols h4,#lt-cols h5,#lt-cols h6{font-weight:700;line-height:1.2;margin:1.1em 0 .6em;text-indent:0;break-after:avoid;hyphens:manual;text-align:left}
 #lt-cols h1{font-size:1.6em}#lt-cols h2{font-size:1.4em}#lt-cols h3{font-size:1.2em}#lt-cols h4,#lt-cols h5,#lt-cols h6{font-size:1.05em}
 #lt-cols h1:first-child,#lt-cols h2:first-child{margin-top:.3em}

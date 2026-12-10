@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.13",["➖ En Aa › Guiones puedes elegir «Sin guiones»: las palabras ya no se parten al final de la línea. Con el texto justificado, los espacios entre palabras pueden salir algo más anchos; con «Izquierda» no."]],
   ["2.12",["🔠 Cada libro puede tener su propio tamaño de letra: en Aa, marca «Solo en este libro» y cambia el tamaño. Los demás libros siguen con el tamaño general. Quitando la marca, el libro vuelve al general."]],
   ["2.11",["🧹 En Ajustes › Sincronizar, «Libros que aún guarda tu servidor»: ves qué libros quedaron subidos y los borras para liberar sitio. Solo deja borrar los que ya tienes en este dispositivo, comprobados uno a uno, y puedes guardar antes una copia del archivo."]],
   ["2.10",["📁 En el ordenador, con Chrome o Edge: en Ajustes, «Conectar la carpeta» de tus libros (por ejemplo, iCloud Drive › Biblioteca). La app une sola los libros que te faltan y te deja añadir libros desde la carpeta.","📝 Tus subrayados, también en tu carpeta: la app guarda en «_subrayados» un resumen de cada libro (.md, se abre con cualquier programa) y una copia completa (.json), y los pone al día sola."]],
@@ -62,7 +63,7 @@ const anuncia=m=>{const a=$("#anuncio");if(a)a.textContent=m};
 
 /* ===================== PREFERENCIAS Y TEMA ===================== */
 const PREF=Object.assign({tema:"auto",fsApp:"m",lector:{}},store.get("bib.pref",{}));
-PREF.lector=Object.assign({fs:20,fsLibro:{},fuente:"tema",lh:1,margen:1,tema:"original",apariencia:"auto",justificar:true,negrita:false,dos:true,continuo:false,color:"amarillo",estilo:"libro",ancho:0,v:3},PREF.lector);
+PREF.lector=Object.assign({fs:20,fsLibro:{},guiones:true,fuente:"tema",lh:1,margen:1,tema:"original",apariencia:"auto",justificar:true,negrita:false,dos:true,continuo:false,color:"amarillo",estilo:"libro",ancho:0,v:3},PREF.lector);
 if(!PREF.lector.v||PREF.lector.v<3){PREF.lector.v=3;PREF.lector.justificar=true;PREF.lector.estilo="libro"}   // 2.3: texto justificado y estilo del libro, como Libros (se pueden volver a cambiar en Aa)
 if(!PREF.lector.fsLibro||typeof PREF.lector.fsLibro!=="object")PREF.lector.fsLibro={};   // 2.12: tamaño de letra propio de cada libro (en este dispositivo)
 PREF.lector.sub=normSub(PREF.lector.sub);subColores(PREF.lector.sub);   // 2.7: ajustes del subrayado (Aa › Subrayado)
@@ -658,7 +659,7 @@ const PROG={mov:false};
 /* Número de página aproximado de todo el libro (como en Libros): caracteres por página medidos en un capítulo largo con la letra y el tamaño de ahora */
 function midePaginas(){
   if(!L||!lector||!lector.tok||lector.barra)return;   // con la página acortada del modo Subrayar no se mide
-  const P=PREF.lector,k=[fsActual(),P.lh,P.margen,P.fuente,P.tema,P.negrita,lector.W,lector.H,!!P.continuo].join(",");
+  const P=PREF.lector,k=[fsActual(),P.guiones!==false,P.lh,P.margen,P.fuente,P.tema,P.negrita,lector.W,lector.H,!!P.continuo].join(",");
   if(L.cppK===k)return;
   const np=lector.npag*(lector.dos?2:1);
   if(np>=3&&(L.longs[lector.cap]||0)>2500){L.cpp=L.longs[lector.cap]/np;L.cppK=k}
@@ -756,7 +757,7 @@ async function seguirEnlace(a){
 // 2.12: el libro abierto puede tener su propio tamaño de letra; si no, el general
 const fsPropio=()=>{const m=PREF.lector.fsLibro;return L&&m&&+m[L.id]?+m[L.id]:0};
 const fsActual=()=>fsPropio()||PREF.lector.fs;
-function prefEfectiva(){const P=PREF.lector,t=temaDe(P.tema);return {fs:fsActual(),fuente:P.fuente==="tema"?t.fuente:P.fuente,lh:P.lh,margen:P.margen,justificar:P.justificar,negrita:!!(P.negrita||t.negrita),dos:P.dos!==false,estilo:P.estilo==="app"?"app":"libro",ancho:P.ancho?1:0,continuo:!!P.continuo}}
+function prefEfectiva(){const P=PREF.lector,t=temaDe(P.tema);return {guiones:P.guiones!==false,fs:fsActual(),fuente:P.fuente==="tema"?t.fuente:P.fuente,lh:P.lh,margen:P.margen,justificar:P.justificar,negrita:!!(P.negrita||t.negrita),dos:P.dos!==false,estilo:P.estilo==="app"?"app":"libro",ancho:P.ancho?1:0,continuo:!!P.continuo}}
 function aplicaPrefLector(mantener){
   aplicaTema();
   lector.aplicarPref(prefEfectiva(),mantener);
