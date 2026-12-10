@@ -47,7 +47,7 @@ function medida(v,min,max,pcMax){
   if(n<min)n=min;if(n>max)n=max;return +n.toFixed(3)+"em";
 }
 const PROPS={
-  "text-align":v=>({left:"left",start:"left",right:"right",end:"right",center:"center",justify:"justify"})[v.trim().toLowerCase()]||null,
+  "text-align":v=>({left:"left",start:"left",right:"right",end:"right",center:"center",justify:"var(--al,justify)"})[v.trim().toLowerCase()]||null,
   "text-indent":v=>medida(v,-3,6,null),
   "margin-top":v=>medida(v,-1,14,30),"margin-bottom":v=>medida(v,-1,14,30),
   "margin-left":v=>/^auto$/i.test(v.trim())?"auto":medida(v,-1,8,25),"margin-right":v=>/^auto$/i.test(v.trim())?"auto":medida(v,-1,8,25),
