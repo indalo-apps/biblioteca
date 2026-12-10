@@ -17,10 +17,19 @@ r=await fetch(B+"/estado?v=0",{method:"PUT",headers:H(tk),body:d1});j=await r.js
 r=await fetch(B+"/estado?v=0",{method:"PUT",headers:H(tk),body:d1});ok(r.status===409,"con versión vieja: 409");
 r=await fetch(B+"/estado?v=1",{method:"PUT",headers:H(tk),body:new TextEncoder().encode('{"a":2}')});j=await r.json();ok(j.v===2,"con la versión buena sube a v2");
 r=await fetch(B+"/estado",{headers:H(tk)});ok(r.headers.get("x-version")==="2"&&(await r.text())==='{"a":2}',"lee el estado y su versión");
+// historial (2.8): cada versión queda guardada y se puede leer entera
+r=await fetch(B+"/historial",{headers:H(tk)});j=await r.json();ok(r.status===200&&j.versiones.map(x=>x.v).join()==="2,1","el historial tiene v2 y v1, la más nueva primero");
+r=await fetch(B+"/historial/1",{headers:H(tk)});ok(r.headers.get("x-version")==="1"&&(await r.text())==='{"a":1}',"lee la v1 entera del historial");
+r=await fetch(B+"/historial/1",{headers:H(mala)});ok(r.status===401,"el historial pide la clave");
+r=await fetch(B+"/historial/99",{headers:H(tk)});ok(r.status===404,"una versión que no está: 404");
+r=await fetch(B+"/estado?v=1",{method:"PUT",headers:H(tk),body:d1});r=await fetch(B+"/historial",{headers:H(tk)});j=await r.json();ok(j.versiones.length===2,"un 409 no añade nada al historial");
+for(let i=2;i<40;i++){r=await fetch(B+"/estado?v="+i,{method:"PUT",headers:H(tk),body:new TextEncoder().encode('{"a":'+(i+1)+'}')})}
+r=await fetch(B+"/historial",{headers:H(tk)});j=await r.json();ok(j.versiones.length===30&&j.versiones[0].v===40&&j.versiones[29].v===11,"se quedan las 30 últimas (40 a 11)");
+r=await fetch(B+"/estado",{headers:H(tk)});ok(r.headers.get("x-version")==="40"&&(await r.text())==='{"a":40}',"el estado sigue siendo el último (v40)");
 const epub=new Uint8Array(300000).map((_,i)=>i%251);
 r=await fetch(B+"/libro/0123456789abcdef01234567",{method:"PUT",headers:H(tk),body:epub});ok(r.status===200,"sube un libro");
 r=await fetch(B+"/libro/../x",{method:"PUT",headers:H(tk),body:epub});ok(r.status!==200,"rechaza ids raros");
-r=await fetch(B+"/info",{headers:H(tk)});j=await r.json();ok(j.v===2&&j.libros.length===1&&j.libros[0].tam===300000,"info lista el libro con su tamaño");
+r=await fetch(B+"/info",{headers:H(tk)});j=await r.json();ok(j.v===40&&j.libros.length===1&&j.libros[0].tam===300000,"info lista el libro con su tamaño");
 r=await fetch(B+"/libro/0123456789abcdef01234567",{headers:H(tk)});const b=new Uint8Array(await r.arrayBuffer());ok(b.length===300000&&b[1000]===1000%251,"baja el libro igual");
 r=await fetch(B+"/libro/0123456789abcdef01234567",{method:"DELETE",headers:H(tk)});ok(r.status===200,"borra el libro");
 r=await fetch(B+"/libro/0123456789abcdef01234567",{headers:H(tk)});ok(r.status===404,"ya no está");

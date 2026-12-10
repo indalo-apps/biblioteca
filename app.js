@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.8",["🛟 Red de seguridad para tus subrayados: la app guarda sola una copia al día, otra cada vez que se actualiza y otra antes de recuperar o fusionar. Tu servidor de sincronización guarda además las versiones anteriores.","↩️ En Ajustes › Copia de seguridad, «Recuperar lo perdido»: eliges una copia de antes, ves qué falta (subrayados, notas, marcadores, la página por la que ibas) y recuperas solo eso, sin tocar lo que tienes ahora."]],
   ["2.7",["🖍️ Ajustes del subrayado en Aa › Subrayado: intensidad del color, forma (franja entera, media franja como un rotulador o solo una línea), esquinas redondeadas o rectas, grosor de la línea, velocidad al subrayar y tus propios colores. Se ve una muestra al momento y se sincroniza con tus otros dispositivos."]],
   ["2.6",["🔀 Muchas más formas de ordenar tus libros en «Ordenar y ver»: por fecha en que los añadiste, lo leído, el tiempo que queda, la longitud, la fecha en que los terminaste o los que tienes abandonados.","✍️ También por lo que has hecho en cada libro (subrayados y notas, el último subrayado o el tiempo que llevas leyéndolo) y por sus datos: año, editorial, idioma, serie o colección.","🔤 El título se ordena sin el artículo («El nombre de la rosa» va en la N) y el autor por el apellido. Cada orden se puede poner al revés, y bajo cada libro se ve el dato por el que está ordenado."]],
   ["2.5.3",["✨ En el iPhone, el iPad y Safari del Mac el subrayado es más suave: una sola franja por renglón con las esquinas redondeadas, sin cortes ni zonas más oscuras, y crece con suavidad mientras arrastras el dedo. En oscuro, colores más apagados."]],
@@ -976,6 +977,7 @@ function abrirAjustes(){
     <p class="hint">${nubeConectada()?"Los libros y los subrayados se guardan en este dispositivo y en tu servidor de sincronización.":"Los libros y los subrayados se guardan solo en este móvil."} ${(()=>{const u=store.get("bib.ultima-copia",0);return u?"Última copia: "+new Date(u).toLocaleDateString("es-ES",{day:"numeric",month:"long",year:"numeric"})+".":"Aún no has hecho ninguna copia."})()}</p>
     <div class="lista-b"><button class="btn block" data-x="exportar">Guardar copia de subrayados y notas (.json)</button>
     <button class="btn block" data-x="exportar-todo">Guardar copia completa, con los libros (.zip)</button>
+    <button class="btn block" data-x="perdido">🛟 Recuperar lo perdido (copias automáticas)</button>
     <label class="btn block">Recuperar o fusionar una copia<input type="file" id="f-copia" accept=".json,.zip,application/json,application/zip" hidden></label></div>
     <p class="hint">Para tener lo mismo en otro iPhone, iPad o Mac: guarda aquí la copia completa en iCloud Drive y ábrela allí con «Recuperar o fusionar». No pisa lo que ya tienes: suma los libros y subrayados nuevos y se queda con la versión más reciente de cada nota.</p>
     ${HUERF?`<p class="hint">Hay ${HUERF} subrayado${HUERF===1?"":"s"} guardado${HUERF===1?"":"s"} de libros que quitaste. Vuelven solos si añades otra vez el mismo libro.</p><button class="btn block peligro" data-x="huerfanos">Borrar esos subrayados</button>`:""}
@@ -997,6 +999,7 @@ function abrirAjustes(){
     const x=b.dataset.x;
     if(x&&x.startsWith("n-")){nubeAjustesAccion(x,h);return}
     if(x==="instalar"){cerrarHoja(true);abrirInstalar()}
+    else if(x==="perdido")abrirCopiasAuto();
     else if(x==="exportar")exportarCopia(false);
     else if(x==="exportar-todo")exportarCopia(true);
     else if(x==="huerfanos"){const h2=abrirHoja("¿Borrar esos subrayados?",`<p>Se borrarán para siempre los ${HUERF} subrayados de libros que ya no están en la biblioteca.</p>`,`<button class="btn block peligro" data-hb="1">Sí, borrarlos</button><button class="btn block" data-cerrar="1" style="margin-top:8px">Cancelar</button>`);
@@ -1045,7 +1048,7 @@ async function fusionarDatos(j){
     if(rl.mod||rc.mod){if((rc.mod||0)>(rl.mod||0))m.resumen=rc}else m.resumen=Object.assign({},rc,rl.intro?rl:{});
     if(l.pos&&(l.ultimo||0)>(m.ultimo||0)){m.pos=l.pos;m.prog=l.prog;m.ultimo=l.ultimo}   // la posición de lectura más reciente
     else if(l.pos&&!m.prog){m.pos=l.pos;m.prog=l.prog}
-    const ids=new Set((m.marcadores||[]).map(x=>x.id));m.marcadores=[...(m.marcadores||[]),...(l.marcadores||[]).filter(x=>x&&!ids.has(x.id))].filter(x=>!bl[x.id]);
+    const ids=new Set((m.marcadores||[]).map(x=>x.id));m.marcadores=[...(m.marcadores||[]),...(l.marcadores||[]).filter(x=>x&&!ids.has(x.id))].filter(x=>!(bl[x.id]&&bl[x.id]>=(x.mod||x.fecha||0)));   // borrado después de su última vez: fuera
     m.colecciones=[...new Set([...(m.colecciones||[]),...(l.colecciones||[])])];
     if(l.paraLeer)m.paraLeer=true;if(l.terminado&&!m.terminado)m.terminado=l.terminado;if(l.abierto)m.abierto=true;
     if((+l.tiempo||0)>(m.tiempo||0))m.tiempo=+l.tiempo;   // tiempo de lectura: el mayor de los dos
@@ -1063,7 +1066,7 @@ async function fusionarDatos(j){
      y resumen como si se hubieran quitado guardándolos, para que vuelvan solos al añadir el EPUB */
   {const ya=new Set((await DB.todos("libros")).map(x=>x.id)),q=store.get("bib.quitados",{});let c=false;
     for(const l of j.libros||[]){if(!l||!l.id||ya.has(l.id))continue;const fe=l.ultimo||0;if(q[l.id]&&(q[l.id].fecha||0)>=fe)continue;
-      q[l.id]={titulo:l.titulo,pos:l.pos,prog:l.prog,resumen:l.resumen,marcadores:(l.marcadores||[]).filter(x=>x&&!bl[x.id]),colecciones:l.colecciones||[],paraLeer:!!l.paraLeer,terminado:l.terminado||0,fecha:fe};c=true}
+      q[l.id]={titulo:l.titulo,pos:l.pos,prog:l.prog,resumen:l.resumen,marcadores:(l.marcadores||[]).filter(x=>x&&!(bl[x.id]&&bl[x.id]>=(x.mod||x.fecha||0))),colecciones:l.colecciones||[],paraLeer:!!l.paraLeer,terminado:l.terminado||0,fecha:fe};c=true}
     if(c)store.set("bib.quitados",q)}
   // Libros quitados a propósito en otro dispositivo: se quitan aquí si no se han añadido aquí después (los subrayados se guardan)
   const fl=store.get("bib.fuera",{}),fj=j.fuera&&typeof j.fuera==="object"?j.fuera:{};
@@ -1079,6 +1082,7 @@ async function fusionarDatos(j){
   return {nuevas,cambiadas,quitar,fuera};
 }
 async function importarCopia(f){
+  await segCopia("antes");   // por si la copia que se fusiona no es la que se quería
   try{
     let j,nl=0;
     const NOCOPIA="Este archivo no es una copia de Biblioteca. Elige el archivo «Biblioteca copia completa (fecha).zip» o «Biblioteca copia (fecha).json».";
@@ -1213,7 +1217,10 @@ addEventListener("focus",()=>buscarVersion());addEventListener("pageshow",()=>bu
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   if(!(await DB.prueba()))$("#aviso-guardado").hidden=false;
   avisoInstalar();
-  const vista=store.get("bib.version",null);store.set("bib.version",VERSION);
+  const vista=store.get("bib.version",null);
+  if(vista&&vista!==VERSION)await segCopia("actualizacion",vista);   // copia de lo de antes, antes de que la versión nueva toque nada
+  store.set("bib.version",VERSION);
+  setTimeout(()=>segDiaria(),3000);
   await ruta();
   migrarPortadas().then(migrarMeta).catch(()=>{});
   if(vista&&verCmp(VERSION,vista)>0)setTimeout(()=>verNovedades(vista),600);
