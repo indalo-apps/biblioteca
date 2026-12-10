@@ -130,12 +130,62 @@ async function nubeEstadoDe(v){
   return {j:JSON.parse(await nubeDescomprime(await r.arrayBuffer())),fecha:f};
 }
 
+/* ---------- Libros que aún guarda el servidor (2.11): limpiar Cloudflare sin riesgo ---------- */
+// Un libro del servidor solo se puede borrar si ESTE dispositivo tiene su archivo y es idéntico (misma huella): así nunca se pierde el único ejemplar.
+async function nubeLibrosEstado(){
+  const r=await nubePide("/info");if(!r.ok)throw await nubeError(r);
+  const salida=[];
+  for(const s of (await r.json()).libros||[]){
+    const m=await DB.get("libros",s.id).catch(()=>null);let aqui=false;
+    try{const a=await DB.get("archivos",s.id);if(a&&a.size)aqui=(await hashDe(await a.arrayBuffer()))===s.id}catch(e){}
+    salida.push({id:s.id,tam:s.tam,titulo:m&&m.titulo?m.titulo:"",aqui});
+  }
+  return salida;
+}
+const nubeMB=n=>(n/1048576).toLocaleString("es-ES",{maximumFractionDigits:1})+" MB";
+async function nubeVerLibros(){
+  const h=abrirHoja("Libros en tu servidor",`<p class="hint" role="status">Mirando qué hay en tu servidor…</p><div id="nl"></div>`,`<button class="btn primario block" data-cerrar="1">Cerrar</button>`);
+  const cont=h.querySelector("#nl"),est=h.querySelector("[role=status]");
+  let lista;
+  try{lista=await nubeLibrosEstado()}catch(e){est.textContent=e.name==="AbortError"||e instanceof TypeError?"No se llega al servidor. Comprueba la conexión.":(e.message||"No se ha podido consultar el servidor.");return}
+  if(!lista.length){est.textContent="✓ Tu servidor no guarda ningún libro: solo los subrayados, las notas, los marcadores y la página. Está limpio.";return}
+  const listos=lista.filter(x=>x.aqui),faltan=lista.filter(x=>!x.aqui);
+  est.textContent="Desde la 2.9 los libros ya no hacen falta en el servidor. Estos siguen ahí, ocupando sitio. Solo se pueden borrar los que ya tienes en este dispositivo, comprobados uno a uno; así nunca te quedas sin ellos.";
+  cont.innerHTML=`<ul class="lista-n">${lista.map(x=>`<li><b>${esc(x.titulo||"Libro que no está en este dispositivo")}</b> · ${nubeMB(x.tam)}<br><span class="hint">${x.aqui?"✓ Lo tienes aquí, idéntico: se puede borrar del servidor.":"Aún no lo tienes aquí: no se borra. Tócalo en la biblioteca y elige su archivo (o «Bajarlo de tu servidor») y vuelve."}</span></li>`).join("")}</ul>
+    ${listos.length?`<button class="btn block peligro" data-nl="borrar">Borrar del servidor ${listos.length===1?"el libro que ya tengo aquí":"los "+listos.length+" libros que ya tengo aquí"}</button>`:""}`;
+  const b=cont.querySelector("[data-nl=borrar]");if(!b)return;
+  b.addEventListener("click",()=>{
+    const tot=listos.reduce((a,x)=>a+x.tam,0);
+    const h2=abrirHoja("¿Borrar de tu servidor?",`<p>Se borrará${listos.length===1?"":"n"} de Cloudflare ${listos.length===1?"la copia de":"las copias de"}:</p><ul class="lista-n">${listos.map(x=>`<li><b>${esc(x.titulo||"Libro")}</b> · ${nubeMB(x.tam)}</li>`).join("")}</ul>
+      <p>Comprobado: ${listos.length===1?"el archivo de este dispositivo es idéntico":"los archivos de este dispositivo son idénticos"} (misma huella). Siguen aquí, con todos sus subrayados, notas y marcadores, que no se tocan. En tus otros dispositivos saldrán en gris hasta que elijas su archivo (el de iCloud Drive, por ejemplo). Se liberan ${nubeMB(tot)}.</p>`,
+      `<button class="btn block peligro" data-nl="si">Sí, borrar del servidor</button><button class="btn block" data-nl="copia" style="margin-top:8px">Guardar antes una copia de ${listos.length===1?"este archivo":"estos archivos"}</button><button class="btn block" data-cerrar="1" style="margin-top:8px">Cancelar</button>`);
+    h2.addEventListener("click",async e=>{
+      const x=e.target.closest("[data-nl]");if(!x)return;
+      if(x.dataset.nl==="copia"){
+        for(const l of listos){const a=await DB.get("archivos",l.id),m=await DB.get("libros",l.id).catch(()=>null);if(!a)continue;
+          const u=URL.createObjectURL(a),el=document.createElement("a");el.href=u;el.download=(m&&m.archivo)||((l.titulo||l.id)+".epub");document.body.appendChild(el);el.click();el.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
+        toast("Copia guardada en Descargas");return}
+      if(x.dataset.nl!=="si")return;
+      x.disabled=true;x.textContent="Borrando…";let n=0;
+      try{
+        for(const l of listos){
+          // última comprobación justo antes de borrar: el archivo de aquí sigue ahí y su huella coincide
+          const a=await DB.get("archivos",l.id);
+          if(!a||(await hashDe(await a.arrayBuffer()))!==l.id)throw new Error("El archivo de «"+(l.titulo||"un libro")+"» ya no está en este dispositivo. No se ha borrado nada más.");
+          const rd=await nubePide("/libro/"+l.id,{metodo:"DELETE"});if(!rd.ok)throw await nubeError(rd);n++}
+        cerrarHoja(true);toast(n===1?"Libro borrado del servidor":n+" libros borrados del servidor");nubeVerLibros();
+      }catch(err){x.disabled=false;x.textContent="Sí, borrar del servidor";toast((n?n+" borrados. ":"")+(err.message||"No se ha podido borrar"))}
+    });
+  });
+}
+
 /* ---------- Ajustes › Sincronizar entre dispositivos ---------- */
 function nubeAjustesHTML(){
   const titulo=`<h3>Sincronizar entre dispositivos</h3>`;
   if(nubeConectada())return titulo+`<p class="hint">Tus subrayados, notas, marcadores y por dónde vas son los mismos en todos los dispositivos conectados con tu clave. Los libros no se suben: cada dispositivo usa el archivo que tú le das (de iCloud Drive, por ejemplo), y los que no tiene salen en gris hasta que eliges su archivo.</p>
     <p class="nube-est" id="n-est" role="status">${esc(NUBE.corre?NUBE.estado||"Sincronizando…":NUBE.estado&&!/^✓/.test(NUBE.estado)?NUBE.estado:nubeTextoEstado())}</p>
-    <div class="fila"><button class="btn" data-x="n-ya">🔄 Sincronizar ahora</button><button class="btn" data-x="n-salir">Desconectar este dispositivo</button></div>`;
+    <div class="fila"><button class="btn" data-x="n-ya">🔄 Sincronizar ahora</button><button class="btn" data-x="n-salir">Desconectar este dispositivo</button></div>
+    <button class="btn block" data-x="n-libros" style="margin-top:8px">🧹 Libros que aún guarda tu servidor</button>`;
   return titulo+`<p class="hint">Ten los mismos subrayados, notas, marcadores y página en el iPhone, el iPad y el Mac, sin subir los libros: cada dispositivo los coge de iCloud Drive o de donde los tengas. Se guardan en tu propio servidor de Cloudflare, protegidos con una clave que solo sabes tú. Pon la misma clave en cada dispositivo.</p>
     <label class="hint" for="n-clave">Clave de tu biblioteca (8 caracteres o más)</label>
     <input type="password" id="n-clave" autocomplete="current-password" autocapitalize="off" spellcheck="false" minlength="8">
@@ -145,6 +195,7 @@ function nubeAjustesHTML(){
 }
 async function nubeAjustesAccion(x,h){
   const est=t=>{const e=h.querySelector("#n-est");if(e)e.textContent=t};
+  if(x==="n-libros"){nubeVerLibros();return}
   if(x==="n-ya"){await nubeSincronizar(true);est(NUBE.estado||nubeTextoEstado());return}
   if(x==="n-salir"){
     NUBE.conf=null;nubeGuarda();store.set("bib.nube-ultima",0);NUBE.estado="";
