@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.8.1",["📖 Más texto en cada página: al leer, el texto llega hasta justo encima del número de página. Solo en el modo Subrayar la página se acorta un poco, para que la barra de colores no tape nada."]],
   ["2.8",["🛟 Red de seguridad para tus subrayados: la app guarda sola una copia al día, otra cada vez que se actualiza y otra antes de recuperar o fusionar. Tu servidor de sincronización guarda además las versiones anteriores.","↩️ En Ajustes › Copia de seguridad, «Recuperar lo perdido»: eliges una copia de antes, ves qué falta (subrayados, notas, marcadores, la página por la que ibas) y recuperas solo eso, sin tocar lo que tienes ahora."]],
   ["2.7",["🖍️ Ajustes del subrayado en Aa › Subrayado: intensidad del color, forma (franja entera, media franja como un rotulador o solo una línea), esquinas redondeadas o rectas, grosor de la línea, velocidad al subrayar y tus propios colores. Se ve una muestra al momento y se sincroniza con tus otros dispositivos."]],
   ["2.6",["🔀 Muchas más formas de ordenar tus libros en «Ordenar y ver»: por fecha en que los añadiste, lo leído, el tiempo que queda, la longitud, la fecha en que los terminaste o los que tienes abandonados.","✍️ También por lo que has hecho en cada libro (subrayados y notas, el último subrayado o el tiempo que llevas leyéndolo) y por sus datos: año, editorial, idioma, serie o colección.","🔤 El título se ordena sin el artículo («El nombre de la rosa» va en la N) y el autor por el apellido. Cada orden se puede poner al revés, y bajo cada libro se ve el dato por el que está ordenado."]],
@@ -541,7 +542,7 @@ const pctDe=(cap,off)=>Math.min(100,Math.round(100*((L.cum[cap]||0)+off)/Math.ma
 const PROG={mov:false};
 /* Número de página aproximado de todo el libro (como en Libros): caracteres por página medidos en un capítulo largo con la letra y el tamaño de ahora */
 function midePaginas(){
-  if(!L||!lector||!lector.tok)return;
+  if(!L||!lector||!lector.tok||lector.barra)return;   // con la página acortada del modo Subrayar no se mide
   const P=PREF.lector,k=[P.fs,P.lh,P.margen,P.fuente,P.tema,P.negrita,lector.W,lector.H,!!P.continuo].join(",");
   if(L.cppK===k)return;
   const np=lector.npag*(lector.dos?2:1);
@@ -682,7 +683,7 @@ async function abrirLector(id){
   MARC.forEach(l=>l.sort((a,b)=>a.ini-b.ini));
   crearLector();
   $("#biblio").hidden=true;$("#resumen").hidden=true;$("#lector").hidden=false;document.body.classList.add("en-lector");
-  $("#lector").classList.remove("chrome","marcando");fijaLector();chromeVer();lector.modo="off";lector.color=PREF.lector.color||"amarillo";
+  $("#lector").classList.remove("chrome","marcando");lector.barra=false;fijaLector();chromeVer();lector.modo="off";lector.color=PREF.lector.color||"amarillo";
   await lector.abrir(LIB,L.idioma);
   aplicaPrefLector(false);
   const p=L.pos||{cap:0,off:0};ultSalto=Date.now();
@@ -779,7 +780,7 @@ function refrescaColores(){
   });
 }
 function modoSubrayar(on){
-  $("#lector").classList.toggle("marcando",on);
+  $("#lector").classList.toggle("marcando",on);lector.setBarra(on);
   if(on){$("#lector").classList.remove("chrome");lector.modo=lector.modo==="off"?"sub":lector.modo;
     if(!store.get("bib.visto-sub",0)){store.set("bib.visto-sub",1);toast("Pasa el dedo sobre el texto para subrayarlo")}}
   else{lector.modo="off";lector.pintar()}

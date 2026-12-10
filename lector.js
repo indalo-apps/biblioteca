@@ -94,6 +94,11 @@ class Lector{
   activo(){return !document.getElementById("lector").hidden}
 
   setSub(x){this.sub=normSub(x);subColores(this.sub);this.subEl.textContent=cssSub(this.sub);this.pintar()}
+  /* Barra de colores a la vista (modo Subrayar): la página se acorta y se vuelve a maquetar sin moverse de donde estás */
+  setBarra(on){on=!!on;if(this.barra===on)return;this.barra=on;if(!this.raiz||this.cap<0)return;
+    const off=this.tok?this.offActual():0;this.maqueta();
+    if(this.continuo){this.scrollAOff(off);this.pag=this.pagScroll()}else{this.pag=this.paginaDe(off);this.mover(false)}
+    this.pintar();this.emitir()}
   /* ---------- ajustes y medidas ---------- */
   aplicarPref(p,mantener=true){
     const off=mantener&&this.tok?this.offActual():0,estiloAntes=this.pref.estilo;
@@ -110,7 +115,9 @@ class Lector{
   medidas(){
     const r=this.stage.getBoundingClientRect(),s=this.safe();
     const mx=[16,28,44][this.pref.margen]||28;
-    const top=Math.max(s.t,10)+34,bot=Math.max(s.b,6)+112; // deja sitio a la barra de colores: nunca tapa texto que se pueda subrayar
+    // Abajo, al leer, el texto llega hasta justo encima del número de página. En el modo Subrayar (barra de colores a la vista)
+    // la página se acorta para que la barra no tape nunca texto que se pueda subrayar (2.8.1).
+    const top=Math.max(s.t,10)+34,bot=Math.max(s.b,6)+(this.barra?112:42);
     const disp=Math.floor(r.width-2*mx-s.l-s.r);
     // dos páginas, como en Libros del Mac o del iPad en horizontal
     const dos=!this.pref.continuo&&!!this.pref.dos&&disp>=900&&r.width>r.height*1.05;
