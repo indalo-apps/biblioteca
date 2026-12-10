@@ -69,6 +69,7 @@ const ngLibro=id=>LIBROS.find(l=>l.id===id)||null;
 const ngMarca=id=>NGD.find(m=>m.id===id)||null;
 async function pintaNotasGlobal(cont){
   const tok=++ngTok;
+  if(NG.pest==="voc"&&typeof vocPinta==="function"){vocPinta(cont);return}   // 2.21: Notas › Vocabulario
   const ids=new Set(LIBROS.map(l=>l.id));
   let ms=[];try{ms=(await DB.todos("marcas")).filter(m=>ids.has(m.libro))}catch(e){}
   if(tok!==ngTok||FILTRO.vista!=="notas")return;
@@ -97,7 +98,8 @@ function ngItem(m){
 function ngPinta(cont){
   cont=cont||$("#estante");
   const foco=document.activeElement&&document.activeElement.id==="ng-q"?document.activeElement.selectionStart:null;
-  if(!NGD.length){cont.innerHTML=`<div class="vacio"><div class="grande" aria-hidden="true">📝</div><h2>Aún no hay notas</h2><p>Cuando subrayes algo en un libro, aparecerá aquí junto con las notas que escribas. Podrás buscar en todos tus libros a la vez.</p></div>`;return}
+  const pest=typeof pestNotasHTML==="function"?pestNotasHTML():"";
+  if(!NGD.length){cont.innerHTML=pest+`<div class="vacio"><div class="grande" aria-hidden="true">📝</div><h2>Aún no hay notas</h2><p>Cuando subrayes algo en un libro, aparecerá aquí junto con las notas que escribas. Podrás buscar en todos tus libros a la vez.</p></div>`;return}
   const l=ngVisibles(),todas=NGD;
   const usados=COLORES.filter(k=>todas.some(m=>m.color===k.id)),nNota=todas.filter(m=>(m.nota||"").trim()).length,nFij=todas.filter(m=>m.fija).length,etqs=etqDe(todas);
   const libros=LIBROS.filter(b=>todas.some(m=>m.libro===b.id)).sort((a,b)=>a.titulo.localeCompare(b.titulo,"es"));
@@ -110,7 +112,7 @@ function ngPinta(cont){
     grupos+=ngItem(m);
   });
   const nada=!NG.color&&!NG.conNota&&!NG.fijadas&&!NG.etiq;
-  cont.innerHTML=`<div class="nt-cab ng-cab">
+  cont.innerHTML=pest+`<div class="nt-cab ng-cab">
       <input type="search" id="ng-q" value="${esc(NG.q)}" placeholder="Buscar en las notas de todos tus libros" aria-label="Buscar en las notas y subrayados de todos tus libros" autocomplete="off">
       <div class="chips nt-f" role="group" aria-label="Mostrar">
         <button data-ngc="" aria-pressed="${nada}">Todos <small>${todas.length}</small></button>
