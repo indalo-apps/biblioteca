@@ -51,7 +51,7 @@ const L=[
  {g:"Datos del libro",k:"col",t:"Colección",tipo:"t",asc:true,v:m=>(m.colecciones||[]).length?fold([...m.colecciones].sort((a,b)=>a.localeCompare(b,"es"))[0]):null,d:m=>(m.colecciones||[]).length?[...m.colecciones].sort((a,b)=>a.localeCompare(b,"es")).join(", "):"Sin colección"},
 ];
 const POR=Object.fromEntries(L.map(o=>[o.k,o]));
-const SENTIDO={t:["De la A a la Z","De la Z a la A"],n:["De menos a más","De más a menos"],f:["Lo más antiguo primero","Lo más reciente primero"]};
+const SENTIDO={t:["De la A a la Z","De la Z a la A"],n:["De menos a más","De más a menos"],f:["Antiguos primero","Recientes primero"]};
 function duracionSeg(s){const m=Math.round(s/60);if(m<1)return "menos de 1 min";if(m<60)return m+" min";const h=Math.floor(m/60),r=m%60;return r?`${h} h ${r} min`:`${h} h`}
 const de=k=>POR[k]||POR.ultimo;
 // sentido: true = ascendente. Se recuerda para cada orden; si no se ha tocado, el de por defecto.

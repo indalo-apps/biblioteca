@@ -23,7 +23,7 @@ with sync_playwright() as p:
     al="()=>[...document.querySelectorAll('#lt-cols p')].slice(0,4).map(p=>getComputedStyle(p).textAlign)"
     a=pg.evaluate(al);print("justificado",a)
     ok(a[0]=="justify" and "center" in a,"justificado: lo del libro se ve justificado y lo centrado, centrado")
-    pg.evaluate("()=>abrirTexto()");pg.wait_for_timeout(300);pg.click("[data-j='0']");pg.wait_for_timeout(500)
+    pg.evaluate("()=>{abrirTexto();document.querySelectorAll('#sheet details').forEach(d=>d.open=true)}");pg.wait_for_timeout(300);pg.click("[data-j='0']");pg.wait_for_timeout(500)
     a=pg.evaluate(al);print("izquierda",a)
     ok("justify" not in a,"«Izquierda» quita el justificado del libro")
     ok("center" in a,"lo centrado sigue centrado")

@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.15",["🔔 El aviso «Subrayado guardado · Deshacer» sale abajo, más pequeño, dura menos y ya no se queda encima al cambiar de pantalla.","★ Cada tipo de subrayado lleva además una forma (★ Importante, ◆ Idea, ? Duda, # Dato) y los nombres de la barra de colores son más grandes y caben enteros.","🗂️ Resaltados y notas: arriba solo el buscador y los filtros; ordenar, mapa, elegir y exportar salen con el botón «···». La página va junto a la fecha.","🅰️ Aa más corta: tamaño, temas y apariencia a la vista; «Personalizar texto» y «Subrayado» se abren aparte (recuerda cuáles dejas abiertos). En el ordenador solo salen los tipos de letra que tiene.","✕ Las hojas se cierran con el aspa de arriba, sin botón repetido abajo. La hoja de Contenido, Marcadores y Notas lleva el título del libro.","🎨 «Añadir libro» solo donde se ven los libros; el Resumen exporta con botones iguales y con icono; en el iPad la barra lateral usa los colores de la app.","🔎 Detalles: letra algo mayor en la barra del lector, botones de arriba de 44 pt, «Recientes primero / Antiguos primero», «Volver» con texto en el Resumen y nada de «última página del capítulo» en la portada."]],
   ["2.14.1",["⬅️ Arreglado: en algunos libros, Aa › Alineación › «Izquierda» no hacía nada porque el propio libro pedía el texto justificado. Ahora manda lo que eliges en Aa; lo que el libro centra sigue centrado."]],
   ["2.14",["🗺️ Mapa del libro: en Resaltados y notas, botón «Mapa». Ves en una franja dónde has subrayado a lo largo del libro y, por apartados del índice, cuántos subrayados y notas tiene cada uno. Toca un apartado para ir a su primer subrayado. En la barra de abajo del libro también salen unas rayitas donde hay subrayados.","📑 Resumen por capítulos: en el resumen puedes escribir tu propio resumen de cada capítulo, que sale bajo su título en Word, Markdown y PDF. Además, si quieres, un índice de capítulos al principio y cada capítulo en una página nueva.","✏️ Apple Pencil en el iPad: al pasar el Pencil por el texto se subraya al momento con el último color, sin mantener ni entrar en Subrayar. Con el dedo todo sigue igual. En Aa › Subrayado puedes elegir que el Pencil subraye, borre o funcione como el dedo."]],
   ["2.13",["➖ En Aa › Guiones puedes elegir «Sin guiones»: las palabras ya no se parten al final de la línea. Con el texto justificado, los espacios entre palabras pueden salir algo más anchos; con «Izquierda» no."]],
@@ -53,6 +54,8 @@ const IC={
   compartir:'<path d="M12 3v12M8 7l4-4 4 4"/><path d="M7.5 10H6a1 1 0 0 0-1 1v9h14v-9a1 1 0 0 0-1-1h-1.5"/>',
   rejilla:'<rect x="4" y="4" width="7" height="7" rx="1.3"/><rect x="13" y="4" width="7" height="7" rx="1.3"/><rect x="4" y="13" width="7" height="7" rx="1.3"/><rect x="13" y="13" width="7" height="7" rx="1.3"/>',
   copiar:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/>',
+  imprimir:'<path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M7 14h10v6H7z"/>',
+  md:'<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M6.5 15V9l2.5 3 2.5-3v6M16.5 9v6M14.5 13l2 2 2-2"/>',
   vlista:'<rect x="4" y="5" width="4" height="5" rx="1"/><rect x="4" y="14" width="4" height="5" rx="1"/><path d="M11 7.5h9M11 16.5h9"/>'
 };
 // texto sin tildes ni mayúsculas y con la MISMA longitud (para buscar y luego señalar lo encontrado en el texto original)
@@ -61,7 +64,9 @@ function iconos(raiz){(raiz||document).querySelectorAll("[data-i]").forEach(e=>{
 const icono=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
 function toast(msg,act){const t=$("#toast");t.textContent=msg;t.classList.remove("act");
   if(act){const b=document.createElement("button");b.className="toast-act";b.textContent=act.label;b.addEventListener("click",()=>{t.classList.remove("on");act.fn()});t.append(b);t.classList.add("act")}
-  t.classList.add("on");clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove("on"),act?7000:2600)}
+  t.classList.add("on");toast._h=location.hash;clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove("on"),act?4500:2600)}
+// 2.15: el aviso no sigue encima al cambiar de pantalla (lector, resumen, biblioteca)
+addEventListener("hashchange",()=>{if(toast._h!==location.hash)$("#toast").classList.remove("on")});
 const anuncia=m=>{const a=$("#anuncio");if(a)a.textContent=m};
 
 /* ===================== PREFERENCIAS Y TEMA ===================== */
@@ -158,6 +163,10 @@ function abrirHoja(titulo,cuerpo,pie,alCerrar,o){
   const s=$("#sheet"),pop=!!(o.ancla&&document.contains(o.ancla)&&innerWidth>=760&&o.ancla.getBoundingClientRect().width);
   s.innerHTML=`<div class="sheet-bg${pop?" pop-bg":""}" data-cerrar="1">${pop?'<i class="pop-f" aria-hidden="true"></i>':""}<div class="sheet${pop?" pop":""}${o.clase?" "+o.clase:""}" role="dialog" aria-modal="true" aria-labelledby="sh-t">${pop?"":'<div class="grab" aria-hidden="true"></div>'}
     <button class="xbtn" data-cerrar="1" aria-label="Cerrar">✕</button><h2 id="sh-t">${titulo}</h2>${cuerpo}${pie===null?"":`<div class="sheet-pie">${pie||`<button class="btn primario block" data-cerrar="1">Entendido</button>`}</div>`}</div></div>`;
+  // 2.15: un solo cierre por hoja, el aspa de arriba (como en Libros): fuera los botones de abajo que solo cierran
+  s.querySelectorAll(".sheet-pie [data-cerrar]").forEach(b=>{if(/^(Cerrar|Listo|Entendido)$/.test(b.textContent.trim()))b.remove()});
+  s.querySelectorAll(".sheet-pie").forEach(p=>{if(!p.querySelector("button,a,input,label,select")&&!p.textContent.trim())p.remove();else p.querySelectorAll(".fila").forEach(f=>{if(!f.children.length)f.remove()})});
+  $("#toast").classList.remove("on");   // 2.15: el aviso de antes no se queda encima de la hoja
   s.hidden=false;iconos(s);hojaT0=Date.now();
   const sh=s.querySelector(".sheet");
   if(pop){
@@ -275,6 +284,7 @@ function pintaEstante(){
   $("#v-titulo").textContent=v==="col"?FILTRO.col:VISTAS[v]||"Todo";
   document.title=(v==="inicio"?"":$("#v-titulo").textContent+" · ")+"Biblioteca";
   $("#herr").hidden=v!=="buscar";$("#b-vista").hidden=v==="inicio"||v==="notas";
+  $("#b-anadir").hidden=v==="notas"||v==="buscar";   // 2.15: «Añadir libro» solo donde se ven los libros
   ini.hidden=v!=="inicio";cont.hidden=v==="inicio";
   if(v==="inicio"){cont.innerHTML="";pintaInicio();return}
   ini.innerHTML="";
@@ -689,11 +699,11 @@ function alPagina(p){
   const abs=(L.cum[p.cap]||0)+p.off;sumaRitmo(abs);
   const lab=etiquetaPos(p.cap,p.off),q=(p.npag-1-p.pag)*(lector.dos?2:1),pg=Math.min(pagTotal(),pagDe(p.cap,p.off)),tot=pagTotal();
   const tCap=fin?"":duracion(Math.max(0,(L.longs[p.cap]||0)-p.off)),tLib=fin?"":duracion(Math.max(0,L.total-abs));
-  const quedan=(q>1?`quedan ${q} páginas en el capítulo`:q===1?"queda 1 página en el capítulo":(fin?"fin del libro":"última página del capítulo"))+(tCap&&innerWidth>=520?` (≈ ${tCap})`:"");
+  const quedan=(q===0&&p.npag===1&&!fin)?"":(q>1?`quedan ${q} páginas en el capítulo`:q===1?"queda 1 página en el capítulo":(fin?"fin del libro":"última página del capítulo"))+(tCap&&innerWidth>=520?` (≈ ${tCap})`:"");
   const sobrio=$("#lector").classList.contains("fija");   // ordenador: como Libros, solo el título arriba y el número de página abajo
   $("#lt-run-top").textContent=sobrio?L.titulo:lab;
   const imp=impresaDe(p.cap,p.off);
-  $("#lt-run-bot").textContent=sobrio?(imp||String(pg)):`${imp?"Pág. "+imp:pg+" de "+tot} · ${pct} % · ${quedan}`;
+  $("#lt-run-bot").textContent=sobrio?(imp||String(pg)):`${imp?"Pág. "+imp:pg+" de "+tot} · ${pct} %${quedan?" · "+quedan:""}`;
   $("#lt-titulo").textContent=L.titulo;
   if(!PROG.mov){const r=$("#lt-prog");r.value=fin?1000:Math.round(1000*(L.cum[p.cap]+p.off)/Math.max(1,L.total));r.setAttribute("aria-valuetext",`Página ${pg} de ${tot}, ${pct} %, ${lab}${tLib?`, quedan unos ${tLib} para acabar el libro`:""}`);$("#lt-prog-t").textContent=$("#lector").classList.contains("fija")?`${imp?"Página "+imp+" de la edición impresa":"Página "+pg+" de "+tot} · ${quedan}${tLib?" · libro: "+tLib:""}`:pct+" %"+(tLib?" · "+tLib:"")}
   pintaCinta();pintaMapa();
@@ -876,7 +886,7 @@ function editarMarca(m){
   const real=(MARC.get(cap)||[]).find(x=>x.id===m.id);if(!real)return;
   const trozos=real.texto.split(/\s+/).filter(Boolean),pal=[...new Set(trozos.map(w=>w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu,"")).filter(w=>w.length>1))];
   const dic=trozos.length<=3&&pal.length?`<div class="dic fila">${pal.map(w=>`<a class="btn" href="${urlDic(w)}" target="_blank" rel="noopener">📖 «${esc(w)}» en el diccionario</a>`).join("")}</div>`:"";
-  const cols=COLORES.map(c=>`<button class="col" role="radio" aria-checked="${c.id===real.color}" data-c="${c.id}"><i class="${c.id==="linea"?"linea":""}" style="${c.id==="linea"?"":"background:"+c.css}"></i>${c.nombre}</button>`).join("");
+  const cols=COLORES.map(c=>`<button class="col" role="radio" aria-checked="${c.id===real.color}" data-c="${c.id}">${muestraCol(c)}${c.nombre}</button>`).join("");
   const h=abrirHoja("Subrayado",`<p class="cita-t" style="--c:${colorInfo(real.color).css};font-family:inherit">«${esc(real.texto)}»</p>
     <div class="colores" role="radiogroup" aria-label="Color del subrayado" style="margin:.6rem 0">${cols}</div>
     <label class="lab" for="nota-m">Nota (opcional)</label><textarea id="nota-m" rows="3" placeholder="Escribe aquí lo que quieras recordar…">${esc(real.nota||"")}</textarea>${dic}`,
@@ -903,7 +913,7 @@ async function copiarTexto(t){
 /* ---- barras del lector ---- */
 function pintaColores(){
   const caja=$("#lt-bot .colores");
-  caja.innerHTML=COLORES.map(c=>`<button class="col" role="radio" aria-checked="false" data-modo="sub" data-c="${c.id}"><i class="${c.id==="linea"?"linea":""}" style="${c.id==="linea"?"":"background:"+c.css}"></i>${c.nombre}</button>`).join("")+
+  caja.innerHTML=COLORES.map(c=>`<button class="col" role="radio" aria-checked="false" data-modo="sub" data-c="${c.id}">${muestraCol(c)}${c.nombre}</button>`).join("")+
     `<button class="col" role="radio" aria-checked="false" data-modo="borrar"><i class="goma"></i>Borrar</button>`;
   refrescaColores();
 }
@@ -1020,7 +1030,7 @@ function pintaResumen(){
     cuerpo=`<div class="opc">
       <div><div class="hint" id="l-ag">Ordenar por</div><div class="seg" role="group" aria-labelledby="l-ag"><button data-ag="capitulos" aria-pressed="${r.agrupar==="capitulos"}">Capítulos</button><button data-ag="colores" aria-pressed="${r.agrupar==="colores"}">Tipo de subrayado</button></div></div>
       <label class="cita-f"><input type="checkbox" id="o-notas" ${r.notas?"checked":""}> Incluir mis notas en el resumen</label>
-      <label class="cita-f"><input type="checkbox" id="o-ubic" ${r.ubicacion?"checked":""}> Indicar dónde está cada cita (apartado y %)</label>
+      <label class="cita-f"><input type="checkbox" id="o-ubic" ${r.ubicacion?"checked":""}> Indicar el apartado y el % de cada cita</label>
       ${r.agrupar==="capitulos"?`<label class="cita-f"><input type="checkbox" id="o-idx" ${r.indice?"checked":""}> Índice de capítulos al principio</label>
       <label class="cita-f"><input type="checkbox" id="o-saltos" ${r.saltos?"checked":""}> Cada capítulo en una página nueva (Word y PDF)</label>`:""}
       ${(()=>{const us=COLORES.filter(c=>R.marcas.some(m=>m.color===c.id));return us.length>1?`<div><div class="hint" id="l-tip">Tipos de subrayado que entran</div><div class="tipos" role="group" aria-labelledby="l-tip">${us.map(c=>`<label><input type="checkbox" data-tipo="${c.id}" ${r.excluir.includes(c.id)?"":"checked"}><span class="chip ${c.id==="linea"?"linea":""}" style="${c.id==="linea"?"":"background:"+c.css}"></span>${esc(c.nombre)}</label>`).join("")}</div></div>`:""})()}
@@ -1039,8 +1049,8 @@ function pintaResumen(){
   }else{
     cuerpo=`<div class="doc">${RESUMEN.aHtml(modeloR(false))}</div>`;
   }
-  const exp=total?`<div class="exportar"><button class="btn primario" data-r="docx">Word (.docx)</button><button class="btn" data-r="md">Markdown (.md)</button><button class="btn" data-r="copiar">Copiar texto</button><button class="btn" data-r="imprimir">Imprimir o PDF</button></div>`:"";
-  el.innerHTML=`<div class="res-cab"><button class="btn icono" data-r="atras" aria-label="Volver"><span data-i="atras"></span></button><h1>Resumen · ${esc(R.meta.titulo)}</h1></div>
+  const exp=total?`<div class="exportar" role="group" aria-label="Exportar"><button class="btn" data-r="docx"><span data-i="resumen"></span><span>Word</span></button><button class="btn" data-r="md"><span data-i="md"></span><span>Markdown</span></button><button class="btn" data-r="copiar"><span data-i="copiar"></span><span>Copiar texto</span></button><button class="btn" data-r="imprimir"><span data-i="imprimir"></span><span>Imprimir o PDF</span></button></div>`:"";
+  el.innerHTML=`<div class="res-cab"><button class="btn volver" data-r="atras"><span data-i="atras"></span><span>Volver</span></button><h1>Resumen · ${esc(R.meta.titulo)}</h1></div>
     <div class="res-c">${total?`<div class="tab-s"><div class="seg" role="group" aria-label="Vista"><button data-tab="editar" aria-pressed="${R.tab==="editar"}">Editar</button><button data-tab="ver" aria-pressed="${R.tab==="ver"}">Vista previa</button></div></div>`:""}${exp}${cuerpo}</div>`;
   iconos(el);el.querySelectorAll("textarea[data-nota],textarea.ret,textarea[data-rcap]").forEach(autosize);
   const tr=el.querySelector("textarea.ret");if(tr)tr.focus({preventScroll:true});

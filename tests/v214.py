@@ -5,7 +5,7 @@ import os, sys
 from playwright.sync_api import sync_playwright
 URL = os.environ.get("URL", "http://localhost:8123/")
 EPUB = os.path.join(os.path.dirname(__file__), "datos", "prueba.epub")
-AXE = "node_modules/axe-core/axe.min.js"
+AXE = os.environ.get("AXE", "node_modules/axe-core/axe.min.js")
 fallos = []
 def ok(c, m):
     print(("  ✓ " if c else "  ✗ ") + m)
@@ -46,7 +46,7 @@ with sync_playwright() as p:
             ok(n4 == n3, "con «Como el dedo», el Pencil no subraya al arrastrar")
             pg.evaluate("()=>{const s=normSub(PREF.lector.sub);s.lapiz='sub';PREF.lector.sub=s;lector.setSub(s)}")
             ok(pg.evaluate("()=>normSub({lapiz:'x'}).lapiz") == "sub", "un valor raro del Pencil vuelve a «Subraya»")
-            pg.evaluate("()=>abrirTexto()"); pg.wait_for_timeout(400)
+            pg.evaluate("()=>{abrirTexto();document.querySelectorAll('#sheet details').forEach(d=>d.open=true)}"); pg.wait_for_timeout(400)
             ok(pg.locator("[data-sl]").count() == 3, "Aa › Subrayado tiene la opción del Apple Pencil")
             pg.locator("[data-sl=borrar]").click(); pg.wait_for_timeout(100)
             ok(pg.evaluate("()=>PREF.lector.sub.lapiz") == "borrar", "elegir «Borra» se guarda en los ajustes del subrayado")
@@ -57,7 +57,7 @@ with sync_playwright() as p:
         nt = pg.evaluate("()=>document.querySelectorAll('#lt-mapa i').length")
         ok(nt >= 2 and pg.evaluate("()=>!document.querySelector('#lt-mapa').hidden"), f"la barra de abajo enseña rayitas donde hay subrayados ({nt})")
         pg.evaluate("()=>abrirPanel('marcas')"); pg.wait_for_timeout(400)
-        pg.locator("[data-ntmapa]").click(); pg.wait_for_timeout(300)
+        pg.evaluate("()=>{const a=document.querySelector('#nt-acc[hidden]');if(a)document.querySelector('[data-ntmas]').click()}"); pg.locator("[data-ntmapa]").click(); pg.wait_for_timeout(300)
         ok(pg.locator(".mp-tira i").count() >= 2, "el Mapa tiene la franja del libro")
         filas = pg.evaluate("()=>[...document.querySelectorAll('.mp-f')].map(b=>b.getAttribute('aria-label'))")
         ok(len(filas) >= 3 and any("sin subrayados" in f for f in filas) and any("3 subrayados" in f for f in filas), "el Mapa dice cuántos subrayados tiene cada apartado (también los que no tienen)")

@@ -28,7 +28,7 @@ with sync_playwright() as p:
     fsV = "()=>parseFloat(getComputedStyle(document.querySelector('#lt-view')).getPropertyValue('--fs')||getComputedStyle(document.documentElement).getPropertyValue('--fs'))"
     def abre(i):
         pg.evaluate(f"()=>{{location.hash='#leer/{ids[i]}'}}"); pg.wait_for_timeout(1500)
-    def aa(): pg.evaluate("()=>abrirTexto()"); pg.wait_for_timeout(300)
+    def aa(): pg.evaluate("()=>{abrirTexto();document.querySelectorAll('#sheet details').forEach(d=>d.open=true)}"); pg.wait_for_timeout(300)
     def cierra(): pg.evaluate("()=>cerrarHoja(true)"); pg.wait_for_timeout(200)
     def sal(): pg.evaluate("()=>{location.hash=''}"); pg.wait_for_timeout(800)
 

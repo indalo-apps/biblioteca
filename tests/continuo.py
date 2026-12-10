@@ -70,7 +70,7 @@ with sync_playwright() as p:
         o = pg.evaluate("()=>[lector.offActual(),Math.floor(lector.T.total*0.6)]")
         ok(abs(o[0] - o[1]) < 200, f"ir a una posición lleva hasta ella ({o})")
         # el panel Aa enseña la opción
-        pg.evaluate("()=>abrirTexto(document.querySelector('[data-a=p-aa]'))")
+        pg.evaluate("()=>{abrirTexto(document.querySelector('[data-a=p-aa]'));document.querySelectorAll('#sheet details').forEach(d=>d.open=true)}")
         pg.wait_for_timeout(400)
         ok(pg.locator("#sheet [data-cont='1'][aria-pressed=true]").count() == 1, "en Aa sale «Al leer: Desplazamiento continuo» marcado")
         pg.click("#sheet [data-cont='0']"); pg.wait_for_timeout(400)
