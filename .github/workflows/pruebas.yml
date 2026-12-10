@@ -1,0 +1,26 @@
+# Pasa todas las pruebas en cada PR y en cada cambio de main (2.21.1).
+name: Pruebas
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: pip install playwright pillow && python -m playwright install --with-deps chromium
+      - run: npm install --no-save --prefix /tmp/axe axe-core
+      - run: npm ci
+        working-directory: servidor
+      - run: AXE=/tmp/axe/node_modules/axe-core/axe.min.js bash tests/todas.sh
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: registros, path: /tmp/prueba_*.log }

@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# © 2026 Carlos Moreno Otto. Todos los derechos reservados.
+# Pasa todas las pruebas de Biblioteca (2.21.1). Uso, desde la carpeta de la app:
+#   AXE=/ruta/a/axe.min.js bash tests/todas.sh            todas
+#   AXE=… bash tests/todas.sh margen v2211                solo esas
+# Necesita: python3 con playwright y Pillow, node, y «npm ci» hecho en servidor/ (para las de sincronización).
+# Las que usan el servidor de sincronización arrancan uno local vacío cada una (wrangler, puerto 8787).
+# Al añadir una prueba nueva, hay que apuntarla aquí (en SIN o en CON).
+set -u
+cd "$(dirname "$0")/.."
+export AXE="${AXE:-node_modules/axe-core/axe.min.js}"
+SIN="prueba v219 v220 v221 v2211 organizar fusion orden recuperar v214 v215 subrayado continuo estilo safari paginas tamano ubicacion portadas margen guiones alineacion carpeta"
+CON="nube seguridad sinarchivo limpieza"
+elige(){ local f="" t; for t in $1; do [[ "$PEDIDAS" == *" $t "* ]] && f="$f $t"; done; echo "$f"; }
+if [ $# -gt 0 ]; then PEDIDAS=" $* "; SIN=$(elige "$SIN"); CON=$(elige "$CON"); fi
+node herramientas/sellar.js --comprobar || exit 1
+python3 tests/hacer_epub.py tests/datos/prueba.epub >/dev/null
+python3 -m http.server 8123 >/dev/null 2>&1 & WEB=$!
+NUBE_PID=""
+# el servidor local se arranca en su propio grupo de procesos para poder pararlo entero (wrangler deja hijos: workerd)
+arranca(){ setsid bash -c "cd servidor && exec npx wrangler dev --port 8787 --persist-to '$1'" >"/tmp/wrangler_$2.log" 2>&1 & NUBE_PID=$!
+  local i; for i in $(seq 1 60); do curl -s -m 2 http://127.0.0.1:8787/ >/dev/null && return 0; sleep 1; done; echo "    el servidor local no arranca"; return 1; }
+para(){ [ -n "$NUBE_PID" ] && { kill -- -$NUBE_PID 2>/dev/null; kill $NUBE_PID 2>/dev/null; }; NUBE_PID=""
+  local i; for i in $(seq 1 20); do curl -s -m 1 http://127.0.0.1:8787/ >/dev/null || return 0; sleep 1; done; echo "    AVISO: sigue habiendo un servidor en el puerto 8787"; }
+trap 'kill $WEB 2>/dev/null; para' EXIT
+sleep 1
+FALLAN=""
+# una prueba que falla se repite una vez: alguna depende del tiempo y falla de tarde en tarde con la máquina cargada
+una(){ timeout 420 python3 "tests/$1.py" > "/tmp/prueba_$1.log" 2>&1; }
+pasa(){ echo "=== $1"; if una "$1" || { echo "    falla a la primera; se repite"; cp "/tmp/prueba_$1.log" "/tmp/prueba_$1.primera.log"; una "$1"; }; then echo "    bien ($(grep -c '✓' /tmp/prueba_$1.log) comprobaciones)"; else echo "    FALLA"; grep '✗' "/tmp/prueba_$1.log" | head -8; tail -4 "/tmp/prueba_$1.log"; FALLAN="$FALLAN $1"; fi; }
+for t in $SIN; do pasa "$t"; done
+if [ -n "$CON" ] && curl -s -m 2 http://127.0.0.1:8787/ >/dev/null; then echo "Ya hay un servidor en el puerto 8787: páralo antes (las pruebas necesitan uno vacío)."; exit 1; fi
+for t in $CON; do
+  if arranca "$(mktemp -d)" "$t"; then pasa "$t"; else FALLAN="$FALLAN $t"; fi
+  para
+done
+if [ -n "$CON" ]; then
+  arranca "$(mktemp -d)" srv
+  echo "=== servidor"; if (cd servidor && timeout 120 node pruebas.mjs > /tmp/prueba_servidor.log 2>&1); then echo "    bien"; else echo "    FALLA"; tail -5 /tmp/prueba_servidor.log; FALLAN="$FALLAN servidor"; fi
+  para
+fi
+[ -z "$FALLAN" ] && { echo "TODAS BIEN"; exit 0; }
+echo "FALLAN:$FALLAN"; exit 1
