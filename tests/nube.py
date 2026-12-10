@@ -64,9 +64,9 @@ with sync_playwright() as p:
     ok("no es la de tu biblioteca" in B.text_content("#n-est") and not B.evaluate("()=>nubeConectada()"), "con otra clave no entra")
     B.evaluate("()=>cerrarHoja(true)"); B.wait_for_timeout(300)
     conectar(B, CLAVE)
-    ok(B.evaluate(LIBROS) == [lib], "B baja el libro de A")
+    ok(B.evaluate(LIBROS) == [lib], "B recibe el libro de A")
     M = B.evaluate(MARCAS); ok(set(M) == {"A", "B"}, "y sus subrayados")
-    ok(B.evaluate("id=>DB.get('archivos',id).then(b=>!!b&&b.size>1000)", lib), "con el archivo del libro entero")
+    ok(B.evaluate("id=>Promise.all([DB.get('archivos',id),DB.get('libros',id)]).then(([b,m])=>!b&&m.sinArchivo)", lib), "sin su archivo: desde la 2.9 los libros no viajan, entra como libro sin archivo")
     B.evaluate("()=>cerrarHoja(true)"); B.wait_for_timeout(300)
     ok(B.evaluate("()=>LIBROS.map(x=>x.id)") == [lib], "la biblioteca de B se repinta sola con el libro")
 
