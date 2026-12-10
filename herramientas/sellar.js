@@ -6,7 +6,7 @@
 //   node herramientas/sellar.js --comprobar  no escribe; falla si algo no está sellado
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
 const RAIZ = path.join(__dirname, "..");
-const ACTIVOS = ["app.css", "jszip.min.js", "epub.js", "lector.js", "resumen.js", "orden.js", "seguridad.js", "app.js", "tarjeta.js", "notas.js", "paneles.js", "nube.js"];
+const ACTIVOS = ["app.css", "jszip.min.js", "epub.js", "lector.js", "resumen.js", "orden.js", "seguridad.js", "app.js", "tarjeta.js", "notas.js", "paneles.js", "nube.js", "carpeta.js"];
 const OTROS = ["manifest.webmanifest", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-152.png", "icon-167.png", "icon-maskable-512.png", "favicon-32.png"];
 const leer = f => fs.readFileSync(path.join(RAIZ, f));
 const huella = bufs => { const h = crypto.createHash("sha1"); bufs.forEach(b => h.update(b)); return h.digest("hex").slice(0, 8); };

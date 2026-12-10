@@ -93,7 +93,7 @@ async function nubeVuelta(manual){
       }
       conf.v=v;nubeGuarda();store.set("bib.nube-ultima",Date.now());
       nubeAviso(nubeTextoEstado());
-      if(cambioAqui){await renderBiblio()}
+      if(cambioAqui){await renderBiblio();if(typeof carpCambio==="function")carpCambio()}
       const pl=(n,s,p)=>n+" "+(n===1?s:p),partes=[];
       if(cuenta.fichas)partes.push(pl(cuenta.fichas,"libro de otro dispositivo (elige su archivo para leerlo)","libros de otros dispositivos (elige sus archivos para leerlos)"));
       if(cuenta.nuevas)partes.push(pl(cuenta.nuevas,"subrayado nuevo","subrayados nuevos"));
