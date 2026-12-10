@@ -32,7 +32,7 @@ with sync_playwright() as p:
         pg.click(".lib-p"); pg.wait_for_selector("#lector:not([hidden])"); pg.wait_for_timeout(700)
         cdp = ctx.new_cdp_session(pg)
         pg.evaluate("()=>lector.irACap(3,'ini')"); pg.evaluate("()=>document.querySelectorAll('.toast').forEach(t=>t.classList.remove('on'))"); pg.wait_for_timeout(400)
-        ok(pg.evaluate("()=>lector.simple") is True, "en WebKit se pinta con cajas")
+        ok(pg.evaluate("()=>lector.simple") is True, "se pinta con cajas")
         # pulsación larga y arrastrar (sin entrar en el modo)
         ft = fichas(pg); a = c(ft[5]["r"][0]); z = c(ft[9]["r"][0])
         touch(cdp, [a] + [(a[0] + (z[0] - a[0]) * k / 4, a[1] + (z[1] - a[1]) * k / 4) for k in range(1, 5)], quieto=0.65); pg.wait_for_timeout(400)
