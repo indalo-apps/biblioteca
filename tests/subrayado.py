@@ -5,7 +5,7 @@ import os, sys, json
 from playwright.sync_api import sync_playwright
 URL = os.environ.get("URL", "http://localhost:8123/")
 EPUB = os.path.join(os.path.dirname(__file__), "datos", "prueba.epub")
-AXE = "node_modules/axe-core/axe.min.js"
+AXE = os.environ.get("AXE", "node_modules/axe-core/axe.min.js")
 fallos = []
 def ok(c, m):
     print(("  ✓ " if c else "  ✗ ") + m)
@@ -28,7 +28,7 @@ with sync_playwright() as p:
     pg.evaluate("""()=>{const T=lector.tok;lector.marcas=[{_i:T.s[3],_f:T.e[20],color:'amarillo'},{_i:T.s[30],_f:T.e[34],color:'linea'}];lector.pintar()}""")
     base = pg.evaluate(CAJA); ok(base is not None, "hay un subrayado de prueba pintado")
     # abrir Aa
-    pg.evaluate("()=>abrirTexto()"); pg.wait_for_timeout(400)
+    pg.evaluate("()=>{abrirTexto();document.querySelectorAll('#sheet details').forEach(d=>d.open=true)}"); pg.wait_for_timeout(400)
     ok(pg.locator("#aa-subr").count() == 1 and pg.locator("#aa-sub-m span").count() == 5, "Aa tiene el apartado Subrayado con la muestra de los 5 tipos")
     axe(pg, "Aa con Subrayado")
     # intensidad

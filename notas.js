@@ -85,7 +85,7 @@ function ngVisibles(){
 function ngItem(m){
   const lb=ngLibro(m.libro),c=colorInfo(m.color),ab=NG.abierto===m.id,pag=pagDeMeta(lb,m.cap,m.ini),tn=(m.nota||"").trim();
   return `<li class="nt ng${ab?" ab":""}" data-id="${esc(m.id)}">
-    <button class="fila-m nt-b" data-ngir="${esc(m.id)}"><span class="nt-t"><span class="nt-tx"><span class="nt-x${m.color==="linea"?" linea":""}" style="--c:${c.css}">${esc(corto(m.texto,320))}</span></span>${tn?`<span class="nt-n"><span class="sr">Nota: </span>${esc(tn)}</span>`:""}${etqChips(m)}<small>${NG.orden==="fecha"?esc(lb.titulo)+" · ":""}${esc(fechaLarga(m.fecha))} · ${esc(c.nombre)}</small></span><span class="nt-p" aria-label="página ${pag}">${pag}</span></button>
+    <button class="fila-m nt-b" data-ngir="${esc(m.id)}"><span class="nt-t"><span class="nt-tx"><span class="nt-x${m.color==="linea"?" linea":""}" style="--c:${c.css}">${esc(corto(m.texto,320))}</span></span>${tn?`<span class="nt-n"><span class="sr">Nota: </span>${esc(tn)}</span>`:""}${etqChips(m)}<small>${NG.orden==="fecha"?esc(lb.titulo)+" · ":""}${esc(fechaLarga(m.fecha))} · ${c.sim?c.sim+" ":""}${esc(c.nombre)}</small></span><span class="nt-p" aria-label="página ${pag}">${pag}</span></button>
     <button class="btn icono nt-m" data-ngm="${esc(m.id)}" aria-expanded="${ab}" aria-label="Editar color, nota y etiquetas de «${esc(corto(m.texto,40))}»">···</button>
     ${ab?`<div class="nt-ed">
       <div class="colores mini" role="radiogroup" aria-label="Color del subrayado">${COLORES.map(k=>`<button class="col" role="radio" aria-checked="${k.id===m.color}" data-ngcol="${k.id}"><i class="${k.id==="linea"?"linea":""}" style="${k.id==="linea"?"":"background:"+k.css}"></i>${k.nombre}</button>`).join("")}</div>
@@ -114,7 +114,7 @@ function ngPinta(cont){
       <input type="search" id="ng-q" value="${esc(NG.q)}" placeholder="Buscar en las notas de todos tus libros" aria-label="Buscar en las notas y subrayados de todos tus libros" autocomplete="off">
       <div class="chips nt-f" role="group" aria-label="Mostrar">
         <button data-ngc="" aria-pressed="${nada}">Todos <small>${todas.length}</small></button>
-        ${usados.map(k=>`<button data-ngc="${k.id}" aria-pressed="${NG.color===k.id}"><span class="chip ${k.id==="linea"?"linea":""}" style="${k.id==="linea"?"":"background:"+k.css}"></span>${esc(k.nombre)} <small>${todas.filter(m=>m.color===k.id).length}</small></button>`).join("")}
+        ${usados.map(k=>`<button data-ngc="${k.id}" aria-pressed="${NG.color===k.id}">${chipCol(k)}${esc(k.nombre)} <small>${todas.filter(m=>m.color===k.id).length}</small></button>`).join("")}
         ${nNota?`<button data-ngn aria-pressed="${NG.conNota}">📝 Con nota <small>${nNota}</small></button>`:""}
         ${nFij?`<button data-ngf aria-pressed="${NG.fijadas}">📌 Fijadas <small>${nFij}</small></button>`:""}
         ${etqs.map(t=>`<button data-ngt="${esc(t)}" aria-pressed="${NG.etiq===t}">#${esc(t)} <small>${todas.filter(m=>tieneEtq(m,t)).length}</small></button>`).join("")}

@@ -13,6 +13,11 @@ const COLORES=[
   {id:"linea",nombre:"Subrayado",css:"#d9534f",fondo:"",fondoN:""}
 ];
 COLORES.forEach(c=>{c.css0=c.css});
+// 2.15: cada tipo lleva además una forma, para no depender solo del color
+const SIMBOLO={amarillo:"★",verde:"◆",rosa:"?",azul:"#",linea:""};
+COLORES.forEach(c=>{c.sim=SIMBOLO[c.id]||""});
+const muestraCol=(c,cls="")=>`<i class="${cls}${c.id==="linea"?" linea":""}" style="${c.id==="linea"?"":"background:"+c.css}" aria-hidden="true"><b>${c.sim}</b></i>`;
+const chipCol=c=>`<span class="chip ${c.id==="linea"?"linea":""}" style="${c.id==="linea"?"":"background:"+c.css}" aria-hidden="true"><b>${c.sim}</b></span>`;
 /* Ajustes del subrayado (Aa › Subrayado): se guardan en PREF.lector.sub y se sincronizan entre dispositivos (gana el más reciente, «t») */
 const SUB_DEF={int:2,forma:"franja",esq:"redonda",grosor:1,vel:"normal",lapiz:"sub",cols:{},t:0};
 const SUB_INT=[.6,.8,1,1.2,1.45];            // intensidad: de «suave» a «fuerte»
@@ -63,6 +68,15 @@ const FUENTES={
   palatino:{nombre:"Palatino",css:'Palatino,"Palatino Linotype","Book Antiqua",Georgia,serif'},
   sf:{nombre:"San Francisco",css:'system-ui,-apple-system,"Helvetica Neue","Segoe UI",Arial,sans-serif'}
 };
+// 2.15: en Windows y Android no están las letras de Apple; se ocultan las que no hay (salvo la elegida)
+const APPLE=/Mac|iPhone|iPad|iPod/.test(navigator.platform||"")||/Mac OS X|iPhone|iPad/.test(navigator.userAgent||"");
+const FUENTE_NOMBRE={newyork:"New York",athelas:"Athelas",charter:"Charter",georgia:"Georgia",iowan:"Iowan Old Style",palatino:["Palatino","Palatino Linotype","Book Antiqua"]};
+function hayFuente(k){
+  if(APPLE||!FUENTE_NOMBRE[k])return true;
+  try{const cx=document.createElement("canvas").getContext("2d"),t="mmmmmmmmlli WQ@ 1234";
+    return [].concat(FUENTE_NOMBRE[k]).some(n=>["monospace","sans-serif"].some(g=>{cx.font=`40px ${g}`;const a=cx.measureText(t).width;cx.font=`40px "${n}",${g}`;return cx.measureText(t).width!==a}));
+  }catch(e){return true}
+}
 const norm=s=>String(s||"").replace(/\s+/g," ").trim();
 
 class Lector{

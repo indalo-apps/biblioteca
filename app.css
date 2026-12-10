@@ -22,8 +22,9 @@ svg.ic{width:1.35em;height:1.35em;fill:none;stroke:currentColor;stroke-width:1.9
 #barra-act{position:fixed;left:0;right:0;top:0;z-index:99;background:var(--ac);color:var(--acf);padding:calc(env(safe-area-inset-top) + .5em) 1em .5em;text-align:center;font-weight:600}
 
 /* ---------- biblioteca (como Libros: barra lateral en pantallas anchas, pestañas abajo en el móvil) ---------- */
-:root{--side:#f1eff4;--sel:#2c2c2e;--self:#fff;--nuevo:#1d2a5c;--nuevof:#fff}
-[data-t=oscuro]{--side:#1a1a1e;--sel:#e5e5ea;--self:#111;--nuevo:#b9c6ff;--nuevof:#0b1440}
+/* 2.15: barra lateral con los colores de la app (crema y burdeos) */
+:root{--side:#efebe2;--sel:var(--ac);--self:var(--acf);--nuevo:#1d2a5c;--nuevof:#fff}
+[data-t=oscuro]{--side:#18181b;--sel:var(--ac);--self:var(--acf);--nuevo:#b9c6ff;--nuevof:#0b1440}
 #biblio{display:flex;min-height:100dvh;outline:0}
 #lateral{display:none}
 #vista{flex:1;min-width:0;padding:env(safe-area-inset-top) max(1rem,env(safe-area-inset-right)) calc(5.6rem + env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left))}
@@ -162,8 +163,12 @@ svg.ic{width:1.35em;height:1.35em;fill:none;stroke:currentColor;stroke-width:1.9
 .steps-list svg{width:1.2em;height:1.2em;vertical-align:-.2em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .kbd{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:0 .4em;background:var(--card);font-weight:600}
 .hintbox{background:var(--ac2);border-radius:12px;padding:.6rem .8rem}
-.toast{position:fixed;left:50%;bottom:calc(4.8rem + env(safe-area-inset-bottom));transform:translate(-50%,30px);background:#222;color:#fff;padding:.7rem 1rem;border-radius:14px;z-index:120;opacity:0;pointer-events:none;transition:.2s;max-width:min(92vw,28rem);text-align:center;display:flex;gap:.8rem;align-items:center}
-.en-lector .toast{bottom:auto;top:calc(env(safe-area-inset-top) + 64px);transform:translate(-50%,-30px)}
+.toast{position:fixed;left:50%;bottom:calc(4.8rem + env(safe-area-inset-bottom));transform:translate(-50%,30px);background:#222;color:#fff;padding:.55rem .9rem;border-radius:14px;font-size:.92rem;white-space:nowrap;box-shadow:0 4px 18px rgba(0,0,0,.25);z-index:120;opacity:0;pointer-events:none;transition:.2s;max-width:min(92vw,28rem);text-align:center;display:flex;gap:.8rem;align-items:center}
+/* 2.15: en el lector, el aviso sale abajo (encima de la barra o del número de página), sin tapar el texto de arriba */
+.en-lector .toast{bottom:calc(env(safe-area-inset-bottom) + 2.4rem);transform:translate(-50%,30px)}
+#lector.chrome~.toast{bottom:calc(env(safe-area-inset-bottom) + 8.4rem)}
+#lector.marcando~.toast{bottom:calc(env(safe-area-inset-bottom) + 8.8rem)}
+[data-t=oscuro] .toast{background:#3a3a40;border:1px solid #55555c}
 .toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 .toast.act{padding-right:.4rem}
 .en-lector .toast.on{transform:translate(-50%,0)}
@@ -254,14 +259,16 @@ label.lab{display:block;font-weight:600;margin:.8rem 0 .3rem}
 .b-marcando{display:none}
 #lector.marcando .b-normal{display:none}
 #lector.marcando .b-marcando{display:block}
-.btn.lt{flex-direction:column;gap:.15em;border:0;background:none;font-size:.78rem;min-width:60px;padding:.2em .4em;font-weight:600}
+.btn.lt{flex-direction:column;gap:.15em;border:0;background:none;font-size:.84rem;min-width:60px;padding:.2em .4em;font-weight:600}
 .btn.lt.primario{background:var(--ac);color:var(--acf);flex-direction:row;font-size:.95rem;padding:0 1.4em;border-radius:22px}
 .btn.lt[aria-pressed=true]{color:var(--ac)}
 .b-fila{display:flex;justify-content:space-between;align-items:center;gap:.4rem;margin-top:.2rem}
 .b-fila .btn.lt{flex-direction:row;font-size:.9rem;gap:.3em}
 .colores{display:flex;justify-content:space-between;gap:.3rem}
-.col{flex:1;min-width:0;min-height:58px;border:2px solid transparent;border-radius:12px;background:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;padding:.2rem 0;font-size:.66rem;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
-.col i{display:block;width:30px;height:22px;border-radius:6px;position:relative}
+.col{flex:1 1 auto;min-width:44px;min-height:58px;border:2px solid transparent;border-radius:12px;background:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;padding:.2rem .2rem;font-size:.75rem;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
+.col i{display:flex;align-items:center;justify-content:center;width:30px;height:22px;border-radius:6px;position:relative;font-style:normal;font-size:.85rem;font-weight:800;color:#222;line-height:1}
+.col i b{font:inherit}.col[aria-checked=true] i b{visibility:hidden}
+.chip b{font:800 .62rem/1 system-ui,sans-serif;color:#222;display:flex;align-items:center;justify-content:center;height:100%}
 .col i.linea{background:transparent;border-bottom:4px solid var(--c-linea,#d9534f);border-radius:0;height:20px}
 .col i.goma{background:var(--card);border:2px dashed var(--mut)}
 .col[aria-checked=true]{border-color:var(--ac);background:var(--ac2)}
@@ -371,7 +378,7 @@ label.lab{display:block;font-weight:600;margin:.8rem 0 .3rem}
 
 /* ---------- 2.0: barra del lector como en Libros ---------- */
 .pill{display:flex;align-items:center;background:color-mix(in srgb,var(--lfg) 6%,var(--lbg));border:1px solid var(--raya);border-radius:23px;padding:0 2px;flex:none}
-#lt-top .pill .btn.icono{width:44px;min-height:42px;border-radius:21px}
+#lt-top .pill .btn.icono{width:44px;min-height:44px;border-radius:22px}
 #lt-top .btn[aria-pressed=true]{background:color-mix(in srgb,var(--lfg) 15%,transparent)}
 #lt-top [data-a=p-subrayar][aria-pressed=true] svg{stroke-width:2.6}
 .solo-ancho{display:none!important}
@@ -423,7 +430,7 @@ label.lab{display:block;font-weight:600;margin:.8rem 0 .3rem}
 .nt-f .chip{margin-top:0}
 .nt-acc{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}
 .nt-acc .seg{flex:1 1 12rem}
-.seg.mini button{font-size:.88rem}
+.seg.mini button{font-size:.88rem;white-space:nowrap;padding:0 .45em}
 .nt-acc .btn{font-size:.9rem;padding:0 .8em}
 .nt-acc .btn[aria-pressed=true]{background:var(--ac);color:var(--acf);border-color:var(--ac)}
 .nt-cuenta{margin:.3rem 0 .1rem}
@@ -442,7 +449,7 @@ label.lab{display:block;font-weight:600;margin:.8rem 0 .3rem}
 .nt-ed{flex-basis:100%;padding:.2rem .5rem .8rem}
 .nt-ed .fila{margin-top:.6rem}
 .nt-ed .btn{font-size:.9rem;padding:0 .8em}
-.colores.mini .col{min-height:52px;font-size:.62rem}
+.colores.mini .col{min-height:52px;font-size:.7rem}
 .colores.mini .col i{width:26px;height:18px}
 .nt-ck{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:48px;cursor:pointer}
 .nt-ck input{width:24px;height:24px;accent-color:var(--ac)}
@@ -578,3 +585,28 @@ label.lab{display:block;font-weight:600;margin:.8rem 0 .3rem}
 .res-capr{margin:.2rem 0 1rem}
 .res-capr label{font-size:.85rem;color:var(--mut)}
 .res-capr textarea{width:100%}
+
+/* ---------- 2.15: auditoría de usabilidad y aspecto ---------- */
+.nt-busca{display:flex;gap:.4rem;align-items:center}
+.nt-busca input[type=search]{flex:1;min-width:0}
+.nt-busca .btn[aria-expanded=true]{background:var(--ac2)}
+.nt .nt-pg{font-variant-numeric:tabular-nums}
+/* exportar el resumen: botones iguales, con icono (el burdeos relleno queda para lo elegido) */
+.exportar .btn{justify-content:flex-start;gap:.55em;padding:0 .9em}
+.res-cab .btn.volver{padding:0 .7em 0 .4em;gap:.2em;border:0;background:none;color:var(--ac);font-weight:600}
+/* Aa: lo de siempre arriba; «Personalizar texto» y «Subrayado» se abren como apartados */
+.aa-sec{border:1px solid var(--line);border-radius:12px;background:var(--card);margin:.7rem 0 0}
+.aa-sec>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:.6rem;min-height:48px;padding:0 .9rem;cursor:pointer;font-weight:700}
+.aa-sec>summary::-webkit-details-marker{display:none}
+.aa-sec>summary::after{content:"›";font-size:1.4rem;font-weight:400;color:var(--mut);transition:transform .2s}
+.aa-sec[open]>summary::after{transform:rotate(90deg)}
+.aa-sec>summary small{font-weight:400;color:var(--mut);margin-left:auto;font-size:.85rem;text-align:right}
+.aa-sec>.aa-sec-c{padding:.2rem .9rem .9rem;border-top:1px solid var(--line)}
+.aa-sec h3:first-child{margin-top:.6rem}
+.aa .seg button{padding:0 .35em}
+#aa-sint{accent-color:var(--ac)}
+input[type=range]{accent-color:var(--ac)}
+@media (prefers-reduced-motion:reduce){.aa-sec>summary::after{transition:none}}
+.aa-sec>summary{white-space:nowrap}.aa-sec>summary small{overflow:hidden;text-overflow:ellipsis}
+.cita-f{min-height:44px}
+.nt.sel small,.nt.sel small .nt-pg{color:var(--fg)}

@@ -7,7 +7,7 @@ const PANELES={indice:"Contenido",marcadores:"Marcadores",marcas:"Resaltados y n
 const fechaLarga=ts=>{const t=new Date(ts||Date.now()).toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long",year:"numeric"});return t.charAt(0).toUpperCase()+t.slice(1)};
 const corto=(t,n)=>t.length>n?t.slice(0,n).replace(/\s+\S*$/,"")+"…":t;
 // Estado del panel de notas: se conserva mientras el libro está abierto
-const NT={q:"",color:"",etiq:"",conNota:false,mapa:false,orden:store.get("bib.nt-orden","pag"),sel:null,abierto:null,sugG:[]};
+const NT={q:"",color:"",etiq:"",conNota:false,mapa:false,orden:store.get("bib.nt-orden","pag"),mas:store.get("bib.nt-mas",false),sel:null,abierto:null,sugG:[]};
 
 function abrirPanel(tab,ancla){
   tab=tab||store.get("bib.tab-idx","indice");
@@ -15,12 +15,11 @@ function abrirPanel(tab,ancla){
   NT.sel=null;NT.abierto=null;
   if(tab==="marcas")DB.todos("marcas").then(ms=>{NT.sugG=etqDe(ms)}).catch(()=>{});
   const tabs=pop?"":`<div class="tab-s"><div class="seg" role="group" aria-label="Qué mostrar">${["indice","marcadores","marcas"].map(t=>`<button data-tab="${t}" aria-pressed="${t===tab}">${t==="marcas"?"Notas":PANELES[t]}</button>`).join("")}</div></div>`;
-  const h=abrirHoja(pop?PANELES[tab]:"Contenido",tabs+`<div id="idx-c" class="panel-c"></div>`,pop?null:`<button class="btn block" data-cerrar="1">Cerrar</button>`,null,{ancla,clase:"panel panel-"+tab});
+  const h=abrirHoja(pop?PANELES[tab]:esc(L.titulo||"Este libro"),tabs+`<div id="idx-c" class="panel-c"></div>`,null,null,{ancla,clase:"panel panel-"+tab});   // 2.15: en el móvil, la hoja lleva el título del libro y manda la pestaña
   const c=h.querySelector("#idx-c");
   const pinta=t=>{
     tab=t;store.set("bib.tab-idx",t);
     h.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tab===t));
-    if(!pop)h.querySelector("#sh-t").textContent=PANELES[t];
     if(t==="indice")pintaIndice(c);else if(t==="marcadores")pintaMarcadores(c);else pintaNotas(c);
   };
   h._pinta=()=>pinta(tab);
@@ -92,10 +91,10 @@ function itemNota(m){
   const c=colorInfo(m.color),sel=NT.sel,on=sel&&sel.has(m.id),ab=!sel&&NT.abierto===m.id;
   return `<li class="nt${on?" sel":""}${ab?" ab":""}" data-id="${esc(m.id)}">
     ${sel?`<label class="nt-ck"><input type="checkbox" data-ntk="${esc(m.id)}" ${on?"checked":""}><span class="sr">Elegir «${esc(corto(m.texto,40))}»</span></label>`:""}
-    <button class="fila-m nt-b" data-m="${esc(m.id)}"><span class="nt-t"><span class="nt-tx"><span class="nt-x${m.color==="linea"?" linea":""}" style="--c:${c.css}">${esc(corto(m.texto,320))}</span></span>${(m.nota||"").trim()?`<span class="nt-n"><span class="sr">Nota: </span>${esc(m.nota.trim())}</span>`:""}${etqChips(m)}<small>${esc(fechaLarga(m.fecha))} · ${esc(c.nombre)}</small></span><span class="nt-p" aria-label="página ${pagDe(m.cap,m.ini)}">${pagDe(m.cap,m.ini)}</span></button>
+    <button class="fila-m nt-b" data-m="${esc(m.id)}"><span class="nt-t"><span class="nt-tx"><span class="nt-x${m.color==="linea"?" linea":""}" style="--c:${c.css}">${esc(corto(m.texto,320))}</span></span>${(m.nota||"").trim()?`<span class="nt-n"><span class="sr">Nota: </span>${esc(m.nota.trim())}</span>`:""}${etqChips(m)}<small><span class="nt-pg">Pág. ${pagDe(m.cap,m.ini)}</span> · ${esc(fechaLarga(m.fecha))} · ${c.sim?c.sim+" ":""}${esc(c.nombre)}</small></span></button>
     ${sel?"":`<button class="btn icono nt-m" data-ntm="${esc(m.id)}" aria-expanded="${ab}" aria-label="Editar color y nota de «${esc(corto(m.texto,40))}»">···</button>`}
     ${ab?`<div class="nt-ed">
-      <div class="colores mini" role="radiogroup" aria-label="Color del subrayado">${COLORES.map(k=>`<button class="col" role="radio" aria-checked="${k.id===m.color}" data-ntcol="${k.id}"><i class="${k.id==="linea"?"linea":""}" style="${k.id==="linea"?"":"background:"+k.css}"></i>${k.nombre}</button>`).join("")}</div>
+      <div class="colores mini" role="radiogroup" aria-label="Color del subrayado">${COLORES.map(k=>`<button class="col" role="radio" aria-checked="${k.id===m.color}" data-ntcol="${k.id}">${muestraCol(k)}${k.nombre}</button>`).join("")}</div>
       <label class="lab" for="nt-nota">Nota</label><textarea id="nt-nota" data-ntnota="${esc(m.id)}" rows="2" placeholder="Escribe aquí lo que quieras recordar…">${esc(m.nota||"")}</textarea>
       ${editorExtra(m,{sug:etqSug(),mover:NT.orden==="manual",rels:(m.rel||[]).map(buscaMarca).filter(Boolean).map(refNota),otras:todasMarcas().filter(x=>x.id!==m.id&&!(m.rel||[]).includes(x.id)).sort((a,b)=>a.cap-b.cap||a.ini-b.ini).slice(0,400).map(refNota)})}
       <div class="fila"><button class="btn" data-ntir="${esc(m.id)}">Ir a la página</button><button class="btn" data-ntcop="${esc(m.id)}"><span data-i="copiar"></span>Copiar</button><button class="btn" data-ntcom="${esc(m.id)}"><span data-i="compartir"></span>Compartir</button><button class="btn peligro" data-ntdel="${esc(m.id)}">Borrar</button></div></div>`:""}
@@ -109,15 +108,16 @@ function pintaNotas(c){
   const fij=l.filter(m=>m.fija),res=l.filter(m=>!m.fija);
   if(fij.length){grupos+=`<li class="nt-g"><h3>📌 Fijadas</h3></li>`;fij.forEach(m=>{grupos+=itemNota(m)});if(NT.orden!=="pag"&&res.length)grupos+=`<li class="nt-g"><h3>Las demás</h3></li>`}
   res.forEach(m=>{if(NT.orden==="pag"){const g=etiquetaPos(m.cap,m.ini);if(g!==prev){grupos+=`<li class="nt-g"><h3>${esc(g)}</h3></li>`;prev=g}}grupos+=itemNota(m)});
+  const verAcc=NT.mas||!!sel||NT.mapa;
   c.innerHTML=`<div class="nt-cab">
-      <input type="search" id="nt-q" value="${esc(NT.q)}" placeholder="Buscar en resaltados y notas" aria-label="Buscar en resaltados y notas" autocomplete="off">
+      <div class="nt-busca"><input type="search" id="nt-q" value="${esc(NT.q)}" placeholder="Buscar en resaltados y notas" aria-label="Buscar en resaltados y notas" autocomplete="off"><button class="btn icono" data-ntmas aria-expanded="${verAcc}" aria-controls="nt-acc" aria-label="Ordenar, mapa, elegir y exportar"><span aria-hidden="true">···</span></button></div>
       <div class="chips nt-f" role="group" aria-label="Mostrar">
         <button data-ntc="" aria-pressed="${!NT.color&&!NT.conNota&&!NT.etiq}">Todos <small>${todas.length}</small></button>
-        ${usados.map(k=>`<button data-ntc="${k.id}" aria-pressed="${NT.color===k.id}"><span class="chip ${k.id==="linea"?"linea":""}" style="${k.id==="linea"?"":"background:"+k.css}"></span>${esc(k.nombre)} <small>${todas.filter(m=>m.color===k.id).length}</small></button>`).join("")}
+        ${usados.map(k=>`<button data-ntc="${k.id}" aria-pressed="${NT.color===k.id}">${chipCol(k)}${esc(k.nombre)} <small>${todas.filter(m=>m.color===k.id).length}</small></button>`).join("")}
         ${nNota?`<button data-ntn aria-pressed="${NT.conNota}">📝 Con nota <small>${nNota}</small></button>`:""}
         ${etqDe(todas).map(t=>`<button data-ntt="${esc(t)}" aria-pressed="${NT.etiq===t}">#${esc(t)} <small>${todas.filter(m=>tieneEtq(m,t)).length}</small></button>`).join("")}
       </div>
-      <div class="nt-acc">
+      <div class="nt-acc" id="nt-acc" ${verAcc?"":"hidden"}>
         <div class="seg mini" role="group" aria-label="Ordenar"><button data-nto="pag" aria-pressed="${NT.orden==="pag"}">Por página</button><button data-nto="fecha" aria-pressed="${NT.orden==="fecha"}">Por fecha</button><button data-nto="manual" aria-pressed="${NT.orden==="manual"}">A mi manera</button></div>
         <button class="btn" data-ntmapa aria-pressed="${NT.mapa}" aria-label="Mapa del libro: dónde has subrayado"><span data-i="mapa"></span>Mapa</button>
         ${NT.mapa?"":`<button class="btn" data-ntsel aria-pressed="${!!sel}">${sel?"Hecho":"Elegir"}</button>`}
@@ -186,6 +186,7 @@ async function clicNotas(e,c,h){
   const mv=t.closest("[data-ntmov]");if(mv){await mueveNota(mv.dataset.id,+mv.dataset.ntmov);pintaNotas(c);return true}
   if(await clicExtra(e,ctxPanel(c)))return true;
   const o=t.closest("[data-nto]");if(o){NT.orden=o.dataset.nto;store.set("bib.nt-orden",NT.orden);pintaNotas(c);return true}
+  if(t.closest("[data-ntmas]")){NT.mas=!(NT.mas||!!NT.sel||NT.mapa);if(!NT.mas){NT.mapa=false;NT.sel=null}store.set("bib.nt-mas",NT.mas);pintaNotas(c);return true}
   if(t.closest("[data-ntmapa]")){NT.mapa=!NT.mapa;NT.sel=null;NT.abierto=null;pintaNotas(c);return true}
   const mg=t.closest("[data-mpg]");if(mg){const x=(NT.mapaG||[])[+mg.dataset.mpg],m=x&&x.ms[0];if(m)await saltaA(m.cap,m.ini,[m.ini,m.fin]);return true}
   if(t.closest("[data-ntsel]")){NT.sel=NT.sel?null:new Set();NT.abierto=null;pintaNotas(c);return true}
@@ -220,17 +221,19 @@ async function changeNotas(e,c){
 }
 
 /* ---------- Temas y ajustes (Aa) ---------- */
+// 2.15: «Personalizar texto» y «Subrayado» van en apartados que se abren; se recuerda cuáles dejaste abiertos
+const AA_ABRE=Object.assign({texto:false,sub:false},store.get("bib.aa-abre",{}));
 // 2.12: explica qué tamaño se está cambiando
 function textoFsl(){return fsPropio()?`Este libro tiene su propio tamaño. Los demás usan ${PREF.lector.fs} px.`:"El tamaño se cambia en todos los libros que no tengan uno propio."}
 function abrirTexto(ancla){
   const P=PREF.lector,ld=()=>lectorOscuro()?"oscuro":"claro",ancho=innerWidth>=900;
   const h=abrirHoja("Temas y ajustes",`
-    <div class="aa-tam"><button class="btn" data-fs="-1" aria-label="Letra más pequeña"><span class="aa-p" aria-hidden="true">A</span></button><span id="v-fs" class="hint">${fsActual()} px</span><button class="btn" data-fs="1" aria-label="Letra más grande"><span class="aa-g" aria-hidden="true">A</span></button></div>
+    <div class="aa-tam"><button class="btn" data-fs="-1" aria-label="Letra más pequeña"><span class="aa-p" aria-hidden="true">A</span></button><span id="v-fs" class="sr" aria-live="polite">${fsActual()} px</span><button class="btn" data-fs="1" aria-label="Letra más grande"><span class="aa-g" aria-hidden="true">A</span></button></div>
     ${L?`<label class="cita-f aa-neg"><input type="checkbox" id="aa-fsl" ${fsPropio()?"checked":""} aria-describedby="aa-fsl-h"> Solo en este libro</label><div class="hint" id="aa-fsl-h">${textoFsl()}</div>`:""}
     <h3 id="aa-ap">Apariencia</h3><div class="seg" role="group" aria-labelledby="aa-ap"><button data-ap="auto" aria-pressed="${P.apariencia==="auto"}">Automática</button><button data-ap="claro" aria-pressed="${P.apariencia==="claro"}">Clara</button><button data-ap="oscuro" aria-pressed="${P.apariencia==="oscuro"}">Oscura</button></div>
     <h3 id="aa-t">Temas</h3><div class="temas" role="radiogroup" aria-labelledby="aa-t">${TEMAS.map(t=>`<button class="tema" role="radio" aria-checked="${P.tema===t.id}" data-t="${t.id}" data-lt="${t.id}" data-ld="${ld()}"><span class="tema-aa" aria-hidden="true" style="font-family:${FUENTES[t.fuente].css};font-weight:${t.negrita?700:400}">Aa</span><span class="tema-n">${t.nombre}</span></button>`).join("")}</div>
-    <h3>Personalizar</h3>
-    <div class="hint" id="aa-f">Tipo de letra</div><div class="fuentes" role="radiogroup" aria-labelledby="aa-f"><button role="radio" data-f="tema" aria-checked="${P.fuente==="tema"}">La del tema</button>${Object.entries(FUENTES).map(([k,f])=>`<button role="radio" data-f="${k}" aria-checked="${P.fuente===k}" style="font-family:${f.css}">${f.nombre}</button>`).join("")}</div>
+    <details class="aa-sec" data-sec="texto" ${AA_ABRE.texto?"open":""}><summary>Personalizar texto<small>letra, márgenes…</small></summary><div class="aa-sec-c">
+    <div class="hint" id="aa-f">Tipo de letra</div><div class="fuentes" role="radiogroup" aria-labelledby="aa-f"><button role="radio" data-f="tema" aria-checked="${P.fuente==="tema"}">La del tema</button>${Object.entries(FUENTES).filter(([k])=>k===P.fuente||hayFuente(k)).map(([k,f])=>`<button role="radio" data-f="${k}" aria-checked="${P.fuente===k}" style="font-family:${f.css}">${f.nombre}</button>`).join("")}</div>
     <label class="cita-f aa-neg"><input type="checkbox" id="aa-neg" ${P.negrita?"checked":""}> Texto en negrita</label>
     <div class="hint" id="aa-lh">Interlineado</div><div class="seg" role="group" aria-labelledby="aa-lh"><button data-lh="3" aria-pressed="${P.lh===3}">Muy junto</button><button data-lh="0" aria-pressed="${P.lh===0}">Junto</button><button data-lh="1" aria-pressed="${P.lh===1}">Normal</button><button data-lh="2" aria-pressed="${P.lh===2}">Amplio</button></div>
     <div class="hint" id="aa-mg">Márgenes</div><div class="seg" role="group" aria-labelledby="aa-mg"><button data-mg="0" aria-pressed="${P.margen===0}">Estrechos</button><button data-mg="1" aria-pressed="${P.margen===1}">Normales</button><button data-mg="2" aria-pressed="${P.margen===2}">Anchos</button></div>
@@ -240,8 +243,10 @@ function abrirTexto(ancla){
     <label class="cita-f aa-neg"><input type="checkbox" id="aa-est" ${P.estilo==="app"?"":"checked"}> Respetar el estilo del libro (títulos centrados, sangrías, versalitas…)</label>
     ${ancho?`<div class="hint" id="aa-anc">Columna (una página)</div><div class="seg" role="group" aria-labelledby="aa-anc"><button data-anc="0" aria-pressed="${!P.ancho}">Normal</button><button data-anc="1" aria-pressed="${!!P.ancho}">Ancha</button></div>
     <div class="hint" id="aa-dos">Páginas</div><div class="seg" role="group" aria-labelledby="aa-dos"><button data-dos="0" aria-pressed="${P.dos===false}">Una</button><button data-dos="1" aria-pressed="${P.dos!==false}">Dos, en horizontal</button></div>`:""}
-    ${seccionSub()}`,
-    `<button class="btn primario block" data-cerrar="1">Listo</button>`,null,{ancla,clase:"aa"});
+    </div></details>
+    <details class="aa-sec" data-sec="sub" ${AA_ABRE.sub?"open":""}><summary>Subrayado<small>forma, colores…</small></summary><div class="aa-sec-c">${seccionSub()}</div></details>`,
+    null,null,{ancla,clase:"aa"});
+  h.querySelectorAll("details.aa-sec").forEach(d=>d.addEventListener("toggle",()=>{AA_ABRE[d.dataset.sec]=d.open;store.set("bib.aa-abre",AA_ABRE)}));
   const marca=(sel,val,attr="aria-pressed")=>h.querySelectorAll(sel).forEach(b=>b.setAttribute(attr,String(b.dataset[Object.keys(b.dataset)[0]])===String(val)));
   h.addEventListener("click",e=>{
     const b=e.target.closest("button");if(!b||b.closest("#aa-subr"))return;
@@ -274,7 +279,7 @@ function abrirTexto(ancla){
 function seccionSub(){
   const S=PREF.lector.sub,b=(k,v,t)=>`<button data-${k}="${v}" aria-pressed="${String(S[{sf:"forma",se:"esq",sg:"grosor",sv:"vel",sl:"lapiz"}[k]])===String(v)}">${t}</button>`;
   return `<section id="aa-subr" aria-labelledby="aa-sub">
-    <h3 id="aa-sub">Subrayado</h3>
+    <h3 id="aa-sub" class="sr">Subrayado</h3>
     <p class="aa-sub-m" id="aa-sub-m" aria-label="Muestra de cómo quedan los subrayados"></p>
     <div class="hint" id="aa-si">Intensidad del color</div>
     <div class="aa-int"><span class="hint" aria-hidden="true">Suave</span><input type="range" id="aa-sint" min="0" max="4" step="1" value="${S.int}" aria-labelledby="aa-si" aria-valuetext="${["Muy suave","Suave","Normal","Fuerte","Muy fuerte"][S.int]}"><span class="hint" aria-hidden="true">Fuerte</span></div>
