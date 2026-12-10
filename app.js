@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.13",["🗺️ Mapa del libro: en Resaltados y notas, botón «Mapa». Ves en una franja dónde has subrayado a lo largo del libro y, por apartados del índice, cuántos subrayados y notas tiene cada uno. Toca un apartado para ir a su primer subrayado. En la barra de abajo del libro también salen unas rayitas donde hay subrayados.","📑 Resumen por capítulos: en el resumen puedes escribir tu propio resumen de cada capítulo, que sale bajo su título en Word, Markdown y PDF. Además, si quieres, un índice de capítulos al principio y cada capítulo en una página nueva.","✏️ Apple Pencil en el iPad: al pasar el Pencil por el texto se subraya al momento con el último color, sin mantener ni entrar en Subrayar. Con el dedo todo sigue igual. En Aa › Subrayado puedes elegir que el Pencil subraye, borre o funcione como el dedo."]],
   ["2.12",["🔠 Cada libro puede tener su propio tamaño de letra: en Aa, marca «Solo en este libro» y cambia el tamaño. Los demás libros siguen con el tamaño general. Quitando la marca, el libro vuelve al general."]],
   ["2.11",["🧹 En Ajustes › Sincronizar, «Libros que aún guarda tu servidor»: ves qué libros quedaron subidos y los borras para liberar sitio. Solo deja borrar los que ya tienes en este dispositivo, comprobados uno a uno, y puedes guardar antes una copia del archivo."]],
   ["2.10",["📁 En el ordenador, con Chrome o Edge: en Ajustes, «Conectar la carpeta» de tus libros (por ejemplo, iCloud Drive › Biblioteca). La app une sola los libros que te faltan y te deja añadir libros desde la carpeta.","📝 Tus subrayados, también en tu carpeta: la app guarda en «_subrayados» un resumen de cada libro (.md, se abre con cualquier programa) y una copia completa (.json), y los pone al día sola."]],
@@ -39,6 +40,7 @@ const IC={
   atras:'<path d="M15 5l-7 7 7 7"/>',adelante:'<path d="M9 5l7 7-7 7"/>',lista:'<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
   lapiz:'<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/>',aa:'<path d="M3 18L8 6l5 12M5 14h6M15 18l3-7 3 7M16 16h4"/>',
   resumen:'<path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12h6M10 16h6"/>',
+  mapa:'<path d="M4 20V12M9 20V6M14 20v-9M19 20V9"/>',
   lupa:'<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',marcador:'<path d="M7 3h10v18l-5-4-5 4z"/>',
   inicio:'<path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
   libros:'<path d="M4 5h4v15H4zM10 5h4v15h-4z"/><path d="M15.6 6.3l3.6-1 3.3 14.1-3.6 1z"/>',
@@ -692,7 +694,7 @@ function alPagina(p){
   $("#lt-run-bot").textContent=sobrio?(imp||String(pg)):`${imp?"Pág. "+imp:pg+" de "+tot} · ${pct} % · ${quedan}`;
   $("#lt-titulo").textContent=L.titulo;
   if(!PROG.mov){const r=$("#lt-prog");r.value=fin?1000:Math.round(1000*(L.cum[p.cap]+p.off)/Math.max(1,L.total));r.setAttribute("aria-valuetext",`Página ${pg} de ${tot}, ${pct} %, ${lab}${tLib?`, quedan unos ${tLib} para acabar el libro`:""}`);$("#lt-prog-t").textContent=$("#lector").classList.contains("fija")?`${imp?"Página "+imp+" de la edición impresa":"Página "+pg+" de "+tot} · ${quedan}${tLib?" · libro: "+tLib:""}`:pct+" %"+(tLib?" · "+tLib:"")}
-  pintaCinta();
+  pintaCinta();pintaMapa();
   anuncia(`Página ${pg} de ${tot}. ${lab}`);
   if(fin&&!L.terminado&&Date.now()-ultSalto>1500){L.terminado=Date.now();L.paraLeer=false;setTimeout(()=>toast("🎉 Has terminado el libro. Ahora está en «Terminados»."),900)}
   guardarPos();
@@ -720,6 +722,17 @@ async function volver(){const v=VOLVER;quitaVolver();if(!v)return;await irA(v.ca
 $("#lt-volver").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;if(b.dataset.a==="volver")volver();else quitaVolver()});
 /* ---- marcapáginas ---- */
 function marcaAqui(){if(!L||!lector||lector.cap<0||!lector.tok)return null;return (L.marcadores||[]).find(x=>x.cap===lector.cap&&lector.paginaDe(x.off)===lector.pag)||null}
+/* Mapa en la barra de abajo (2.13): rayitas sobre el deslizador donde hay subrayados; más altas donde hay más */
+function pintaMapa(){
+  const el=$("#lt-mapa");if(!el||!L||!L.cum)return;
+  const ms=[];MARC.forEach(l=>l.forEach(m=>ms.push(m)));
+  const k=ms.length+":"+ms.reduce((a,m)=>a+m.cap*7919+m.ini,0)+":"+L.total;if(el._k===k)return;el._k=k;
+  const N=90,b=new Array(N).fill(0),tot=Math.max(1,L.total);
+  ms.forEach(m=>{b[Math.min(N-1,Math.floor(N*((L.cum[m.cap]||0)+m.ini)/tot))]++});
+  const mx=Math.max(1,...b);
+  el.innerHTML=b.map((n,i)=>n?`<i style="left:${(100*(i+.5)/N).toFixed(2)}%;height:${Math.round(35+65*n/mx)}%"></i>`:"").join("");
+  el.hidden=!ms.length;
+}
 function pintaCinta(){const m=!!marcaAqui();$("#lt-cinta").hidden=!m;$("#lt-top [data-a=marcador]").setAttribute("aria-pressed",String(m))}
 /* Un marcador quitado se apunta en «bib.borradas» (como los subrayados) para que una copia de otro dispositivo no lo devuelva */
 function apuntaBorrado(id){if(!id)return;const b=store.get("bib.borradas",{});b[id]=Date.now();store.set("bib.borradas",b)}
@@ -835,7 +848,7 @@ function fusionar(lista,libro,cap,ini,fin,color,sacar,rec){
 async function fijarMarcas(cap,nueva){
   const vieja=MARC.get(cap)||[],mapa=new Map(vieja.map(m=>[m.id,JSON.stringify(m)]));
   const puts=nueva.filter(m=>mapa.get(m.id)!==JSON.stringify(m)),ids=new Set(nueva.map(m=>m.id)),dels=vieja.filter(m=>!ids.has(m.id)).map(m=>m.id);
-  MARC.set(cap,nueva.map(m=>({...m})));
+  MARC.set(cap,nueva.map(m=>({...m})));pintaMapa();
   await DB.cambiarMarcas(puts,dels);
 }
 // o.silencio: sin aviso (trozo de un subrayado que sigue en otro capítulo); o.antes: trozos anteriores, para deshacerlo todo junto
@@ -985,11 +998,12 @@ async function abrirResumen(id){
   const meta=await DB.get("libros",id);if(!meta){location.hash="";return false}
   const marcas=await DB.marcasDe(id);
   R={meta,marcas,tab:"editar",ret:null};
-  R.meta.resumen=Object.assign({intro:"",agrupar:"capitulos",notas:true,ubicacion:false,excluir:[]},R.meta.resumen||{});
+  R.meta.resumen=Object.assign({intro:"",agrupar:"capitulos",notas:true,ubicacion:false,excluir:[],caps:{},indice:false,saltos:false},R.meta.resumen||{});
+  if(!R.meta.resumen.caps||typeof R.meta.resumen.caps!=="object")R.meta.resumen.caps={};
   $("#biblio").hidden=true;$("#lector").hidden=true;$("#resumen").hidden=false;
   pintaResumen();$("#resumen").scrollTop=0;return true;
 }
-const modeloR=(todos)=>{const r=R.meta.resumen;return RESUMEN.modelo(R.meta,R.marcas,{agrupar:r.agrupar,notas:r.notas,intro:r.intro,ubicacion:r.ubicacion,excluir:r.excluir,todos})};
+const modeloR=(todos)=>{const r=R.meta.resumen;return RESUMEN.modelo(R.meta,R.marcas,{agrupar:r.agrupar,notas:r.notas,intro:r.intro,ubicacion:r.ubicacion,excluir:r.excluir,caps:r.caps,indice:r.indice,saltos:r.saltos,todos})};
 const cuentaR=()=>{const ex=R.meta.resumen.excluir||[],incl=R.marcas.filter(m=>m.incluir!==false&&!ex.includes(m.color)).length;return `${incl} de ${R.marcas.length} subrayados en el resumen. Quita la marca a los que no quieras incluir.`};
 let guardaRT=null;
 const guardaResumen=()=>{clearTimeout(guardaRT);const m=R.meta;m.resumen.mod=Date.now();guardaRT=setTimeout(()=>DB.put("libros",m).catch(()=>{}),500)};
@@ -1005,12 +1019,16 @@ function pintaResumen(){
       <div><div class="hint" id="l-ag">Ordenar por</div><div class="seg" role="group" aria-labelledby="l-ag"><button data-ag="capitulos" aria-pressed="${r.agrupar==="capitulos"}">Capítulos</button><button data-ag="colores" aria-pressed="${r.agrupar==="colores"}">Tipo de subrayado</button></div></div>
       <label class="cita-f"><input type="checkbox" id="o-notas" ${r.notas?"checked":""}> Incluir mis notas en el resumen</label>
       <label class="cita-f"><input type="checkbox" id="o-ubic" ${r.ubicacion?"checked":""}> Indicar dónde está cada cita (apartado y %)</label>
+      ${r.agrupar==="capitulos"?`<label class="cita-f"><input type="checkbox" id="o-idx" ${r.indice?"checked":""}> Índice de capítulos al principio</label>
+      <label class="cita-f"><input type="checkbox" id="o-saltos" ${r.saltos?"checked":""}> Cada capítulo en una página nueva (Word y PDF)</label>`:""}
       ${(()=>{const us=COLORES.filter(c=>R.marcas.some(m=>m.color===c.id));return us.length>1?`<div><div class="hint" id="l-tip">Tipos de subrayado que entran</div><div class="tipos" role="group" aria-labelledby="l-tip">${us.map(c=>`<label><input type="checkbox" data-tipo="${c.id}" ${r.excluir.includes(c.id)?"":"checked"}><span class="chip ${c.id==="linea"?"linea":""}" style="${c.id==="linea"?"":"background:"+c.css}"></span>${esc(c.nombre)}</label>`).join("")}</div></div>`:""})()}
       <div class="fila"><button class="btn" data-r="todos-si">Incluir todos</button><button class="btn" data-r="todos-no">Quitar todos</button></div>
       <div><label class="lab" for="o-intro" style="margin-top:0">Introducción o idea general (opcional)</label><textarea id="o-intro" rows="3" placeholder="Unas líneas sobre qué trata el libro o qué te llevas de él…">${esc(r.intro)}</textarea></div>
     </div>
     <p class="hint" id="r-cuenta">${cuentaR()}</p>`+
-    M.secciones.map(s=>s.cabeceras.map(h=>`<h2 class="res-sec n${Math.min(h.nivel,2)}">${esc(h.texto)}</h2>`).join("")+s.items.map(it=>{
+    M.secciones.map((s,si)=>s.cabeceras.map(h=>`<h2 class="res-sec n${Math.min(h.nivel,2)}">${esc(h.texto)}</h2>`).join("")+
+      (r.agrupar==="capitulos"&&s.clave?`<div class="res-capr"><label for="rc-${si}">Tu resumen de «${esc(s.apartado)}» (opcional)</label><textarea id="rc-${si}" data-rcap="${esc(s.clave)}" rows="1" placeholder="Qué te llevas de este capítulo, con tus palabras…">${esc((r.caps||{})[s.clave]||"")}</textarea></div>`:"")+
+      s.items.map(it=>{
       const c=colorInfo(it.color);
       const ed=R.ret===it.id;
       return `<div class="cita ${it.incl?"":"fuera"}" data-id="${esc(it.id)}">${ed?`<textarea class="ret" data-ret="${esc(it.id)}" rows="3" style="--c:${c.css}" aria-label="Texto de la cita en el resumen">${esc(it.texto)}</textarea>`:`<div class="cita-t${it.retocado?" retocado":""}" style="--c:${c.css}">«${esc(it.texto)}»</div>`}
@@ -1022,7 +1040,7 @@ function pintaResumen(){
   const exp=total?`<div class="exportar"><button class="btn primario" data-r="docx">Word (.docx)</button><button class="btn" data-r="md">Markdown (.md)</button><button class="btn" data-r="copiar">Copiar texto</button><button class="btn" data-r="imprimir">Imprimir o PDF</button></div>`:"";
   el.innerHTML=`<div class="res-cab"><button class="btn icono" data-r="atras" aria-label="Volver"><span data-i="atras"></span></button><h1>Resumen · ${esc(R.meta.titulo)}</h1></div>
     <div class="res-c">${total?`<div class="tab-s"><div class="seg" role="group" aria-label="Vista"><button data-tab="editar" aria-pressed="${R.tab==="editar"}">Editar</button><button data-tab="ver" aria-pressed="${R.tab==="ver"}">Vista previa</button></div></div>`:""}${exp}${cuerpo}</div>`;
-  iconos(el);el.querySelectorAll("textarea[data-nota],textarea.ret").forEach(autosize);
+  iconos(el);el.querySelectorAll("textarea[data-nota],textarea.ret,textarea[data-rcap]").forEach(autosize);
   const tr=el.querySelector("textarea.ret");if(tr)tr.focus({preventScroll:true});
 }
 function autosize(t){t.style.height="auto";t.style.height=Math.max(44,t.scrollHeight+2)+"px"}
@@ -1030,6 +1048,7 @@ $("#resumen").addEventListener("input",e=>{
   const t=e.target;
   if(t.matches("textarea[data-nota]")){autosize(t);const m=R.marcas.find(x=>x.id===t.dataset.nota);m.nota=t.value;clearTimeout(t._g);t._g=setTimeout(()=>DB.cambiarMarcas([{...m}],[]),400)}
   else if(t.id==="o-intro"){autosize(t);R.meta.resumen.intro=t.value;guardaResumen()}
+  else if(t.matches("textarea[data-rcap]")){autosize(t);const c=Object.assign({},R.meta.resumen.caps);if(t.value.trim())c[t.dataset.rcap]=t.value;else delete c[t.dataset.rcap];R.meta.resumen.caps=c;guardaResumen()}
   else if(t.matches("textarea[data-ret]")){autosize(t);const m=R.marcas.find(x=>x.id===t.dataset.ret);const v=t.value.replace(/\s+/g," ").trim();m.textoRes=v&&v!==m.texto?v:"";clearTimeout(t._g);t._g=setTimeout(()=>DB.cambiarMarcas([{...m}],[]),400)}
 });
 $("#resumen").addEventListener("change",e=>{
@@ -1038,6 +1057,8 @@ $("#resumen").addEventListener("change",e=>{
     const c=$("#r-cuenta");if(c)c.textContent=cuentaR()}
   else if(t.id==="o-notas"){R.meta.resumen.notas=t.checked;guardaResumen()}
   else if(t.id==="o-ubic"){R.meta.resumen.ubicacion=t.checked;guardaResumen();pintaResumen()}
+  else if(t.id==="o-idx"){R.meta.resumen.indice=t.checked;guardaResumen()}
+  else if(t.id==="o-saltos"){R.meta.resumen.saltos=t.checked;guardaResumen()}
   else if(t.dataset.tipo){const ex=new Set(R.meta.resumen.excluir||[]);if(t.checked)ex.delete(t.dataset.tipo);else ex.add(t.dataset.tipo);R.meta.resumen.excluir=[...ex];guardaResumen();pintaResumen()}
 });
 $("#resumen").addEventListener("click",async e=>{

@@ -14,7 +14,7 @@ const COLORES=[
 ];
 COLORES.forEach(c=>{c.css0=c.css});
 /* Ajustes del subrayado (Aa › Subrayado): se guardan en PREF.lector.sub y se sincronizan entre dispositivos (gana el más reciente, «t») */
-const SUB_DEF={int:2,forma:"franja",esq:"redonda",grosor:1,vel:"normal",cols:{},t:0};
+const SUB_DEF={int:2,forma:"franja",esq:"redonda",grosor:1,vel:"normal",lapiz:"sub",cols:{},t:0};
 const SUB_INT=[.6,.8,1,1.2,1.45];            // intensidad: de «suave» a «fuerte»
 const SUB_GROSOR=[.07,.12,.18];               // grosor de la línea, en em
 const SUB_VEL={rapida:{largo:250,borde:[380,700]},normal:{largo:380,borde:[520,950]},pausada:{largo:600,borde:[800,1300]}};
@@ -26,6 +26,7 @@ function normSub(s){
   if(!["redonda","recta"].includes(o.esq))o.esq="redonda";
   o.grosor=[0,1,2].includes(+o.grosor)?+o.grosor:1;
   if(!SUB_VEL[o.vel])o.vel="normal";
+  if(!["sub","borrar","dedo"].includes(o.lapiz))o.lapiz="sub";   // 2.13: qué hace el Apple Pencil al arrastrar
   const c={};if(o.cols&&typeof o.cols==="object")Object.entries(o.cols).forEach(([k,v])=>{if(COLORES.some(x=>x.id===k)&&/^#[0-9a-f]{6}$/i.test(v))c[k]=v.toLowerCase()});o.cols=c;
   o.t=+o.t||0;return o;
 }
@@ -417,6 +418,11 @@ class Lector{
     this.giros=0;
     const g=this.g={x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,t0:Date.now(),mov:false,a:null,sel:null,id:e.pointerId,m:this.modo,partes:[],arr:false,vert:false,largo:false};
     if(g.m!=="off"){const h=this.cercano(e.clientX,e.clientY);if(h&&h.d<110)g.a=h.i}
+    else if(e.pointerType==="pen"&&this.sub.lapiz!=="dedo"){
+      // Apple Pencil (2.13): arrastrar subraya (o borra) al momento, sin mantener ni entrar en el modo; un toque sigue siendo un toque
+      const h=this.dentro(e.clientX,e.clientY,22),el=document.elementFromPoint(e.clientX,e.clientY);
+      if(h&&!(el&&el.closest&&el.closest("a"))){g.m=this.sub.lapiz==="borrar"?"borrar":"sub";g.a=h.i;g.lapiz=true}
+    }
     else{
       const h=this.dentro(e.clientX,e.clientY,22);
       const el=document.elementFromPoint(e.clientX,e.clientY);
@@ -433,7 +439,7 @@ class Lector{
     const g=this.g;if(!g||e.pointerId!==g.id)return;
     g.x=e.clientX;g.y=e.clientY;
     const dx=g.x-g.x0,dy=g.y-g.y0;
-    if(!g.mov&&Math.hypot(dx,dy)>9){g.mov=true;clearTimeout(g.lt)}
+    if(!g.mov&&Math.hypot(dx,dy)>(g.lapiz?3:9)){g.mov=true;clearTimeout(g.lt)}
     if(this.cargando||this.salto)return;
     if(g.m!=="off"){if(g.mov&&g.a!=null){this.actualizaSel();this.vigilaBorde()}return}
     if(this.continuo)return; // el desplazamiento lo hace el propio navegador
@@ -512,6 +518,7 @@ class Lector{
       this.pintar();return;
     }
     if(g.m!=="off"&&(g.mov||g.largo)){if(g.partes.length&&this.cb.aviso)this.cb.aviso(g.partes,g.m==="borrar");this.pintar();return}
+    if(g.lapiz)this.pintar();   // un toque con el Pencil: se quita la muestra y sigue como un toque normal
     // La página iba detrás del dedo: se pasa si se ha deslizado lo bastante (o rápido)
     if(g.arr){
       const v=dx/Math.max(1,Date.now()-g.t0);

@@ -6,7 +6,8 @@ const fechaLarga=d=>new Date(d||Date.now()).toLocaleDateString("es-ES",{day:"num
 
 /* Modelo: lo que lleva el documento, ya ordenado en el orden del libro y agrupado por apartados del índice. */
 function modelo(libro,marcas,o){
-  o=Object.assign({agrupar:"capitulos",notas:true,etiquetas:null,intro:"",titulo:"",ubicacion:false,excluir:[]},o||{});
+  o=Object.assign({agrupar:"capitulos",notas:true,etiquetas:null,intro:"",titulo:"",ubicacion:false,excluir:[],caps:{},indice:false,saltos:false},o||{});
+  const porCap=o.agrupar!=="colores";
   const exc=new Set(o.excluir||[]),vale=m=>m.incluir!==false&&!exc.has(m.color);
   const cum=[];let tot=0;(libro.longs||[]).forEach(n=>{cum.push(tot);tot+=n});
   const pct=m=>tot?Math.min(100,Math.round(100*((cum[m.cap]||0)+m.ini)/tot)):null;
@@ -33,20 +34,27 @@ function modelo(libro,marcas,o){
       if(!secciones.length||clave!==ult){
         const ch=cadena(t),prev=secciones.length?secciones[secciones.length-1].cadena:[];
         const heads=[];ch.forEach((x,j)=>{if(!prev[j]||prev[j].k!==x.k)heads.push({texto:x.label,nivel:Math.min(j,2)})});
-        secciones.push({cabeceras:heads,cadena:ch,items:[]});ult=clave;
+        const k=t?t.cap+":"+t.off:"-";   // 2.13: el resumen propio de cada apartado se guarda con su sitio en el libro
+        secciones.push({cabeceras:heads,cadena:ch,items:[],clave:k,apartado:t?t.label:"Principio",resCap:String((o.caps||{})[k]||"").trim()});ult=clave;
       }
       secciones[secciones.length-1].items.push(item(m,t));
     });
   }
-  return {titulo:o.titulo||libro.titulo,autor:libro.autor||"",fecha:fechaLarga(),intro:(o.intro||"").trim(),secciones,total:ms.length,etiquetas,agrupar:o.agrupar,notas:o.notas};
+  // índice al principio: las cabeceras de las secciones con cuántas citas entran en cada una
+  const indice=o.indice&&porCap?secciones.flatMap(s=>{const n=s.items.filter(it=>it.incl||o.todos).length;return s.cabeceras.map((h,j)=>({texto:h.texto,nivel:h.nivel,n:j===s.cabeceras.length-1?n:null}))}):null;
+  secciones.forEach((s,i)=>{s.salto=!!(o.saltos&&porCap&&i>0&&s.cabeceras.length&&s.cabeceras[0].nivel===0)});
+  return {titulo:o.titulo||libro.titulo,autor:libro.autor||"",fecha:fechaLarga(),intro:(o.intro||"").trim(),secciones,total:ms.length,etiquetas,agrupar:o.agrupar,notas:o.notas,indice};
 }
 
 /* ---------- Markdown y texto ---------- */
 function aMd(M){
   const L=[];L.push("# "+M.titulo);if(M.autor)L.push("*"+M.autor+"*");L.push("*Resumen de subrayados · "+M.fecha+"*","");
   if(M.intro)L.push(M.intro,"");
+  if(M.indice&&M.indice.length){L.push("## Índice","");M.indice.forEach(x=>L.push("  ".repeat(x.nivel)+"- "+x.texto+(x.n?" ("+x.n+")":"")));L.push("")}
   M.secciones.forEach(s=>{
+    if(s.salto)L.push("---","");
     s.cabeceras.forEach(h=>L.push("#".repeat(Math.min(h.nivel+2,4))+" "+h.texto));if(s.cabeceras.length)L.push("");
+    if(s.resCap)L.push("**Resumen del apartado:** "+s.resCap.replace(/\n/g,"  \n"),"");
     s.items.forEach(it=>{
       L.push("> «"+it.texto+"»"+(it.etiqueta?"  — *"+it.etiqueta+"*":"")+(it.ubic?" ("+it.ubic+")":""));
       if(it.nota)L.push("","**Nota:** "+it.nota.replace(/\n/g,"  \n"));
@@ -58,8 +66,10 @@ function aMd(M){
 function aTexto(M){
   const L=[M.titulo.toUpperCase()];if(M.autor)L.push(M.autor);L.push("Resumen de subrayados · "+M.fecha,"");
   if(M.intro)L.push(M.intro,"");
+  if(M.indice&&M.indice.length){L.push("ÍNDICE");M.indice.forEach(x=>L.push("  ".repeat(x.nivel)+x.texto+(x.n?" ("+x.n+")":"")));L.push("")}
   M.secciones.forEach(s=>{
     s.cabeceras.forEach(h=>L.push((h.nivel===0?h.texto.toUpperCase():h.texto)));if(s.cabeceras.length)L.push("");
+    if(s.resCap)L.push("Resumen del apartado: "+s.resCap,"");
     s.items.forEach(it=>{L.push("«"+it.texto+"»"+(it.etiqueta?" ["+it.etiqueta+"]":"")+(it.ubic?" ("+it.ubic+")":""));if(it.nota)L.push("   Nota: "+it.nota);L.push("")});
   });
   return L.join("\n").replace(/\n{3,}/g,"\n\n").trim()+"\n";
@@ -72,8 +82,10 @@ function aHtml(M){
   h+=`<p class="rd-f">Resumen de subrayados · ${he(M.fecha)}</p>`;
   if(M.intro)h+=`<div class="rd-i">${he(M.intro).replace(/\n/g,"<br>")}</div>`;
   if(!M.secciones.length)h+=`<p class="rd-vacio">Todavía no hay subrayados que mostrar.</p>`;
+  if(M.indice&&M.indice.length)h+=`<h2 class="rd-h">Índice</h2><ul class="rd-idx">${M.indice.map(x=>`<li class="n${x.nivel}">${he(x.texto)}${x.n?`<span>${x.n}</span>`:""}</li>`).join("")}</ul>`;
   M.secciones.forEach(s=>{
-    s.cabeceras.forEach(x=>{const n=Math.min(x.nivel+2,4);h+=`<h${n} class="rd-h">${he(x.texto)}</h${n}>`});
+    s.cabeceras.forEach((x,j)=>{const n=Math.min(x.nivel+2,4);h+=`<h${n} class="rd-h${s.salto&&!j?" rd-salto":""}">${he(x.texto)}</h${n}>`});
+    if(s.resCap)h+=`<p class="rd-c"><b>Resumen del apartado.</b> ${he(s.resCap).replace(/\n/g,"<br>")}</p>`;
     s.items.forEach(it=>{
       h+=`<blockquote class="rd-q">«${he(it.texto)}»${it.etiqueta?` <span class="rd-e">${he(it.etiqueta)}</span>`:""}${it.ubic?` <span class="rd-d">(${he(it.ubic)})</span>`:""}</blockquote>`;
       if(it.nota)h+=`<p class="rd-n"><b>Nota:</b> ${he(it.nota).replace(/\n/g,"<br>")}</p>`;
@@ -97,8 +109,10 @@ function docxDocumento(M){
   if(M.autor)P.push(par("Subtitle",run(M.autor)));
   P.push(par("Fecha",run("Resumen de subrayados · "+M.fecha)));
   if(M.intro)M.intro.split(/\n{2,}/).forEach(b=>P.push(par("Normal",run(b.trim()))));
+  if(M.indice&&M.indice.length){P.push(par("Heading1",run("Índice")));M.indice.forEach(x=>P.push(par("Indice",run(x.texto)+(x.n?run("\t"+x.n,{color:"666666"}):""),`<w:ind w:left="${x.nivel*360}"/>`)))}
   M.secciones.forEach(s=>{
-    s.cabeceras.forEach(h=>P.push(par("Heading"+(Math.min(h.nivel,2)+1),run(h.texto))));
+    s.cabeceras.forEach((h,j)=>P.push(par("Heading"+(Math.min(h.nivel,2)+1),run(h.texto),s.salto&&!j?"<w:pageBreakBefore/>":"")));
+    if(s.resCap)s.resCap.split(/\n{2,}/).forEach((b,k)=>P.push(par("ResCap",(k?"":run("Resumen del apartado. ",{b:1}))+run(b.trim()))));
     s.items.forEach(it=>{
       let r=run("«"+it.texto+"»");
       if(it.etiqueta)r+=run("  "+it.etiqueta,{b:1,sz:18,color:"666666",caps:1});
@@ -123,6 +137,8 @@ ${estilo("Heading2","heading 2",{next:"Normal",ppr:'<w:keepNext/><w:keepLines/><
 ${estilo("Heading3","heading 3",{next:"Normal",ppr:'<w:keepNext/><w:keepLines/><w:spacing w:before="240" w:after="100"/><w:jc w:val="left"/><w:outlineLvl w:val="2"/>',rpr:'<w:b/><w:bCs/><w:i/><w:iCs/><w:sz w:val="26"/><w:szCs w:val="26"/>'})}
 ${estilo("Cita","Cita",{ppr:'<w:keepLines/><w:pBdr><w:left w:val="single" w:sz="18" w:space="10" w:color="B8B8B8"/></w:pBdr><w:spacing w:before="100" w:after="60"/><w:ind w:left="567" w:right="284"/>',rpr:'<w:i/><w:iCs/>'})}
 ${estilo("Nota","Nota",{ppr:'<w:spacing w:after="140"/><w:ind w:left="567" w:right="284"/><w:jc w:val="left"/>',rpr:'<w:sz w:val="22"/><w:szCs w:val="22"/><w:color w:val="333333"/>'})}
+${estilo("ResCap","Resumen del apartado",{ppr:'<w:spacing w:before="60" w:after="160"/><w:pBdr><w:bottom w:val="dotted" w:sz="4" w:space="4" w:color="BBBBBB"/></w:pBdr>'})}
+${estilo("Indice","Índice",{ppr:'<w:tabs><w:tab w:val="right" w:leader="dot" w:pos="9000"/></w:tabs><w:spacing w:after="40"/><w:jc w:val="left"/>'})}
 ${estilo("Footer","footer",{q:0,ppr:'<w:jc w:val="center"/>',rpr:'<w:sz w:val="18"/><w:szCs w:val="18"/><w:color w:val="777777"/>'})}
 </w:styles>`;
 const PIE=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:pStyle w:val="Footer"/></w:pPr><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>`;

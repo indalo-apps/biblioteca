@@ -83,7 +83,7 @@ with sync_playwright() as p:
     nuevo = dict(j["subrayado"]); nuevo.update({"forma": "media", "cols": {}, "t": nuevo["t"] + 1000})
     pg.evaluate("j=>fusionarDatos(j)", {"marcas": [], "libros": [], "subrayado": nuevo}); pg.wait_for_timeout(200)
     ok(pg.evaluate("()=>PREF.lector.sub.forma") == "media" and pg.evaluate("()=>colorInfo('amarillo').css") == "#ffd54a", "uno más reciente de otro dispositivo se aplica aquí")
-    ok(pg.evaluate("()=>normSub({int:9,forma:'x',cols:{amarillo:'rojo',verde:'#00FF00'}})") == {"int": 4, "forma": "franja", "esq": "redonda", "grosor": 1, "vel": "normal", "cols": {"verde": "#00ff00"}, "t": 0}, "los ajustes raros se corrigen")
+    ok(pg.evaluate("()=>normSub({int:9,forma:'x',cols:{amarillo:'rojo',verde:'#00FF00'}})") == {"int": 4, "forma": "franja", "esq": "redonda", "grosor": 1, "vel": "normal", "lapiz": "sub", "cols": {"verde": "#00ff00"}, "t": 0}, "los ajustes raros se corrigen")
     ok(not errs, "sin errores en la consola" + ("" if not errs else " → " + "; ".join(errs[:2])))
     b.close()
 print("\nTODO BIEN" if not fallos else f"\nFALLAN {len(fallos)}"); sys.exit(1 if fallos else 0)

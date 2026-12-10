@@ -7,7 +7,7 @@ const PANELES={indice:"Contenido",marcadores:"Marcadores",marcas:"Resaltados y n
 const fechaLarga=ts=>{const t=new Date(ts||Date.now()).toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long",year:"numeric"});return t.charAt(0).toUpperCase()+t.slice(1)};
 const corto=(t,n)=>t.length>n?t.slice(0,n).replace(/\s+\S*$/,"")+"…":t;
 // Estado del panel de notas: se conserva mientras el libro está abierto
-const NT={q:"",color:"",etiq:"",conNota:false,orden:store.get("bib.nt-orden","pag"),sel:null,abierto:null,sugG:[]};
+const NT={q:"",color:"",etiq:"",conNota:false,mapa:false,orden:store.get("bib.nt-orden","pag"),sel:null,abierto:null,sugG:[]};
 
 function abrirPanel(tab,ancla){
   tab=tab||store.get("bib.tab-idx","indice");
@@ -119,19 +119,47 @@ function pintaNotas(c){
       </div>
       <div class="nt-acc">
         <div class="seg mini" role="group" aria-label="Ordenar"><button data-nto="pag" aria-pressed="${NT.orden==="pag"}">Por página</button><button data-nto="fecha" aria-pressed="${NT.orden==="fecha"}">Por fecha</button><button data-nto="manual" aria-pressed="${NT.orden==="manual"}">A mi manera</button></div>
-        <button class="btn" data-ntsel aria-pressed="${!!sel}">${sel?"Hecho":"Elegir"}</button>
+        <button class="btn" data-ntmapa aria-pressed="${NT.mapa}" aria-label="Mapa del libro: dónde has subrayado"><span data-i="mapa"></span>Mapa</button>
+        ${NT.mapa?"":`<button class="btn" data-ntsel aria-pressed="${!!sel}">${sel?"Hecho":"Elegir"}</button>`}
         <button class="btn" data-ntexp aria-label="Exportar a Word, Markdown o PDF"><span data-i="compartir"></span>Exportar</button>
       </div>
     </div>
     <p class="hint nt-cuenta" role="status">${l.length===todas.length?`${todas.length} resaltado${todas.length===1?"":"s"}${nNota?` · ${nNota} con nota`:""}`:`${l.length} de ${todas.length} resaltados`}</p>
-    ${l.length?`<ul class="lista-m nt-l">${grupos}</ul>`:`<p class="hint">No hay ningún resaltado${NT.q?` con «${esc(NT.q)}»`:""} con este filtro.</p>`}
-    ${sel?`<div class="nt-barra" role="toolbar" aria-label="Con los elegidos"><span class="nt-n-sel">${sel.size} elegido${sel.size===1?"":"s"}</span>
+    ${!l.length?`<p class="hint">No hay ningún resaltado${NT.q?` con «${esc(NT.q)}»`:""} con este filtro.</p>`:NT.mapa?mapaLibro(l):`<ul class="lista-m nt-l">${grupos}</ul>`}
+    ${sel&&!NT.mapa?`<div class="nt-barra" role="toolbar" aria-label="Con los elegidos"><span class="nt-n-sel">${sel.size} elegido${sel.size===1?"":"s"}</span>
       <button class="btn" data-ntall>${l.length&&l.every(m=>sel.has(m.id))?"Ninguno":"Todos"}</button>
       <button class="btn" data-ntbcop ${sel.size?"":"disabled"}><span data-i="copiar"></span>Copiar</button>
       <span class="nt-bcol" role="group" aria-label="Cambiar el color de los elegidos">${COLORES.map(k=>`<button class="btn icono" data-ntbcol="${k.id}" aria-label="Poner en «${k.nombre}»" ${sel.size?"":"disabled"}><i class="chip ${k.id==="linea"?"linea":""}" style="${k.id==="linea"?"":"background:"+k.css}"></i></button>`).join("")}</span>
       <button class="btn peligro" data-ntbdel ${sel.size?"":"disabled"}>Borrar</button></div>`:""}`;
   iconos(c);
   if(foco!=null){const q=c.querySelector("#nt-q");q.focus({preventScroll:true});try{q.setSelectionRange(foco,foco)}catch(_){}}
+}
+/* ---------- Mapa del libro (2.13): dónde has subrayado, por apartados del índice ---------- */
+// Reparte los subrayados (los que se ven con el filtro) entre las entradas del índice; sin índice, por partes del libro.
+function mapaGrupos(l){
+  const toc=(L.toc||[]).map((t,k)=>({...t,k})).sort((a,b)=>a.cap-b.cap||a.off-b.off||a.k-b.k);
+  const grupos=toc.map(t=>({label:t.label,nivel:Math.min(t.nivel||0,2),cap:t.cap,off:t.off,ms:[]}));
+  let ini=null;
+  if(!toc.length){for(let i=0;i<L.nCap;i++)if((L.longs[i]||0)>0)grupos.push({label:"Parte "+(grupos.length+1),nivel:0,cap:i,off:0,ms:[]})}
+  const sl=l.slice().sort((a,b)=>a.cap-b.cap||a.ini-b.ini);
+  sl.forEach(m=>{let r=-1;for(let j=0;j<grupos.length;j++){const t=grupos[j];if(t.cap<m.cap||(t.cap===m.cap&&t.off<=m.ini))r=j;else break}
+    if(r<0){if(!ini)ini={label:"Antes del índice",nivel:0,cap:0,off:0,ms:[]};ini.ms.push(m)}else grupos[r].ms.push(m)});
+  return ini?[ini,...grupos]:grupos;
+}
+function mapaLibro(l){
+  const N=60,b=new Array(N).fill(0),tot=Math.max(1,L.total);
+  l.forEach(m=>{b[Math.min(N-1,Math.floor(N*((L.cum[m.cap]||0)+m.ini)/tot))]++});
+  const mb=Math.max(1,...b),g=mapaGrupos(l),mx=Math.max(1,...g.map(x=>x.ms.length)),a=tocActual();
+  const top=g.filter(x=>x.ms.length).sort((x,y)=>y.ms.length-x.ms.length)[0];
+  const aqui=lector&&lector.cap>=0?100*((L.cum[lector.cap]||0)+lector.offActual())/tot:-1;
+  NT.mapaG=g;
+  return `<div class="mp">
+    <div class="mp-tira" aria-hidden="true">${b.map((n,i)=>n?`<i style="left:${(100*i/N).toFixed(2)}%;width:${(100/N).toFixed(2)}%;height:${Math.round(22+78*n/mb)}%"></i>`:"").join("")}${aqui>=0?`<b style="left:${aqui.toFixed(1)}%"></b>`:""}</div>
+    <div class="mp-ej hint" aria-hidden="true"><span>Principio</span><span>▲ = dónde estás</span><span>Final</span></div>
+    ${top?`<p class="hint">Donde más has subrayado: <b>${esc(top.label)}</b> (${top.ms.length}). Toca un apartado para ir a su primer subrayado.</p>`:""}
+    <ul class="lista-m mp-l">${g.map((x,i)=>{const n=x.ms.length,nn=x.ms.filter(m=>(m.nota||"").trim()).length,act=x.cap!=null&&L.toc[a]&&L.toc[a].cap===x.cap&&L.toc[a].off===x.off;
+      return `<li class="nivel${x.nivel}"><button class="fila-m mp-f${n?"":" vacio"}${act?" actual":""}" data-mpg="${i}" ${n?"":"disabled"} aria-label="${esc(x.label)}: ${n?`${n} subrayado${n===1?"":"s"}${nn?`, ${nn} con nota`:""}`:"sin subrayados"}${act?", estás aquí":""}"><span class="mp-t"><span>${esc(x.label)}</span><span class="mp-bar" aria-hidden="true"><i style="width:${n?Math.max(4,Math.round(100*n/mx)):0}%"></i></span></span><span class="mp-n" aria-hidden="true">${n||"—"}${nn?`<small>📝 ${nn}</small>`:""}</span></button></li>`}).join("")}</ul>
+  </div>`;
 }
 // cambia uno o varios subrayados (de cualquier capítulo) y devuelve lo de antes para Deshacer
 async function cambiaMarcas(ids,fn){
@@ -158,6 +186,8 @@ async function clicNotas(e,c,h){
   const mv=t.closest("[data-ntmov]");if(mv){await mueveNota(mv.dataset.id,+mv.dataset.ntmov);pintaNotas(c);return true}
   if(await clicExtra(e,ctxPanel(c)))return true;
   const o=t.closest("[data-nto]");if(o){NT.orden=o.dataset.nto;store.set("bib.nt-orden",NT.orden);pintaNotas(c);return true}
+  if(t.closest("[data-ntmapa]")){NT.mapa=!NT.mapa;NT.sel=null;NT.abierto=null;pintaNotas(c);return true}
+  const mg=t.closest("[data-mpg]");if(mg){const x=(NT.mapaG||[])[+mg.dataset.mpg],m=x&&x.ms[0];if(m)await saltaA(m.cap,m.ini,[m.ini,m.fin]);return true}
   if(t.closest("[data-ntsel]")){NT.sel=NT.sel?null:new Set();NT.abierto=null;pintaNotas(c);return true}
   if(t.closest("[data-ntexp]")){cerrarHoja(true);location.hash="#resumen/"+L.id;return true}
   const mm=t.closest("[data-ntm]");if(mm){NT.abierto=NT.abierto===mm.dataset.ntm?null:mm.dataset.ntm;pintaNotas(c);const ta=c.querySelector("#nt-nota");if(ta){autosize(ta);ta.closest(".nt").scrollIntoView({block:"nearest"})}return true}
@@ -240,7 +270,7 @@ function abrirTexto(ancla){
 
 /* ---------- Aa › Subrayado ---------- */
 function seccionSub(){
-  const S=PREF.lector.sub,b=(k,v,t)=>`<button data-${k}="${v}" aria-pressed="${String(S[{sf:"forma",se:"esq",sg:"grosor",sv:"vel"}[k]])===String(v)}">${t}</button>`;
+  const S=PREF.lector.sub,b=(k,v,t)=>`<button data-${k}="${v}" aria-pressed="${String(S[{sf:"forma",se:"esq",sg:"grosor",sv:"vel",sl:"lapiz"}[k]])===String(v)}">${t}</button>`;
   return `<section id="aa-subr" aria-labelledby="aa-sub">
     <h3 id="aa-sub">Subrayado</h3>
     <p class="aa-sub-m" id="aa-sub-m" aria-label="Muestra de cómo quedan los subrayados"></p>
@@ -251,6 +281,8 @@ function seccionSub(){
     <div class="hint" id="aa-sg">Grosor de la línea</div><div class="seg" role="group" aria-labelledby="aa-sg">${b("sg",0,"Fina")}${b("sg",1,"Media")}${b("sg",2,"Gruesa")}</div>
     <div class="hint" id="aa-sv">Velocidad al subrayar</div><div class="seg" role="group" aria-labelledby="aa-sv" aria-describedby="aa-svd">${b("sv","rapida","Rápida")}${b("sv","normal","Normal")}${b("sv","pausada","Pausada")}</div>
     <p class="hint" id="aa-svd">Cuánto hay que mantener el dedo para empezar a subrayar y lo que tarda en pasar de página al llegar al borde.</p>
+    <div class="hint" id="aa-sl">Apple Pencil</div><div class="seg" role="group" aria-labelledby="aa-sl" aria-describedby="aa-sld">${b("sl","sub","Subraya")}${b("sl","borrar","Borra")}${b("sl","dedo","Como el dedo")}</div>
+    <p class="hint" id="aa-sld">Con «Subraya», al pasar el Pencil por el texto se subraya al momento con el último color, sin mantener ni entrar en Subrayar; con «Borra», quita lo subrayado. Un toque con el Pencil pasa la página o abre la nota, como el dedo.</p>
     <div class="hint" id="aa-sc">Colores</div>
     <div class="aa-cols" role="group" aria-labelledby="aa-sc">${COLORES.map(c=>`<label><input type="color" data-scol="${c.id}" value="${c.css}" aria-label="Color de «${c.nombre}»">${esc(c.nombre)}</label>`).join("")}</div>
     <button class="btn" data-sreset="1" ${Object.keys(S.cols).length?"":"disabled"}>Volver a los colores de siempre</button>
@@ -271,6 +303,7 @@ function enlazaSub(caja){
     else if(d.se){cambia(s=>{s.esq=d.se});marca("se",d.se)}
     else if(d.sg!=null){cambia(s=>{s.grosor=+d.sg});marca("sg",d.sg)}
     else if(d.sv){cambia(s=>{s.vel=d.sv});marca("sv",d.sv)}
+    else if(d.sl){cambia(s=>{s.lapiz=d.sl});marca("sl",d.sl)}
     else if(d.sreset){cambia(s=>{s.cols={}});caja.querySelectorAll("[data-scol]").forEach(i=>{i.value=COLORES.find(c=>c.id===i.dataset.scol).css});toast("Colores de siempre")}
   });
   const rng=caja.querySelector("#aa-sint");
