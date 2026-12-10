@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.17",["🖍 La barra de subrayar es más bonita: colores redondos con su forma siempre visible, el elegido se marca con un aro, y en el iPad y el ordenador todo va en una sola franja centrada."]],
   ["2.16",["📍 Cada libro guarda dónde está su archivo. El ordenador con la carpeta conectada lo apunta solo (por ejemplo, «Biblioteca › Libros › Historia») y se ve en el iPad y el iPhone al tocar un libro en gris, junto con el nombre del archivo. También puedes escribirlo tú en las opciones del libro (···)."]],
   ["2.15",["🔔 El aviso «Subrayado guardado · Deshacer» sale abajo, más pequeño, dura menos y ya no se queda encima al cambiar de pantalla.","★ Cada tipo de subrayado lleva además una forma (★ Importante, ◆ Idea, ? Duda, # Dato) y los nombres de la barra de colores son más grandes y caben enteros.","🗂️ Resaltados y notas: arriba solo el buscador y los filtros; ordenar, mapa, elegir y exportar salen con el botón «···». La página va junto a la fecha.","🅰️ Aa más corta: tamaño, temas y apariencia a la vista; «Personalizar texto» y «Subrayado» se abren aparte (recuerda cuáles dejas abiertos). En el ordenador solo salen los tipos de letra que tiene.","✕ Las hojas se cierran con el aspa de arriba, sin botón repetido abajo. La hoja de Contenido, Marcadores y Notas lleva el título del libro.","🎨 «Añadir libro» solo donde se ven los libros; el Resumen exporta con botones iguales y con icono; en el iPad la barra lateral usa los colores de la app.","🔎 Detalles: letra algo mayor en la barra del lector, botones de arriba de 44 pt, «Recientes primero / Antiguos primero», «Volver» con texto en el Resumen y nada de «última página del capítulo» en la portada."]],
   ["2.14.1",["⬅️ Arreglado: en algunos libros, Aa › Alineación › «Izquierda» no hacía nada porque el propio libro pedía el texto justificado. Ahora manda lo que eliges en Aa; lo que el libro centra sigue centrado."]],
@@ -935,7 +936,7 @@ async function copiarTexto(t){
 function pintaColores(){
   const caja=$("#lt-bot .colores");
   caja.innerHTML=COLORES.map(c=>`<button class="col" role="radio" aria-checked="false" data-modo="sub" data-c="${c.id}">${muestraCol(c)}${c.nombre}</button>`).join("")+
-    `<button class="col" role="radio" aria-checked="false" data-modo="borrar"><i class="goma"></i>Borrar</button>`;
+    `<button class="col" role="radio" aria-checked="false" data-modo="borrar"><i class="goma" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15.5 4.5l4 4-9 9H6.5l-2-2a1.4 1.4 0 0 1 0-2z"/><path d="M10.5 8.5l5 5M10.5 17.5H20"/></svg></i>Borrar</button>`;
   refrescaColores();
 }
 function refrescaColores(){

@@ -615,3 +615,34 @@ input[type=range]{accent-color:var(--ac)}
 .ubic-t{margin:0;line-height:1.45}
 .ubic-ed summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--ac);font-weight:600}
 .ubic-ed textarea{width:100%;margin-bottom:.4rem}
+
+/* 2.17: barra de subrayar más cuidada. Colores redondos con su forma siempre visible; el elegido lleva un aro grueso
+   (se distingue por grosor, no por color) y su nombre en negrita. En pantallas anchas, todo en una franja centrada. */
+#lt-bot .b-marcando{max-width:640px;margin:0 auto}
+#lt-bot .colores{gap:0;padding:4px;border-radius:20px;background:color-mix(in srgb,var(--lfg) 5%,var(--lbg));border:1px solid var(--raya)}
+#lt-bot .col,#lt-bot .col[aria-checked=true]{border:0;background:none;border-radius:16px;min-height:62px;gap:.3rem;color:var(--lmut);font-weight:500;flex:1 1 0;padding:.25rem .1rem}
+#lt-bot .col[aria-checked=true]{color:var(--lfg);font-weight:700}
+#lt-bot .col i{width:30px;height:30px;border-radius:50%;font-size:.8rem;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12);transition:transform .15s,box-shadow .15s}
+#lt-bot .col i b{visibility:visible}
+#lt-bot .col i:after{content:none}
+#lt-bot .col[aria-checked=true] i{transform:scale(1.08);box-shadow:0 0 0 2.5px var(--lbg),0 0 0 5px var(--lfg)}
+#lt-bot .col i.linea{background:color-mix(in srgb,var(--lfg) 9%,var(--lbg));border:0}
+#lt-bot .col i.linea:before{content:"";position:absolute;left:7px;right:7px;top:50%;margin-top:-2px;height:4px;border-radius:2px;background:var(--c-linea,#d9534f)}
+#lt-bot .col i.goma{background:none;border:0;box-shadow:inset 0 0 0 1.5px var(--lmut);color:var(--lfg)}
+#lt-bot .col[aria-checked=true] i.goma{box-shadow:inset 0 0 0 1.5px var(--lmut),0 0 0 2.5px var(--lbg),0 0 0 5px var(--lfg)}
+#lt-bot .col i.goma svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#lt-bot .col:focus-visible{outline:2px solid var(--foco);outline-offset:-2px}
+#lt-bot .b-fila{margin-top:.35rem}
+#lt-bot .b-fila .btn.lt:not(.primario){color:var(--lmut);font-weight:500}
+#lt-bot .btn.lt.primario{min-height:40px;padding:0 1.6em;font-weight:600}
+@media(min-width:760px){
+  #lt-bot .b-marcando{display:none;max-width:980px}
+  #lector.marcando #lt-bot .b-marcando{display:grid;grid-template-columns:1fr minmax(0,560px) auto 1fr;align-items:center;gap:.8rem}
+  #lector.marcando #lt-bot .b-fila{display:contents}
+  #lt-bot .b-fila [data-a=pag-ant]{grid-column:1;justify-self:start}
+  #lt-bot .colores{grid-column:2;grid-row:1}
+  #lt-bot .b-fila [data-a=listo]{grid-column:3;grid-row:1}
+  #lt-bot .b-fila [data-a=pag-sig]{grid-column:4;justify-self:end}
+  #lt-bot .col{min-height:58px}
+}
+@media(prefers-reduced-motion:reduce){#lt-bot .col i{transition:none}#lt-bot .col[aria-checked=true] i{transform:none}}
