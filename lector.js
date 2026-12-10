@@ -109,6 +109,7 @@ class Lector{
     c.setProperty("--lf",(FUENTES[q.fuente]||FUENTES.newyork).css);
     c.setProperty("--lw",q.negrita?"600":"400");
     c.setProperty("--al",q.justificar?"justify":"left");
+    this.cols.classList.toggle("sin-guiones",q.guiones===false);
     if(this.raiz&&this.cap>=0&&(q.estilo||"libro")!==(estiloAntes||"libro")){this.irACap(this.cap,{off});return} // cambiar de estilo vuelve a leer el capítulo
     if(this.raiz){this.maqueta();if(this.continuo){this.scrollAOff(off);this.pag=this.pagScroll()}else{this.pag=this.paginaDe(off);this.mover(false)}this.pintar();this.emitir()}
   }
