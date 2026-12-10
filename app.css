@@ -525,3 +525,11 @@ label.lab{display:block;font-weight:600;margin:.8rem 0 .3rem}
 .seg-pag{display:flex;gap:.6rem;align-items:flex-start;padding:.6rem .7rem;border-radius:12px;background:var(--ac2);margin:.4rem 0;line-height:1.4}
 .seg-pag input{width:22px;height:22px;flex:none;margin-top:.1rem}
 .seg-pers{margin-top:1rem}
+
+/* 2.9 · Libros sin archivo en este dispositivo: portada en gris con una nube */
+.lib-p{position:relative}
+.lib-p.sin-arch img{filter:grayscale(1);opacity:.5}
+.nube-b{position:absolute;right:6px;bottom:6px;min-width:28px;height:28px;padding:0 6px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--fg);border:1.5px solid var(--fg);font-size:15px;line-height:1;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+#aviso-arch .aviso label.btn{flex:none}
+#estante.lista .nube-b{min-width:20px;height:20px;font-size:11px;right:1px;bottom:1px;padding:0 3px;border-width:1px}
+.lib-p.sin-arch .falsa{filter:none;opacity:1;background:#5c5c5c!important}

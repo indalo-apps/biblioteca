@@ -59,13 +59,12 @@ function segDiaria(){if(Date.now()-store.get("bib.seg-diaria",0)>20*3600e3)retur
 async function segPlan(j){
   const loc=new Map((await DB.todos("marcas")).map(m=>[m.id,m]));
   const libros=new Map((await DB.todos("libros")).map(l=>[l.id,l]));
-  const quitados=store.get("bib.quitados",{});
   const p={marcas:[],notas:[],marcadores:[],intros:[],fichas:[],paginas:[]};
   for(const m of j.marcas||[]){if(!m||!m.id||!m.libro)continue;const l=loc.get(m.id);
     if(!l)p.marcas.push(m);
     else if(m.nota&&!(l.nota||"").trim())p.notas.push({...l,nota:m.nota})}
   for(const c of j.libros||[]){if(!c||!c.id)continue;const l=libros.get(c.id);
-    if(!l){if(!quitados[c.id])p.fichas.push(c);continue}
+    if(!l){p.fichas.push(c);continue}
     const ya=new Set((l.marcadores||[]).map(x=>x.id));
     (c.marcadores||[]).filter(x=>x&&x.id&&!ya.has(x.id)).forEach(x=>p.marcadores.push({libro:c.id,m:x}));
     const ci=((c.resumen||{}).intro||"").trim();if(ci&&!((l.resumen||{}).intro||"").trim())p.intros.push({libro:c.id,intro:c.resumen.intro});
@@ -94,10 +93,10 @@ async function segAplica(p,conPaginas){
       await DB.put("libros",l)}
     store.set("bib.borradas",b);
   }
-  // fichas de libros que ya no están: vuelven con su página, marcadores y resumen al añadir otra vez el libro
-  if(p.fichas.length){const q=store.get("bib.quitados",{});
-    p.fichas.forEach(l=>{q[l.id]={titulo:l.titulo,pos:l.pos,prog:l.prog,resumen:l.resumen,marcadores:l.marcadores||[],colecciones:l.colecciones||[],paraLeer:!!l.paraLeer,terminado:l.terminado||0,fecha:ahora}});
-    store.set("bib.quitados",q)}
+  // libros que ya no están: vuelven a la biblioteca sin archivo (2.9), con su página, marcadores y resumen; para leerlos, se elige su archivo.
+  // «anadido» de ahora: cuentan como añadidos otra vez, así un «quitado» antiguo de otro dispositivo no los vuelve a quitar
+  for(const l of p.fichas){quitaFuera(l.id);const q=store.get("bib.quitados",{});if(q[l.id]){delete q[l.id];store.set("bib.quitados",q)}
+    await DB.put("libros",{...fichaDe(l),anadido:ahora})}
   if(typeof nubeCambio==="function")nubeCambio();
   await renderBiblio();if(L)await recargaMarcasLector();
 }
@@ -156,7 +155,7 @@ async function verPlan(j,titulo){
       ${fila(p.notas.length,segPl(p.notas.length,"nota que ahora está vacía","notas que ahora están vacías"))}
       ${fila(p.marcadores.length,segPl(p.marcadores.length,"marcador que ya no está","marcadores que ya no están"))}
       ${fila(p.intros.length,segPl(p.intros.length,"introducción de resumen que ahora está vacía","introducciones de resumen que ahora están vacías"))}
-      ${fila(p.fichas.length,segPl(p.fichas.length,"libro que ya no está en la biblioteca (vuelve con su página y marcadores al añadirlo otra vez)","libros que ya no están en la biblioteca (vuelven con su página y marcadores al añadirlos otra vez)"))}
+      ${fila(p.fichas.length,segPl(p.fichas.length,"libro que ya no está en la biblioteca (vuelve, con su página y marcadores; para leerlo, elige su archivo)","libros que ya no están en la biblioteca (vuelven, con su página y marcadores; para leerlos, elige sus archivos)"))}
     </ul>`:`<p>No falta ningún subrayado, nota ni marcador.</p>`}
     ${p.paginas.length?`<label class="seg-pag"><input type="checkbox" id="seg-pag"> Volver también a la página más avanzada de esa copia en ${segPl(p.paginas.length,"libro","libros")}: ${p.paginas.slice(0,4).map(x=>`«${esc(x.titulo)}» (${Math.round(x.prog*100)} % en vez de ${Math.round(x.ahora*100)} %)`).join(", ")}${p.paginas.length>4?"…":""}</label>`:""}
     <p class="hint">Lo que tienes ahora no se toca. Antes de recuperar se guarda otra copia automática, por si acaso.</p>`,

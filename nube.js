@@ -5,14 +5,15 @@
    1. Se pide al servidor su versión del estado y la lista de libros (/info).
    2. Si ha cambiado desde la última vez (otro dispositivo guardó algo), se baja el estado y se FUSIONA con lo de aquí
       (la misma fusión de «Recuperar o fusionar una copia»: nada se pisa, gana lo más reciente y se respetan los borrados).
-      Los libros que faltan aquí se bajan; los de aquí que faltan allí se suben; los quitados a propósito se quitan.
+      Desde la 2.9 los libros (EPUB) no se suben ni se bajan: cada dispositivo los coge de iCloud Drive o de donde estén, y los que
+      faltan aquí entran como libros sin archivo (con su ficha). Los quitados a propósito se quitan también del servidor.
    3. Si aquí hay cambios, se sube el estado entero comprimido diciendo sobre qué versión se fusionó. Si otro dispositivo
       se ha adelantado (409), se vuelve al paso 1. Así nunca se pierde lo de nadie.
    Se sincroniza al abrir la app, al volver a ella, al recuperar la conexión y unos segundos después de cada cambio. */
 "use strict";
 const NUBE_SERVIDOR="https://biblioteca-nube.carlos-bd9.workers.dev";
 const NUBE_MAX_LIBRO=95*1024*1024;   // el servidor guarda los libros grandes en partes; Cloudflare admite peticiones de hasta 100 MB
-const NUBE={conf:store.get("bib.nube",null),corre:null,sucio:false,t:null,fusionando:false,estado:"",grandes:[]};
+const NUBE={conf:store.get("bib.nube",null),corre:null,sucio:false,t:null,fusionando:false,estado:""};
 // conf = {url, token, v}  (token: SHA-256 de la clave; v: versión del servidor con la que está al día este dispositivo)
 
 function nubeConectada(){return !!(NUBE.conf&&NUBE.conf.token&&NUBE.conf.url)}
@@ -56,7 +57,7 @@ function nubeSincronizar(manual){
   return NUBE.corre;
 }
 async function nubeVuelta(manual){
-  const conf=NUBE.conf,cuenta={bajados:0,subidos:0,nuevas:0,cambiadas:0,quitar:0,fuera:0};let cambioAqui=false;
+  const conf=NUBE.conf,cuenta={fichas:0,nuevas:0,cambiadas:0,quitar:0,fuera:0};let cambioAqui=false;
   if(!navigator.onLine){nubeAviso("Sin conexión: se sincronizará cuando vuelva.");if(manual)toast("Sin conexión");return null}
   try{
     for(let intento=0;intento<4;intento++){
@@ -66,47 +67,24 @@ async function nubeVuelta(manual){
       let r=await nubePide("/info");if(!r.ok)throw await nubeError(r);
       const info=await r.json(),enServidor=new Set(info.libros.map(l=>l.id));
       let v=info.v,j=null;
-      const locales0=new Set((await DB.todos("libros")).map(l=>l.id)),fuera0=store.get("bib.fuera",{});
-      const faltan=[...enServidor].filter(id=>!locales0.has(id)&&!fuera0[id]);
       // 1) traer lo del servidor si ha cambiado
-      if(info.v!==conf.v||faltan.length){
+      if(info.v!==conf.v){
         r=await nubePide("/estado");if(!r.ok)throw await nubeError(r);
         if(r.status===200){v=+r.headers.get("X-Version")||info.v;j=JSON.parse(await nubeDescomprime(await r.arrayBuffer()));if(j.app!=="biblioteca"||!Array.isArray(j.marcas))j=null}
       }
       if(j){
-        // libros que faltan aquí (salvo los que alguien quitó después de añadirlos)
-        const fuera=Object.assign({},fuera0);for(const [id,ts] of Object.entries(j.fuera||{}))if(+ts>(fuera[id]||0))fuera[id]=+ts;
-        const meta=new Map((j.libros||[]).map(l=>[l.id,l]));
-        const bajar=[...enServidor].filter(id=>!locales0.has(id)&&!(fuera[id]&&fuera[id]>=((meta.get(id)||{}).anadido||0)));
         NUBE.fusionando=true;
         try{
-          for(let i=0;i<bajar.length;i++){
-            const id=bajar[i],l=meta.get(id)||{};
-            nubeAviso(`Bajando ${bajar.length===1?"un libro":"libro "+(i+1)+" de "+bajar.length}${l.titulo?": «"+l.titulo+"»":""}…`);
-            const rb=await nubePide("/libro/"+id,{espera:900000});if(!rb.ok)continue;
-            const blob=await rb.blob();
-            if(await anadirLibro(new File([blob],(l.titulo||id)+".epub",{type:"application/epub+zip"}),{silencio:true,fondo:true})){cuenta.bajados++;quitaFuera(id)}
-          }
           const f=await fusionarDatos(j);
-          cuenta.nuevas+=f.nuevas.length;cuenta.cambiadas+=f.cambiadas.length;cuenta.quitar+=f.quitar.length;cuenta.fuera+=f.fuera;
-          if(cuenta.bajados||f.nuevas.length||f.cambiadas.length||f.quitar.length||f.fuera)cambioAqui=true;
+          cuenta.fichas+=f.fichas||0;cuenta.nuevas+=f.nuevas.length;cuenta.cambiadas+=f.cambiadas.length;cuenta.quitar+=f.quitar.length;cuenta.fuera+=f.fuera;
+          if(f.fichas||f.nuevas.length||f.cambiadas.length||f.quitar.length||f.fuera)cambioAqui=true;
         }finally{NUBE.fusionando=false}
       }
-      // 2) libros: subir los de aquí que faltan allí y quitar allí los quitados a propósito
-      const fuera=store.get("bib.fuera",{});NUBE.grandes=[];
-      const subir=(await DB.todos("libros")).filter(l=>!enServidor.has(l.id)&&!fuera[l.id]);
-      for(let i=0;i<subir.length;i++){
-        const l=subir[i],blob=await DB.get("archivos",l.id);if(!blob)continue;
-        if(blob.size>NUBE_MAX_LIBRO){NUBE.grandes.push(l.titulo);continue}
-        nubeAviso(`Subiendo ${subir.length===1?"un libro":"libro "+(i+1)+" de "+subir.length}: «${l.titulo}»…`);
-        const ru=await nubePide("/libro/"+l.id,{metodo:"PUT",cuerpo:blob,espera:900000,cabeceras:{"Content-Type":"application/epub+zip"}});
-        if(!ru.ok)throw await nubeError(ru);
-        cuenta.subidos++;
-      }
-      const locales=new Set((await DB.todos("libros")).map(l=>l.id));
+      // 2) los libros que se quitaron a propósito se borran también del servidor (de cuando se subían, hasta la 2.8)
+      const fuera=store.get("bib.fuera",{}),locales=new Set((await DB.todos("libros")).map(l=>l.id));
       for(const id of enServidor)if(fuera[id]&&!locales.has(id)){const rd=await nubePide("/libro/"+id,{metodo:"DELETE"});if(!rd.ok)throw await nubeError(rd)}
       // 3) subir el estado si aquí hay algo que el servidor no tiene
-      if(sucio||cuenta.subidos){
+      if(sucio){
         const cuerpo=await nubeComprime(JSON.stringify(await datosCopia()));
         r=await nubePide("/estado?v="+v,{metodo:"PUT",cuerpo,cabeceras:{"Content-Type":"application/octet-stream"}});
         if(r.status===409){NUBE.sucio=true;continue}          // otro dispositivo se adelantó: fusionar otra vez
@@ -117,14 +95,13 @@ async function nubeVuelta(manual){
       nubeAviso(nubeTextoEstado());
       if(cambioAqui){await renderBiblio()}
       const pl=(n,s,p)=>n+" "+(n===1?s:p),partes=[];
-      if(cuenta.bajados)partes.push(pl(cuenta.bajados,"libro nuevo","libros nuevos"));
+      if(cuenta.fichas)partes.push(pl(cuenta.fichas,"libro de otro dispositivo (elige su archivo para leerlo)","libros de otros dispositivos (elige sus archivos para leerlos)"));
       if(cuenta.nuevas)partes.push(pl(cuenta.nuevas,"subrayado nuevo","subrayados nuevos"));
       if(cuenta.cambiadas)partes.push(pl(cuenta.cambiadas,"nota puesta al día","notas puestas al día"));
       if(cuenta.quitar)partes.push(pl(cuenta.quitar,"subrayado borrado","subrayados borrados"));
       if(cuenta.fuera)partes.push(pl(cuenta.fuera,"libro quitado","libros quitados"));
       if(partes.length)toast("Sincronizado: "+partes.join(", "));
       else if(manual)toast("✓ Todo está al día en tus dispositivos");
-      if(NUBE.grandes.length&&manual)toast("No se ha subido «"+NUBE.grandes[0]+"»: pasa de 95 MB");
       return cuenta;
     }
     throw new Error("Otro dispositivo está guardando a la vez. Se reintentará en un momento.");
@@ -139,8 +116,7 @@ async function nubeVuelta(manual){
 function nubeTextoEstado(){
   const u=store.get("bib.nube-ultima",0);if(!u)return "Conectado. Aún no se ha sincronizado.";
   const d=new Date(u),hoy=new Date().toDateString()===d.toDateString();
-  return "✓ Sincronizado "+(hoy?"hoy a las "+d.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"}):"el "+d.toLocaleDateString("es-ES",{day:"numeric",month:"long"})+" a las "+d.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"}))+"."+
-    (NUBE.grandes.length?" No se ha subido «"+NUBE.grandes.join("», «")+"» porque pasa de 95 MB.":"");
+  return "✓ Sincronizado "+(hoy?"hoy a las "+d.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"}):"el "+d.toLocaleDateString("es-ES",{day:"numeric",month:"long"})+" a las "+d.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"}))+".";
 }
 
 /* ---------- Historial del servidor (2.8): versiones anteriores del estado, para «Recuperar lo perdido» ---------- */
@@ -157,10 +133,10 @@ async function nubeEstadoDe(v){
 /* ---------- Ajustes › Sincronizar entre dispositivos ---------- */
 function nubeAjustesHTML(){
   const titulo=`<h3>Sincronizar entre dispositivos</h3>`;
-  if(nubeConectada())return titulo+`<p class="hint">Tus libros, subrayados, notas y por dónde vas son los mismos en todos los dispositivos conectados con tu clave.</p>
+  if(nubeConectada())return titulo+`<p class="hint">Tus subrayados, notas, marcadores y por dónde vas son los mismos en todos los dispositivos conectados con tu clave. Los libros no se suben: cada dispositivo usa el archivo que tú le das (de iCloud Drive, por ejemplo), y los que no tiene salen en gris hasta que eliges su archivo.</p>
     <p class="nube-est" id="n-est" role="status">${esc(NUBE.corre?NUBE.estado||"Sincronizando…":NUBE.estado&&!/^✓/.test(NUBE.estado)?NUBE.estado:nubeTextoEstado())}</p>
     <div class="fila"><button class="btn" data-x="n-ya">🔄 Sincronizar ahora</button><button class="btn" data-x="n-salir">Desconectar este dispositivo</button></div>`;
-  return titulo+`<p class="hint">Ten los mismos libros, subrayados, notas y página en el iPhone, el iPad y el Mac. Se guardan en tu propio servidor de Cloudflare, protegidos con una clave que solo sabes tú. Pon la misma clave en cada dispositivo.</p>
+  return titulo+`<p class="hint">Ten los mismos subrayados, notas, marcadores y página en el iPhone, el iPad y el Mac, sin subir los libros: cada dispositivo los coge de iCloud Drive o de donde los tengas. Se guardan en tu propio servidor de Cloudflare, protegidos con una clave que solo sabes tú. Pon la misma clave en cada dispositivo.</p>
     <label class="hint" for="n-clave">Clave de tu biblioteca (8 caracteres o más)</label>
     <input type="password" id="n-clave" autocomplete="current-password" autocapitalize="off" spellcheck="false" minlength="8">
     <p class="nube-est" id="n-est" role="status"></p>
