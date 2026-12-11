@@ -19,7 +19,7 @@ function ajustesEstados(){
 }
 function ajustesPlegados(html){
   const est=ajustesEstados(),trozos=html.split(/(?=<h3>)/),grupos=[];
-  const fin=["Acerca de","Fuentes","Aviso","Versión"];
+  const fin=["Acerca de","Fuentes","Aviso","Versión","Registro de parones"];
   for(const t of trozos){
     const m=t.match(/^<h3>(.*?)<\/h3>/);
     if(!m){if(grupos.length)grupos[grupos.length-1].c+=t;else grupos.push({t:"",c:t,raw:true});continue}
