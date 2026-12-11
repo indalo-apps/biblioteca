@@ -87,7 +87,8 @@ with sync_playwright() as p:
     A.evaluate(SINC); B.evaluate(SINC)
     MA, MB = A.evaluate(MARCAS), B.evaluate(MARCAS)
     ok({"C", "D"} <= set(MA) and {"C", "D"} <= set(MB), "dos dispositivos que guardan a la vez no se pisan")
-    vA, vB = A.evaluate("()=>NUBE.conf.v"), B.evaluate("()=>NUBE.conf.v")
+    # desde la 2.24, la versión del estado partido (pv); antes, la del estado de un solo documento (v)
+    vA, vB = A.evaluate("()=>NUBE.conf.pv||NUBE.conf.v"), B.evaluate("()=>NUBE.conf.pv||NUBE.conf.v")
     ok(vA == vB and vA >= 4, f"y quedan en la misma versión del servidor ({vA}, {vB})")
 
     print("  -- página por la que vas --")

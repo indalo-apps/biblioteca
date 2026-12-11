@@ -44,6 +44,80 @@ async function nubeDescomprime(buf){
 }
 function nubeAviso(t){NUBE.estado=t;const e=document.getElementById("n-est");if(e)e.textContent=t}
 
+/* ---------- Estado partido en paquetes (2.24) ----------
+   Antes se subía todo (subrayados y fichas de todos los libros) en un solo documento, con un tope de 1,9 MB comprimido.
+   Ahora se parte en paquetes fijos: «base» (todo lo que no es de un libro), «vocab», «d:xx» (NP_D paquetes con las fichas y
+   los subrayados de los libros: cada libro cae siempre en el mismo, según su id) e «i:x» (NP_I paquetes con los índices).
+   Se guarda aquí (base «biblioteca-nube») el texto de cada paquete tal como lo tiene el servidor: al sincronizar se traen solo
+   los que han cambiado, se rehace el estado entero para la misma fusión de siempre y se suben solo los que han cambiado aquí.
+   Los paquetes se escriben con las claves ordenadas, para que dos dispositivos con lo mismo escriban exactamente lo mismo. */
+const NP_D=24,NP_I=6,NP_INDICE=["nCap","longs","total","toc"];
+function npHash(s){let h=2166136261;s=String(s||"");for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h}
+const npD=id=>"d:"+(npHash(id)%NP_D).toString(16).padStart(2,"0"),npI=id=>"i:"+(npHash(id)%NP_I).toString(16);
+function jsonEstable(v){
+  if(v===null||typeof v!=="object")return JSON.stringify(v===undefined?null:v);
+  if(Array.isArray(v))return "["+v.map(x=>x===undefined?"null":jsonEstable(x)).join(",")+"]";
+  return "{"+Object.keys(v).sort().filter(k=>v[k]!==undefined).map(k=>JSON.stringify(k)+":"+jsonEstable(v[k])).join(",")+"}";
+}
+// estado entero (el de datosCopia) → Map(clave → texto)
+function npPartir(j){
+  const out=new Map(),d=new Map(),ix=new Map(),en=(m,k,f)=>{if(!m.has(k))m.set(k,f());return m.get(k)};
+  const base={};for(const k of Object.keys(j))if(!["libros","marcas","fecha","vocab","vocabBorr"].includes(k))base[k]=j[k];
+  out.set("base",jsonEstable(base));
+  if((j.vocab&&j.vocab.length)||(j.vocabBorr&&Object.keys(j.vocabBorr).length))out.set("vocab",jsonEstable({vocab:j.vocab||[],vocabBorr:j.vocabBorr||{}}));
+  for(const l of j.libros||[]){const f={},i={};for(const k of Object.keys(l))(NP_INDICE.includes(k)?i:f)[k]=l[k];
+    en(d,npD(l.id),()=>({libros:{},marcas:[]})).libros[l.id]=f;en(ix,npI(l.id),()=>({}))[l.id]=i}
+  for(const m of j.marcas||[])en(d,npD(m.libro),()=>({libros:{},marcas:[]})).marcas.push(m);
+  for(const [k,v] of d){v.marcas.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);out.set(k,jsonEstable(v))}
+  for(const [k,v] of ix)out.set(k,jsonEstable(v));
+  return out;
+}
+// Map(clave → texto) → estado entero, como el de datosCopia (para fusionarDatos y «Recuperar lo perdido»)
+function npJuntar(m){
+  const j={app:"biblioteca",version:5,fecha:new Date().toISOString(),libros:[],marcas:[]},ind={};
+  if(m.has("base"))Object.assign(j,JSON.parse(m.get("base")));
+  j.fecha=j.fecha||new Date().toISOString();
+  if(m.has("vocab")){const v=JSON.parse(m.get("vocab"));j.vocab=v.vocab||[];j.vocabBorr=v.vocabBorr||{}}
+  for(const [k,t] of m)if(k.startsWith("i:"))Object.assign(ind,JSON.parse(t));
+  const libros=[],marcas=[];
+  for(const [k,t] of m)if(k.startsWith("d:")){const v=JSON.parse(t);for(const id of Object.keys(v.libros||{}))libros.push(Object.assign({},v.libros[id],ind[id]||{}));marcas.push(...(v.marcas||[]))}
+  j.libros=libros;j.marcas=marcas;return j;
+}
+// [4 bytes: largo de la cabecera][cabecera JSON][paquetes]
+function npEmpaqueta(cab,trozos){
+  const c=new TextEncoder().encode(JSON.stringify(cab)),o=new Uint8Array(4+c.length+trozos.reduce((s,t)=>s+t.length,0));
+  new DataView(o.buffer).setUint32(0,c.length);o.set(c,4);let p=4+c.length;for(const t of trozos){o.set(t,p);p+=t.length}return o;
+}
+async function npDesempaqueta(buf){
+  const u=new Uint8Array(buf),n=new DataView(u.buffer,u.byteOffset).getUint32(0),cab=JSON.parse(new TextDecoder().decode(u.subarray(4,4+n)));
+  let p=4+n;const m=new Map();
+  for(const x of cab.partes){if(x.n<0){m.set(x.k,null);continue}m.set(x.k,await nubeDescomprime(u.slice(p,p+x.n)));p+=x.n}
+  return {v:cab.v,completo:!!cab.completo,m};
+}
+// copia de los paquetes del servidor, en este dispositivo («__pv»: la versión del servidor a la que corresponden)
+const NPC={db:null,
+  abre(){if(this.db)return Promise.resolve(this.db);
+    return new Promise((ok,no)=>{const r=indexedDB.open("biblioteca-nube",1);r.onupgradeneeded=()=>r.result.createObjectStore("c",{keyPath:"k"});
+      r.onsuccess=()=>{this.db=r.result;ok(this.db)};r.onerror=()=>no(r.error)})},
+  async todo(){const d=await this.abre();const l=await new Promise((ok,no)=>{const q=d.transaction("c").objectStore("c").getAll();q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+    const m=new Map();let pv=0;for(const x of l){if(x.k==="__pv")pv=+x.t||0;else m.set(x.k,x.t)}return {m,pv}},
+  async guarda(cambios,pv,todoNuevo){const d=await this.abre(),t=d.transaction("c","readwrite"),s=t.objectStore("c");
+    if(todoNuevo)s.clear();for(const [k,v] of cambios){if(v===null)s.delete(k);else s.put({k,t:v})}s.put({k:"__pv",t:String(pv)});
+    await new Promise((ok,no)=>{t.oncomplete=ok;t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)})},
+  async vacia(){try{const d=await this.abre(),t=d.transaction("c","readwrite");t.objectStore("c").clear();await new Promise(ok=>{t.oncomplete=ok;t.onerror=ok})}catch(e){}}
+};
+// sube los paquetes que difieren de los del servidor; devuelve la versión nueva, la de antes si no había nada, o null si otro se adelantó
+async function npSube(local,serv,v,legado){
+  const poner=[],quitar=[],trozos=[],cambios=new Map();
+  for(const [k,t] of local)if(serv.get(k)!==t){const c=await nubeComprime(t);poner.push({k,n:c.length});trozos.push(c);cambios.set(k,t)}
+  for(const k of serv.keys())if(!local.has(k)){quitar.push(k);cambios.set(k,null)}
+  if(!poner.length&&!quitar.length&&legado===undefined)return {v,cambios};
+  const r=await nubePide("/partes?v="+v+(legado!==undefined?"&legado="+legado:""),{metodo:"PUT",cuerpo:npEmpaqueta({poner,quitar},trozos),cabeceras:{"Content-Type":"application/octet-stream"},espera:60000});
+  if(r.status===409)return null;
+  if(!r.ok)throw await nubeError(r);
+  return {v:(await r.json()).v,cambios};
+}
+
 // Llamada en cada cambio guardado (app.js › avisaCambio): sincroniza al rato
 function nubeCambio(){
   if(!nubeConectada()||NUBE.fusionando)return;
@@ -72,8 +146,21 @@ async function nubeVuelta(manual){
       let r=await nubePide("/info");if(!r.ok)throw await nubeError(r);
       const info=await r.json(),enServidor=new Set(info.libros.map(l=>l.id));
       let v=info.v,j=null;
-      // 1) traer lo del servidor si ha cambiado
-      if(info.v!==conf.v){
+      // 2.24: servidor con el estado partido (o que sabe partirlo): paquetes. Un servidor sin actualizar (sin «pv»), como antes.
+      const conPartes=info.pv!==undefined;
+      let np=null;
+      if(conPartes&&info.partes){
+        np=await NPC.todo();if(np.pv!==(conf.pv||0)||!conf.pv)np={m:new Map(),pv:0};   // si la copia no cuadra, se pide todo
+        if(info.pv!==np.pv){
+          r=await nubePide("/partes?desde="+np.pv,{espera:60000});if(!r.ok)throw await nubeError(r);
+          const x=await npDesempaqueta(await r.arrayBuffer());
+          const m=x.completo?new Map():new Map(np.m);for(const [k,t] of x.m){if(t===null)m.delete(k);else m.set(k,t)}
+          await NPC.guarda(x.completo?m:x.m,x.v,x.completo);np={m,pv:x.v};conf.pv=x.v;nubeGuarda();
+          j=npJuntar(m);
+        }
+      }
+      // 1) traer lo del servidor si ha cambiado (estado de un solo documento: servidor sin partir todavía)
+      else if(info.v!==conf.v){
         r=await nubePide("/estado");if(!r.ok)throw await nubeError(r);
         if(r.status===200){v=+r.headers.get("X-Version")||info.v;j=JSON.parse(await nubeDescomprime(await r.arrayBuffer()));if(j.app!=="biblioteca"||!Array.isArray(j.marcas))j=null}
       }
@@ -88,8 +175,24 @@ async function nubeVuelta(manual){
       // 2) los libros que se quitaron a propósito se borran también del servidor (de cuando se subían, hasta la 2.8)
       const fuera=store.get("bib.fuera",{}),locales=new Set((await DB.todos("libros")).map(l=>l.id));
       for(const id of enServidor)if(fuera[id]&&!locales.has(id)){const rd=await nubePide("/libro/"+id,{metodo:"DELETE"});if(!rd.ok)throw await nubeError(rd)}
-      // 3) subir el estado si aquí hay algo que el servidor no tiene
-      if(sucio){
+      // 3) subir lo que el servidor no tiene
+      if(conPartes&&!info.partes){
+        // primer dispositivo con la 2.24: pasa el estado a paquetes (antes, una copia automática por si acaso)
+        await segCopia("antes");
+        const s=await npSube(npPartir(await datosCopia()),new Map(),0,info.v);
+        if(!s){NUBE.sucio=true;continue}                    // otro se adelantó: volver a empezar, ya con paquetes
+        await NPC.guarda(s.cambios,s.v,true);conf.pv=s.v;v=info.v;
+      }
+      else if(conPartes){
+        if(sucio||!conf.pv){
+          const s=await npSube(npPartir(await datosCopia()),np.m,np.pv);
+          if(!s){NUBE.sucio=true;continue}
+          if(s.v!==np.pv)await NPC.guarda(s.cambios,s.v,false);
+          conf.pv=s.v;
+        }else conf.pv=np.pv;
+        v=info.v;
+      }
+      else if(sucio){
         const cuerpo=await nubeComprime(JSON.stringify(await datosCopia()));
         r=await nubePide("/estado?v="+v,{metodo:"PUT",cuerpo,cabeceras:{"Content-Type":"application/octet-stream"}});
         if(r.status===409){NUBE.sucio=true;continue}          // otro dispositivo se adelantó: fusionar otra vez
@@ -112,7 +215,7 @@ async function nubeVuelta(manual){
     }
     throw new Error("Otro dispositivo está guardando a la vez. Se reintentará en un momento.");
   }catch(e){
-    const t=e.codigo==="clave"?"La clave no es correcta: vuelve a conectar este dispositivo en Ajustes.":e.codigo==="demasiados"?e.message:e.name==="AbortError"?"El servidor no responde. Se reintentará más tarde.":(e.message||"No se ha podido sincronizar.");
+    const t=e.codigo==="clave"?"La clave no es correcta: vuelve a conectar este dispositivo en Ajustes.":e.codigo==="demasiados"||e.codigo==="actualiza"?e.message:e.name==="AbortError"?"El servidor no responde. Se reintentará más tarde.":(e.message||"No se ha podido sincronizar.");
     nubeAviso(t);if(manual)toast(t);
     if(e.codigo==="clave"){NUBE.conf=null;nubeGuarda()}
     if(pend){NUBE.sucio=true;store.set("bib.nube-sucio",1)}
@@ -157,6 +260,8 @@ async function nubeHistorial(){
 async function nubeEstadoDe(v){
   const r=await nubePide("/historial/"+v,{espera:60000});if(!r.ok)throw await nubeError(r);
   const vs=await nubeHistorial().catch(()=>[]),f=(vs.find(x=>x.v===v)||{}).fecha;
+  // versión del estado partido (2.24): paquetes que hay que juntar
+  if(r.headers.get("X-Formato")==="partes"){const x=await npDesempaqueta(await r.arrayBuffer());const m=new Map();for(const [k,t] of x.m)if(t!==null)m.set(k,t);return {j:npJuntar(m),fecha:f}}
   return {j:JSON.parse(await nubeDescomprime(await r.arrayBuffer())),fecha:f};
 }
 
@@ -230,7 +335,7 @@ async function nubeAjustesAccion(x,h){
   if(x==="n-clave-cambia"){await nubeCambiaClave(h);return}
   if(x==="n-ya"){await nubeSincronizar(true);est(NUBE.estado||nubeTextoEstado());return}
   if(x==="n-salir"){
-    NUBE.conf=null;nubeGuarda();store.set("bib.nube-ultima",0);NUBE.estado="";nubeFallo(null);
+    NUBE.conf=null;nubeGuarda();store.set("bib.nube-ultima",0);NUBE.estado="";nubeFallo(null);await NPC.vacia();
     cerrarHoja(true);abrirAjustes();toast("Desconectado. Lo que hay en este dispositivo se queda aquí.");return}
   if(x==="n-conectar"||x==="n-nueva"){
     const clave=h.querySelector("#n-clave").value,url=h.querySelector("#n-url").value.trim();
@@ -247,7 +352,7 @@ async function nubeAjustesAccion(x,h){
           if(clave.length<CLAVE_MIN){est(`Es el primer dispositivo que conectas, así que esta clave será la de tu biblioteca. Usa una de ${CLAVE_MIN} caracteres o más: por ejemplo, cuatro palabras que recuerdes.`);h.querySelector("#n-clave").focus();return}
           est("Es el primer dispositivo que conectas: esta clave quedará como la de tu biblioteca. Si es la que quieres, pulsa el botón otra vez.");b.dataset.x="n-nueva";b.textContent="Sí, usar esta clave para mi biblioteca";return}
         throw e}
-      store.set("bib.nube-url",url);NUBE.conf=conf;nubeGuarda();NUBE.sucio=true;NUBE.fallos=0;nubeFallo(null);
+      store.set("bib.nube-url",url);NUBE.conf=conf;nubeGuarda();NUBE.sucio=true;NUBE.fallos=0;nubeFallo(null);await NPC.vacia();
       cerrarHoja(true);abrirAjustes();await nubeSincronizar(true);
       const e2=document.getElementById("n-est");if(e2)e2.textContent=NUBE.estado;
     }catch(e){est(e.codigo==="clave"?"Esa clave no es la de tu biblioteca. Usa la misma que pusiste en tu primer dispositivo.":e.codigo==="demasiados"?e.message:e.name==="AbortError"||e instanceof TypeError?"No se llega al servidor. Comprueba la conexión y la dirección.":e.message)}
