@@ -9,7 +9,7 @@
 set -u
 cd "$(dirname "$0")/.."
 export AXE="${AXE:-node_modules/axe-core/axe.min.js}"
-SIN="prueba v219 v220 v221 v2211 organizar fusion orden recuperar v214 v215 subrayado continuo estilo safari paginas tamano ubicacion portadas margen guiones alineacion carpeta"
+SIN="prueba v219 v220 v221 v2211 v222 organizar fusion orden recuperar v214 v215 subrayado continuo estilo safari paginas tamano ubicacion portadas margen guiones alineacion carpeta"
 CON="nube seguridad sinarchivo limpieza"
 elige(){ local f="" t; for t in $1; do [[ "$PEDIDAS" == *" $t "* ]] && f="$f $t"; done; echo "$f"; }
 if [ $# -gt 0 ]; then PEDIDAS=" $* "; SIN=$(elige "$SIN"); CON=$(elige "$CON"); fi

@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory() as d:
         pg = ctx.new_page()
         pg.on("pageerror", lambda e: ok(False, "error de página: " + str(e)))
         pg.goto(URL); pg.wait_for_timeout(700)
-        ok(pg.evaluate("()=>VERSION").startswith("2.21"), "versión 2.21")
+        ok(pg.evaluate("()=>VERSION") >= "2.21", "versión 2.21 o posterior")
         pg.set_input_files("#f-libro", [r_es, r_en]); pg.wait_for_function("()=>DB.todos('libros').then(l=>l.length===2)", timeout=30000); pg.wait_for_timeout(500)
         ids = pg.evaluate("()=>Object.fromEntries(LIBROS.map(m=>[m.titulo,m.id]))")
 

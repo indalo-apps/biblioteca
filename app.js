@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.22",["⚡ Más ligera con muchos libros: las portadas se guardan aparte y en pequeño, así que volver a la biblioteca, pasar página, sincronizar y hacer la copia automática ya no cargan con todas las portadas. Los libros que ya tenías se pasan solos la primera vez.","🔍 «Dentro de los libros» busca mucho más deprisa: cada libro se prepara una sola vez y la búsqueda solo compara.","🔑 Tu servidor de sincronización ya no deja probar claves sin freno: tras diez claves equivocadas seguidas desde un mismo sitio, espera 15 minutos. La clave de una biblioteca nueva tiene que tener 12 caracteres o más, y en Ajustes › Sincronizar puedes cambiar la tuya."]],
   ["2.21.1",["🔄 Arreglado: si la sincronización fallaba justo al subir (sin cobertura, o al cerrar la app), lo último que habías subrayado o leído no llegaba a tus otros dispositivos hasta que hacías otro cambio. Ahora se queda pendiente y se sube en cuanto se puede.","🖍 Arreglado: en el iPhone, la barra de colores de Subrayar tapaba la última línea de la página.","⚠ Si la sincronización lleva más de un día fallando, o este dispositivo se ha desconectado, sale un aviso en la biblioteca (antes solo se veía en Ajustes)."]],
   ["2.21",["🔤 Vocabulario: cada palabra que buscas en el diccionario desde un libro se guarda en Notas › Vocabulario, en dos listas, Castellano e Inglés, con la frase del libro donde salió. Escribe tu definición o tu traducción (en inglés trae sola la definición), repasa con tarjetas y exporta a Word, Markdown o Anki.","🔆 Al leer, en Aa › Pantalla: la pantalla ya no se apaga sola mientras lees, puedes poner la página más oscura que el brillo mínimo (con tono cálido) y ver la hora en una esquina.","🔍 Toca una imagen del libro (un mapa, un gráfico) para verla en grande: amplía con dos dedos y cierra con ✕ o deslizando hacia abajo.","📱 Si en otro dispositivo ibas por otra página, al abrir el libro te lo dice («Ibas por la p. 120 en el iPad») y eliges si ir o quedarte.","🅰️ Tu propia letra: en Aa › Personalizar texto › «Añadir letra…» elige un archivo .ttf u .otf. La letra elegida pasa a tus otros dispositivos.","📖 En Ajustes › Al abrir la app puedes elegir ir directamente al último libro, por donde ibas."]],
   ["2.20",["✏️ Datos del libro: en el botón ··· de cada libro, «Datos del libro» deja cambiar el título, el autor, la serie y su número, el año, la editorial, el idioma y la portada (con una imagen tuya o sin portada). Se ve igual en todos tus dispositivos.","📚 «Buscar en Open Library»: con el ISBN (si el libro lo trae, ya sale puesto) o con el título y el autor, trae los datos y la portada; los revisas antes de guardar. «Volver a los datos del archivo» deshace todo."]],
@@ -67,7 +68,14 @@ const IC={
   vlista:'<rect x="4" y="5" width="4" height="5" rx="1"/><rect x="4" y="14" width="4" height="5" rx="1"/><path d="M11 7.5h9M11 16.5h9"/>'
 };
 // texto sin tildes ni mayúsculas y con la MISMA longitud (para buscar y luego señalar lo encontrado en el texto original)
-function plano(s){s=String(s||"");let o="";for(let i=0;i<s.length;i++){const c=s[i],b=(c.normalize("NFD")[0]||c).toLowerCase();o+=b.length===1?b:c}return o}
+/* Texto sin tildes y en minúsculas, con la misma longitud (cada letra se cambia por una sola: así las posiciones valen para el
+   texto original). Desde la 2.22, con una tabla de las 65.536 letras hecha la primera vez: da lo mismo que antes, letra por
+   letra, y es unas diez veces más rápido en textos largos (buscar dentro de los libros). */
+let PLANO_T=null;
+function plano(s){s=String(s||"");
+  if(!PLANO_T){PLANO_T=new Uint16Array(65536);for(let i=0;i<65536;i++){const c=String.fromCharCode(i),d=(c.normalize("NFD")[0]||c).toLowerCase();PLANO_T[i]=d.length===1?d.charCodeAt(0):i}}
+  const n=s.length,u=new Uint16Array(n);for(let i=0;i<n;i++)u[i]=PLANO_T[s.charCodeAt(i)];
+  let o="";for(let i=0;i<n;i+=8192)o+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return o}
 function iconos(raiz){(raiz||document).querySelectorAll("[data-i]").forEach(e=>{if(!e.firstChild)e.innerHTML=`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[e.dataset.i]||""}</svg>`})}
 const icono=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
 function toast(msg,act){const t=$("#toast");t.textContent=msg;t.classList.remove("act");
@@ -115,6 +123,50 @@ mqOscuro.addEventListener("change",aplicaTema);
 /* ===================== BASE DE DATOS (en este dispositivo) ===================== */
 // Cada cambio guardado se avisa a la sincronización (nube.js), que lo sube al rato si está conectada
 function avisaCambio(){if(typeof nubeCambio==="function")nubeCambio();if(typeof carpCambio==="function")carpCambio()}
+/* ---------- Miniaturas de portada (2.22) ----------
+   Hasta la 2.21 la portada iba entera dentro de la ficha de cada libro, y la ficha se lee y se guarda a cada momento (cada
+   página, cada sincronización, cada copia automática). Ahora va aparte, en la base «biblioteca-portadas», y reducida a una
+   miniatura (como mucho 420 × 630, JPEG): unos 40 KB. Se guarda como bytes, no como Blob (en el iPhone, un Blob leído de
+   IndexedDB y vuelto a guardar puede quedar roto). Al abrir la app se leen todas una vez y quedan en memoria (PORT.mapa).
+   Si la miniatura no se puede hacer (imagen que el navegador no sabe dibujar), se guarda la imagen tal cual. */
+const PORT=(()=>{
+  let db=null,carga=null;const mapa=new Map(),minis=new WeakSet();   // minis: toda miniatura que ha salido de aquí (la de ahora o una anterior)
+  const abre=()=>db?Promise.resolve(db):new Promise((ok,no)=>{
+    const r=indexedDB.open("biblioteca-portadas",1);r.onupgradeneeded=()=>r.result.createObjectStore("p",{keyPath:"id"});
+    r.onsuccess=()=>{db=r.result;ok(db)};r.onerror=()=>no(r.error)});
+  const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+  const hecho=t=>new Promise((ok,no)=>{t.oncomplete=()=>ok();t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)});
+  async function miniatura(blob){
+    const url=URL.createObjectURL(blob);
+    try{
+      const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error("imagen"));i.src=url});
+      if(!img.naturalWidth||!img.naturalHeight)throw new Error("imagen");
+      const k=Math.min(1,630/img.naturalHeight,420/img.naturalWidth);
+      // ya es pequeña y es JPEG: se deja como está
+      if(k===1&&/jpe?g/i.test(blob.type)&&blob.size<120000)return {b:await blob.arrayBuffer(),t:blob.type};
+      const w=Math.max(1,Math.round(img.naturalWidth*k)),h=Math.max(1,Math.round(img.naturalHeight*k));
+      const c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,w,h);x.drawImage(img,0,0,w,h);
+      const j=await new Promise(ok=>c.toBlob(ok,"image/jpeg",.8));if(!j||!j.size)throw new Error("jpeg");
+      return {b:await j.arrayBuffer(),t:"image/jpeg"};
+    }catch(e){return {b:await blob.arrayBuffer(),t:blob.type||"image/jpeg"}}
+    finally{URL.revokeObjectURL(url)}
+  }
+  const olvida=id=>{mapa.delete(id);if(typeof portadas!=="undefined"){const u=portadas.get(id);if(u){URL.revokeObjectURL(u);portadas.delete(id)}}};
+  return {mapa,miniatura,esMini:b=>minis.has(b),
+    // lee todas las miniaturas una vez (la primera vez que se piden las fichas)
+    listo(){if(!carga)carga=(async()=>{try{const d=await abre();for(const r of await req(d.transaction("p").objectStore("p").getAll()))if(r&&r.b&&r.b.byteLength){const b=new Blob([r.b],{type:r.t||"image/jpeg"});minis.add(b);mapa.set(r.id,b)}}catch(e){}})();return carga},
+    // guarda la miniatura de una portada (Blob original); devuelve el Blob de la miniatura
+    async poner(id,blob){
+      if(!(blob instanceof Blob)||!blob.size)return null;
+      const m=await miniatura(blob);if(!m.b||!m.b.byteLength)return null;
+      const d=await abre(),t=d.transaction("p","readwrite");t.objectStore("p").put({id,b:m.b,t:m.t});await hecho(t);
+      olvida(id);const nb=new Blob([m.b],{type:m.t});minis.add(nb);mapa.set(id,nb);return nb;
+    },
+    async quitar(id){olvida(id);try{const d=await abre(),t=d.transaction("p","readwrite");t.objectStore("p").delete(id);await hecho(t)}catch(e){}},
+    async ids(){try{const d=await abre();return await req(d.transaction("p").objectStore("p").getAllKeys())}catch(e){return []}}
+  };
+})();
+
 const DB=(()=>{
   let db=null,ko=null;
   const abre=()=>db?Promise.resolve(db):new Promise((ok,no)=>{
@@ -124,19 +176,24 @@ const DB=(()=>{
     r.onsuccess=()=>{db=r.result;ok(db)};r.onerror=()=>no(r.error);
   });
   const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
-  /* Portadas: se guardan como bytes («portadaB», «portadaT») y no como Blob. En el iPhone, un Blob leído de IndexedDB y vuelto
-     a guardar puede quedar roto (la imagen sale con «?»), y la sincronización vuelve a guardar los libros a menudo.
-     Al leer, «portada» se rehace como Blob en memoria; al guardar, se quita. */
-  const conPortada=r=>{if(r&&r.portadaB&&!(r.portada instanceof Blob))r.portada=new Blob([r.portadaB],{type:r.portadaT||"image/jpeg"});return r};
-  const sinPortadaBlob=async v=>{if(!v||!(v.portada instanceof Blob))return v;const c=Object.assign({},v);
-    if(!c.portadaB){try{const b=await c.portada.arrayBuffer();if(b.byteLength){c.portadaB=b;c.portadaT=c.portada.type||"image/jpeg"}}catch(e){}}
-    delete c.portada;return c};
+  /* Portadas (2.22): la ficha ya no las lleva. Al leer, «portada» es la miniatura de PORT (en memoria); si la ficha aún trae
+     la portada de antes («portadaB», hasta la 2.21) y no hay miniatura, se usa esa. Al guardar, una portada que no sea la
+     miniatura que ya hay (portada nueva del EPUB, rehecha, o la de antes) se pasa a miniatura, y la ficha se guarda sin ella. */
+  const conPortada=r=>{if(!r)return r;const p=PORT.mapa.get(r.id);
+    if(p)r.portada=p;else if(r.portadaB&&!(r.portada instanceof Blob))r.portada=new Blob([r.portadaB],{type:r.portadaT||"image/jpeg"});return r};
+  const sinPortadaBlob=async v=>{if(!v)return v;const c=Object.assign({},v);
+    // una miniatura (aunque sea una anterior, de una ficha que se quedó en memoria) no se vuelve a guardar: pisaría la nueva
+    if(c.portada instanceof Blob&&!PORT.esMini(c.portada)){try{await PORT.poner(c.id,c.portada)}catch(e){}}
+    delete c.portada;delete c.portadaB;delete c.portadaT;return c};
   const hecho=t=>new Promise((ok,no)=>{t.oncomplete=()=>ok();t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)});
   return {
-    async todos(n){const d=await abre();const r=await req(d.transaction(n).objectStore(n).getAll());return n==="libros"?r.map(conPortada):r},
-    async get(n,k){const d=await abre();const r=await req(d.transaction(n).objectStore(n).get(k));return n==="libros"?conPortada(r):r},
+    async todos(n){if(n==="libros")await PORT.listo();const d=await abre();const r=await req(d.transaction(n).objectStore(n).getAll());return n==="libros"?r.map(conPortada):r},
+    async get(n,k){if(n==="libros")await PORT.listo();const d=await abre();const r=await req(d.transaction(n).objectStore(n).get(k));return n==="libros"?conPortada(r):r},
     async crudo(n){const d=await abre();return req(d.transaction(n).objectStore(n).getAll())},
+    async crudo1(k){const d=await abre();return req(d.transaction("libros").objectStore("libros").get(k))},
     async put(n,v,k){if(n==="libros")v=await sinPortadaBlob(v);const d=await abre();const t=d.transaction(n,"readwrite");k===undefined?t.objectStore(n).put(v):t.objectStore(n).put(v,k);await hecho(t);if(n==="libros")avisaCambio()},
+    // guardar una ficha sin avisar a la sincronización (cambios que no viajan, como sacar la portada de la ficha)
+    async putCallado(v){v=await sinPortadaBlob(v);const d=await abre();const t=d.transaction("libros","readwrite");t.objectStore("libros").put(v);await hecho(t)},
     async del(n,k){const d=await abre();const t=d.transaction(n,"readwrite");t.objectStore(n).delete(k);return hecho(t)},
     async marcasDe(libro){const d=await abre();return req(d.transaction("marcas").objectStore("marcas").index("libro").getAll(libro))},
     /* Cada cambio sella la marca con «mod» (cuándo se tocó por última vez) y cada borrado se apunta en «bib.borradas»:
@@ -284,15 +341,26 @@ async function migrarMeta(){
     await DB.put("libros",g);n++}
   if(n)await renderBiblio();
 }
-// Pasa las portadas guardadas como Blob (hasta la 2.4) a bytes; si el Blob ya está roto, la rehace desde el EPUB
+/* Saca las portadas de las fichas y las pasa a miniaturas (2.22). También las guardadas como Blob (hasta la 2.4); si el
+   Blob está roto, la rehace desde el EPUB. Se hace de una en una, sin avisar a la sincronización (las portadas no viajan).
+   Si se corta a medias, la siguiente vez sigue: las fichas que ya no llevan portada se saltan. Después, cada vez que se abre
+   la app, se quitan las miniaturas de libros que ya no están. */
 async function migrarPortadas(){
-  if(store.get("bib.portadas-v",0)>=1)return;let n=0;
-  for(const r of await DB.crudo("libros")){if(!(r.portada instanceof Blob)||r.portadaB)continue;
-    let b=null;try{b=await r.portada.arrayBuffer();if(!b.byteLength)b=null}catch(e){}
-    if(b){r.portadaB=b;r.portadaT=r.portada.type||"image/jpeg";delete r.portada;await DB.put("libros",r);n++}
-    else{delete r.portada;await DB.put("libros",r);PORT_INTENTO.delete(r.id);await rehacerPortada(r.id);n++}}
-  store.set("bib.portadas-v",1);
-  if(n){portadas.forEach(u=>URL.revokeObjectURL(u));portadas.clear();await renderBiblio()}
+  let n=0;
+  const conPor=(await DB.crudo("libros")).filter(r=>r.portadaB||r.portada instanceof Blob).map(r=>r.id);
+  for(const id of conPor){
+    const r=(await DB.crudo1(id));if(!r)continue;
+    let b=null,t=r.portadaT||"image/jpeg";
+    try{if(r.portadaB&&r.portadaB.byteLength)b=r.portadaB;else if(r.portada instanceof Blob){b=await r.portada.arrayBuffer();t=r.portada.type||t}}catch(e){}
+    const bien=b&&b.byteLength?await PORT.poner(id,new Blob([b],{type:t})).catch(()=>null):null;
+    delete r.portada;delete r.portadaB;delete r.portadaT;await DB.putCallado(r);n++;
+    if(!bien){PORT_INTENTO.delete(id);await rehacerPortada(id)}
+    if(L&&L.id===id){delete L.portadaB;delete L.portadaT;L.portada=PORT.mapa.get(id)}
+  }
+  store.set("bib.portadas-v",2);
+  const vivos=new Set((await DB.crudo("libros")).map(r=>r.id));
+  for(const id of await PORT.ids())if(!vivos.has(id))await PORT.quitar(id);
+  if(n)await renderBiblio();
 }
 function etiquetaLibro(m,dt){const n=NMARC.get(m.id)||0;return `${m.sinArchivo?"Elegir el archivo de":"Abrir"} «${m.titulo}»${m.autor?", de "+m.autor:""}. ${m.sinArchivo?"No está en este dispositivo. ":""}${textoProgreso(m)}${n?`. ${n} subrayado${n===1?"":"s"}`:""}${dt?". "+dt:""}`}
 function estadoHtml(m){

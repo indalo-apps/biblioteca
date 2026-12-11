@@ -14,7 +14,9 @@
 const NUBE_SERVIDOR="https://biblioteca-nube.carlos-bd9.workers.dev";
 const NUBE_MAX_LIBRO=95*1024*1024;   // el servidor guarda los libros grandes en partes; Cloudflare admite peticiones de hasta 100 MB
 const NUBE={conf:store.get("bib.nube",null),corre:null,sucio:false,t:null,fusionando:false,estado:"",fallos:0};
-// conf = {url, token, v}  (token: SHA-256 de la clave; v: versión del servidor con la que está al día este dispositivo)
+// conf = {url, token, v, lc}  (token: SHA-256 de la clave; v: versión del servidor con la que está al día este dispositivo;
+//   lc (2.22): 1 si la clave tiene CLAVE_MIN caracteres o más, 0 si menos; sin lc, conectado antes de la 2.22 y no se sabe)
+const CLAVE_MIN=12;
 
 function nubeConectada(){return !!(NUBE.conf&&NUBE.conf.token&&NUBE.conf.url)}
 function nubeGuarda(){store.set("bib.nube",NUBE.conf)}
@@ -110,7 +112,7 @@ async function nubeVuelta(manual){
     }
     throw new Error("Otro dispositivo está guardando a la vez. Se reintentará en un momento.");
   }catch(e){
-    const t=e.codigo==="clave"?"La clave no es correcta: vuelve a conectar este dispositivo en Ajustes.":e.name==="AbortError"?"El servidor no responde. Se reintentará más tarde.":(e.message||"No se ha podido sincronizar.");
+    const t=e.codigo==="clave"?"La clave no es correcta: vuelve a conectar este dispositivo en Ajustes.":e.codigo==="demasiados"?e.message:e.name==="AbortError"?"El servidor no responde. Se reintentará más tarde.":(e.message||"No se ha podido sincronizar.");
     nubeAviso(t);if(manual)toast(t);
     if(e.codigo==="clave"){NUBE.conf=null;nubeGuarda()}
     if(pend){NUBE.sucio=true;store.set("bib.nube-sucio",1)}
@@ -213,9 +215,10 @@ function nubeAjustesHTML(){
   if(nubeConectada())return titulo+`<p class="hint">Tus subrayados, notas, marcadores y por dónde vas son los mismos en todos los dispositivos conectados con tu clave. Los libros no se suben: cada dispositivo usa el archivo que tú le das (de iCloud Drive, por ejemplo), y los que no tiene salen en gris hasta que eliges su archivo.</p>
     <p class="nube-est" id="n-est" role="status">${esc(NUBE.corre?NUBE.estado||"Sincronizando…":NUBE.estado&&!/^✓/.test(NUBE.estado)?NUBE.estado:nubeTextoEstado())}</p>
     <div class="fila"><button class="btn" data-x="n-ya">🔄 Sincronizar ahora</button><button class="btn" data-x="n-salir">Desconectar este dispositivo</button></div>
-    <button class="btn block" data-x="n-libros" style="margin-top:8px">🧹 Libros que aún guarda tu servidor</button>`;
+    <button class="btn block" data-x="n-libros" style="margin-top:8px">🧹 Libros que aún guarda tu servidor</button>
+    ${nubeClaveHTML()}`;
   return titulo+`<p class="hint">Ten los mismos subrayados, notas, marcadores y página en el iPhone, el iPad y el Mac, sin subir los libros: cada dispositivo los coge de iCloud Drive o de donde los tengas. Se guardan en tu propio servidor de Cloudflare, protegidos con una clave que solo sabes tú. Pon la misma clave en cada dispositivo.</p>
-    <label class="hint" for="n-clave">Clave de tu biblioteca (8 caracteres o más)</label>
+    <label class="hint" for="n-clave">Clave de tu biblioteca. Si es el primer dispositivo, elige una de ${CLAVE_MIN} caracteres o más: por ejemplo, cuatro palabras que recuerdes («gato negro sobre libros»).</label>
     <input type="password" id="n-clave" autocomplete="current-password" autocapitalize="off" spellcheck="false" minlength="8">
     <p class="nube-est" id="n-est" role="status"></p>
     <button class="btn block" data-x="n-conectar">Conectar este dispositivo</button>
@@ -224,6 +227,7 @@ function nubeAjustesHTML(){
 async function nubeAjustesAccion(x,h){
   const est=t=>{const e=h.querySelector("#n-est");if(e)e.textContent=t};
   if(x==="n-libros"){nubeVerLibros();return}
+  if(x==="n-clave-cambia"){await nubeCambiaClave(h);return}
   if(x==="n-ya"){await nubeSincronizar(true);est(NUBE.estado||nubeTextoEstado());return}
   if(x==="n-salir"){
     NUBE.conf=null;nubeGuarda();store.set("bib.nube-ultima",0);NUBE.estado="";nubeFallo(null);
@@ -233,19 +237,57 @@ async function nubeAjustesAccion(x,h){
     if(clave.length<8){est("La clave tiene que tener al menos 8 caracteres.");h.querySelector("#n-clave").focus();return}
     if(!/^https:\/\/[^\s/]+\.[^\s/]+|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?/.test(url)){est("La dirección del servidor no es válida.");return}
     if(!navigator.onLine){est("Sin conexión: conéctate a internet para enlazar este dispositivo.");return}
-    const conf={url,token:await nubeToken(clave),v:0},b=h.querySelector("[data-x=n-conectar],[data-x=n-nueva]");
+    const conf={url,token:await nubeToken(clave),v:0,lc:clave.length>=CLAVE_MIN?1:0},b=h.querySelector("[data-x=n-conectar],[data-x=n-nueva]");
     est("Conectando…");b.disabled=true;
     try{
       const r=await nubePide("/info",{cabeceras:x==="n-nueva"?{"X-Nueva":"1"}:{}},conf);
       if(!r.ok){const e=await nubeError(r);
-        if(e.codigo==="sin-clave"){est("Es el primer dispositivo que conectas: esta clave quedará como la de tu biblioteca. Si es la que quieres, pulsa el botón otra vez.");b.dataset.x="n-nueva";b.textContent="Sí, usar esta clave para mi biblioteca";return}
+        if(e.codigo==="sin-clave"){
+          // 2.22: la clave de una biblioteca nueva, más larga (la dirección del servidor es pública)
+          if(clave.length<CLAVE_MIN){est(`Es el primer dispositivo que conectas, así que esta clave será la de tu biblioteca. Usa una de ${CLAVE_MIN} caracteres o más: por ejemplo, cuatro palabras que recuerdes.`);h.querySelector("#n-clave").focus();return}
+          est("Es el primer dispositivo que conectas: esta clave quedará como la de tu biblioteca. Si es la que quieres, pulsa el botón otra vez.");b.dataset.x="n-nueva";b.textContent="Sí, usar esta clave para mi biblioteca";return}
         throw e}
       store.set("bib.nube-url",url);NUBE.conf=conf;nubeGuarda();NUBE.sucio=true;NUBE.fallos=0;nubeFallo(null);
       cerrarHoja(true);abrirAjustes();await nubeSincronizar(true);
       const e2=document.getElementById("n-est");if(e2)e2.textContent=NUBE.estado;
-    }catch(e){est(e.codigo==="clave"?"Esa clave no es la de tu biblioteca. Usa la misma que pusiste en tu primer dispositivo.":e.name==="AbortError"||e instanceof TypeError?"No se llega al servidor. Comprueba la conexión y la dirección.":e.message)}
+    }catch(e){est(e.codigo==="clave"?"Esa clave no es la de tu biblioteca. Usa la misma que pusiste en tu primer dispositivo.":e.codigo==="demasiados"?e.message:e.name==="AbortError"||e instanceof TypeError?"No se llega al servidor. Comprueba la conexión y la dirección.":e.message)}
     finally{b.disabled=false}
   }
+}
+
+/* ---------- Cambiar la clave (2.22) ----------
+   La app no guarda la clave, solo su huella: de lo conectado antes de la 2.22 no se sabe si es corta, y se recomienda sin más.
+   Al cambiarla, los demás dispositivos dejan de sincronizar y sale el aviso para volver a conectarlos (no se pierde nada:
+   lo de cada uno se queda allí y se une al volver a conectar). */
+function nubeClaveHTML(){
+  const lc=NUBE.conf&&NUBE.conf.lc;
+  const aviso=lc===0?`<p class="hint"><b>Tu clave tiene menos de ${CLAVE_MIN} caracteres.</b> Conviene cambiarla por una más larga: la dirección de tu servidor está en el código de la app, que es público.</p>`
+    :lc===1?"":`<p class="hint">Si tu clave tiene menos de ${CLAVE_MIN} caracteres, conviene cambiarla por una más larga (por ejemplo, cuatro palabras que recuerdes): la dirección de tu servidor está en el código de la app, que es público.</p>`;
+  return `<details class="nube-av"${lc===0?" open":""}><summary>🔑 Cambiar la clave</summary>${aviso}
+    <label class="hint" for="n-clave1">Clave nueva (${CLAVE_MIN} caracteres o más)</label>
+    <input type="password" id="n-clave1" autocomplete="new-password" autocapitalize="off" spellcheck="false" minlength="${CLAVE_MIN}">
+    <label class="hint" for="n-clave2">Repite la clave nueva</label>
+    <input type="password" id="n-clave2" autocomplete="new-password" autocapitalize="off" spellcheck="false" minlength="${CLAVE_MIN}">
+    <p class="hint">Después tendrás que volver a conectar tus otros dispositivos con la clave nueva (les saldrá un aviso). No se pierde nada: lo de cada uno se une al volver a conectarlo.</p>
+    <p class="nube-est" id="n-est2" role="status"></p>
+    <button class="btn block" data-x="n-clave-cambia">Cambiar la clave</button></details>`;
+}
+async function nubeCambiaClave(h){
+  const est=t=>{const e=h.querySelector("#n-est2");if(e)e.textContent=t};
+  const c1=h.querySelector("#n-clave1").value,c2=h.querySelector("#n-clave2").value;
+  if(c1.length<CLAVE_MIN){est(`La clave nueva tiene que tener al menos ${CLAVE_MIN} caracteres.`);h.querySelector("#n-clave1").focus();return}
+  if(c1!==c2){est("Las dos claves no coinciden.");h.querySelector("#n-clave2").focus();return}
+  if(!navigator.onLine){est("Sin conexión: hace falta internet para cambiar la clave.");return}
+  const b=h.querySelector("[data-x=n-clave-cambia]");b.disabled=true;est("Cambiando…");
+  try{
+    const nuevo=await nubeToken(c1);
+    if(nuevo===NUBE.conf.token){est("Es la misma clave que ya tienes.");return}
+    const r=await nubePide("/clave",{metodo:"PUT",cuerpo:JSON.stringify({nuevo}),cabeceras:{"Content-Type":"application/json"}});
+    if(!r.ok)throw await nubeError(r);
+    NUBE.conf.token=nuevo;NUBE.conf.lc=1;nubeGuarda();
+    cerrarHoja(true);abrirAjustes();toast("Clave cambiada. Vuelve a conectar tus otros dispositivos con la clave nueva.");
+  }catch(e){est(e.codigo==="clave"?"La clave de este dispositivo ya no vale: vuelve a conectarlo antes de cambiarla.":e.name==="AbortError"||e instanceof TypeError?"No se llega al servidor. Comprueba la conexión.":e.message)}
+  finally{b.disabled=false}
 }
 
 /* ---------- Cuándo se sincroniza ---------- */
