@@ -262,8 +262,9 @@ function letrasAaHTML(){
   const falta=letraFalta()?`<button class="btn block aa-falta" data-lfalta="1">⚠ «${esc(P.fuenteN||"Tu letra")}» no está en este dispositivo · Elegir archivos</button>`:"";
   return `${falta}<div class="fila aa-letras"><button class="btn" data-lnueva="1"><span data-i="mas"></span><span>Añadir letra…</span></button></div>
     ${propias.length?`<div class="hint" id="aa-lp">Tus letras</div><ul class="aa-lp" aria-labelledby="aa-lp">${propias.map(([k,f])=>`<li><span><span style="font-family:${f.css}">${esc(f.nombre)}</span>${f.caras&&f.caras.length?`<small class="aa-caras">${esc(f.caras.join(" · "))}</small>`:""}</span><button class="btn" data-lquita="${esc(k)}" aria-label="Quitar la letra ${esc(f.nombre)} de este dispositivo">Quitar</button></li>`).join("")}</ul>`:""}
+    <details class="aa-ayuda"><summary>Cómo añadir bien una letra</summary>
     <p class="hint">Para que la cursiva y la negrita del libro sean las de la letra y no imitadas, elige a la vez sus archivos Regular, Italic, Bold y BoldItalic (o los dos «VariableFont»). Puedes añadir más archivos de la misma letra cuando quieras: se juntan.</p>
-    <p class="hint">Tus letras (.ttf, .otf, .woff) se guardan en este dispositivo. La letra que elijas pasa a tus otros dispositivos; si allí no está, te lo dice para que elijas los archivos.</p>`;
+    <p class="hint">Tus letras (.ttf, .otf, .woff) se guardan en este dispositivo. La letra que elijas pasa a tus otros dispositivos; si allí no está, te lo dice para que elijas los archivos.</p></details>`;
 }
 function letrasAaEnlaza(h){
   h.addEventListener("click",e=>{

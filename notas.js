@@ -63,8 +63,9 @@ function datosTarjeta(m,meta){
 const citaMeta=(m,meta)=>`«${m.texto}»\n— ${meta.titulo}${meta.autor?", "+meta.autor:""}, pág. ${pagDeMeta(meta,m.cap,m.ini)} (${etiquetaDe(meta,m.cap,m.ini)})${(m.nota||"").trim()?"\nNota: "+m.nota.trim():""}`;
 
 /* ---------- Notas de todos los libros ---------- */
-const NG={q:"",color:"",etiq:"",libro:"",conNota:false,fijadas:false,orden:store.get("bib.ng-orden","libro"),abierto:null,max:150};
+const NG={acc:!!store.get("bib.ng-mas",0),q:"",color:"",etiq:"",libro:"",conNota:false,fijadas:false,orden:store.get("bib.ng-orden","libro"),abierto:null,max:150};
 let NGD=[],ngTok=0;
+const fechaCorta=ts=>{const d=new Date(ts||Date.now());return d.toLocaleDateString("es-ES",d.getFullYear()===new Date().getFullYear()?{day:"numeric",month:"short"}:{day:"numeric",month:"short",year:"numeric"})};
 const ngLibro=id=>LIBROS.find(l=>l.id===id)||null;
 const ngMarca=id=>NGD.find(m=>m.id===id)||null;
 async function pintaNotasGlobal(cont){
@@ -86,7 +87,7 @@ function ngVisibles(){
 function ngItem(m){
   const lb=ngLibro(m.libro),c=colorInfo(m.color),ab=NG.abierto===m.id,pag=pagDeMeta(lb,m.cap,m.ini),tn=(m.nota||"").trim();
   return `<li class="nt ng${ab?" ab":""}" data-id="${esc(m.id)}">
-    <button class="fila-m nt-b" data-ngir="${esc(m.id)}"><span class="nt-t"><span class="nt-tx"><span class="nt-x${m.color==="linea"?" linea":""}" style="--c:${c.css}">${esc(corto(m.texto,320))}</span></span>${tn?`<span class="nt-n"><span class="sr">Nota: </span>${esc(tn)}</span>`:""}${etqChips(m)}<small>${NG.orden==="fecha"?esc(lb.titulo)+" · ":""}${esc(fechaLarga(m.fecha))} · ${c.sim?c.sim+" ":""}${esc(c.nombre)}</small></span><span class="nt-p" aria-label="página ${pag}">${pag}</span></button>
+    <button class="fila-m nt-b" data-ngir="${esc(m.id)}"><span class="nt-t"><span class="nt-tx"><span class="nt-x${m.color==="linea"?" linea":""}" style="--c:${c.css}">${esc(corto(m.texto,320))}</span></span>${tn?`<span class="nt-n"><span class="sr">Nota: </span>${esc(tn)}</span>`:""}${etqChips(m)}<small>${NG.orden==="fecha"?esc(lb.titulo)+" · ":""}Pág. ${pag} · ${esc(fechaCorta(m.fecha))} · ${c.sim?c.sim+" ":""}${esc(c.nombre)}</small></span></button>
     <button class="btn icono nt-m" data-ngm="${esc(m.id)}" aria-expanded="${ab}" aria-label="Editar color, nota y etiquetas de «${esc(corto(m.texto,40))}»">···</button>
     ${ab?`<div class="nt-ed">
       <div class="colores mini" role="radiogroup" aria-label="Color del subrayado">${COLORES.map(k=>`<button class="col" role="radio" aria-checked="${k.id===m.color}" data-ngcol="${k.id}"><i class="${k.id==="linea"?"linea":""}" style="${k.id==="linea"?"":"background:"+k.css}"></i>${k.nombre}</button>`).join("")}</div>
@@ -99,7 +100,7 @@ function ngPinta(cont){
   cont=cont||$("#estante");
   const foco=document.activeElement&&document.activeElement.id==="ng-q"?document.activeElement.selectionStart:null;
   const pest=typeof pestNotasHTML==="function"?pestNotasHTML():"";
-  if(!NGD.length){cont.innerHTML=pest+`<div class="vacio"><div class="grande" aria-hidden="true">📝</div><h2>Aún no hay notas</h2><p>Cuando subrayes algo en un libro, aparecerá aquí junto con las notas que escribas. Podrás buscar en todos tus libros a la vez.</p></div>`;return}
+  if(!NGD.length){cont.innerHTML=pest+`<div class="vacio"><div class="grande" aria-hidden="true"><span data-i="notas"></span></div><h2>Aún no hay notas</h2><p>Cuando subrayes algo en un libro, aparecerá aquí junto con las notas que escribas. Podrás buscar en todos tus libros a la vez.</p></div>`;iconos(cont);return}
   const l=ngVisibles(),todas=NGD;
   const usados=COLORES.filter(k=>todas.some(m=>m.color===k.id)),nNota=todas.filter(m=>(m.nota||"").trim()).length,nFij=todas.filter(m=>m.fija).length,etqs=etqDe(todas);
   const libros=LIBROS.filter(b=>todas.some(m=>m.libro===b.id)).sort((a,b)=>a.titulo.localeCompare(b.titulo,"es"));
@@ -111,9 +112,9 @@ function ngPinta(cont){
     else if(!m.fija&&NG.orden==="fecha"&&hayFij&&prev!=="r"){prev="r";grupos+=`<li class="nt-g"><h2 class="nt-h">Las demás, de la más reciente a la más antigua</h2></li>`}
     grupos+=ngItem(m);
   });
-  const nada=!NG.color&&!NG.conNota&&!NG.fijadas&&!NG.etiq;
+  const nada=!NG.color&&!NG.conNota&&!NG.fijadas&&!NG.etiq,accAbierto=NG.acc||!!NG.libro;   // 2.27: libro y orden detrás de «···»
   cont.innerHTML=pest+`<div class="nt-cab ng-cab">
-      <input type="search" id="ng-q" value="${esc(NG.q)}" placeholder="Buscar en las notas de todos tus libros" aria-label="Buscar en las notas y subrayados de todos tus libros" autocomplete="off">
+      <div class="ng-fila"><input type="search" id="ng-q" value="${esc(NG.q)}" placeholder="Buscar en las notas de todos tus libros" aria-label="Buscar en las notas y subrayados de todos tus libros" autocomplete="off"><button class="btn icono redondo" data-ngacc aria-expanded="${!!accAbierto}" aria-label="Libro y orden"><span aria-hidden="true">···</span></button></div>
       <div class="chips nt-f" role="group" aria-label="Mostrar">
         <button data-ngc="" aria-pressed="${nada}">Todos <small>${todas.length}</small></button>
         ${usados.map(k=>`<button data-ngc="${k.id}" aria-pressed="${NG.color===k.id}">${chipCol(k)}${esc(k.nombre)} <small>${todas.filter(m=>m.color===k.id).length}</small></button>`).join("")}
@@ -121,7 +122,7 @@ function ngPinta(cont){
         ${nFij?`<button data-ngf aria-pressed="${NG.fijadas}">📌 Fijadas <small>${nFij}</small></button>`:""}
         ${etqs.map(t=>`<button data-ngt="${esc(t)}" aria-pressed="${NG.etiq===t}">#${esc(t)} <small>${todas.filter(m=>tieneEtq(m,t)).length}</small></button>`).join("")}
       </div>
-      <div class="nt-acc">
+      <div class="nt-acc"${accAbierto?"":" hidden"}>
         <label class="sr" for="ng-libro">Libro</label><select id="ng-libro"><option value="">Todos los libros</option>${libros.map(b=>`<option value="${esc(b.id)}"${NG.libro===b.id?" selected":""}>${esc(corto(b.titulo,50))}</option>`).join("")}</select>
         <div class="seg mini" role="group" aria-label="Ordenar"><button data-ngo="libro" aria-pressed="${NG.orden==="libro"}">Por libro</button><button data-ngo="fecha" aria-pressed="${NG.orden==="fecha"}">Por fecha</button></div>
       </div>
@@ -153,6 +154,7 @@ function ngIr(m){SALTO={libro:m.libro,cap:m.cap,ini:m.ini,fin:m.fin};location.ha
     const et=t.closest("[data-ngt]");if(et){NG.etiq=NG.etiq===et.dataset.ngt?"":et.dataset.ngt;NG.color="";NG.conNota=false;NG.fijadas=false;ngPinta();return}
     const o=t.closest("[data-ngo]");if(o){NG.orden=o.dataset.ngo;store.set("bib.ng-orden",NG.orden);ngPinta();return}
     if(t.closest("[data-ngmas]")){NG.max+=150;ngPinta();return}
+    if(t.closest("[data-ngacc]")){NG.acc=!(NG.acc||NG.libro);if(!NG.acc)NG.libro="";store.set("bib.ng-mas",NG.acc?1:0);ngPinta();return}
     const mm=t.closest("[data-ngm]");if(mm){NG.abierto=NG.abierto===mm.dataset.ngm?null:mm.dataset.ngm;ngPinta();const ta=est.querySelector("#ng-nota");if(ta){autosize(ta);ta.closest(".nt").scrollIntoView({block:"nearest"})}return}
     if(await clicExtra(e,ctxGlobal))return;
     const ir=t.closest("[data-ngir]");if(ir){const m=ngMarca(ir.dataset.ngir);if(m)ngIr(m);return}

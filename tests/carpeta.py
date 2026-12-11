@@ -34,7 +34,7 @@ LISTA_SUB = """async()=>{try{const d=await window._bib.getDirectoryHandle('_subr
 
 with sync_playwright() as p:
     b = p.chromium.launch()
-    pg = b.new_context(viewport={"width": 1280, "height": 900}).new_page()
+    pg = b.new_context(bypass_csp=True, viewport={"width": 1280, "height": 900}).new_page()
     pg.on("pageerror", lambda e: ok(False, f"error de página: {e}"))
     pg.goto(URL); pg.wait_for_timeout(800); pg.evaluate("()=>store.set('bib.inst-oculto',1)")
     pg.set_input_files("#f-libro", "tests/datos/prueba.epub"); pg.wait_for_function("()=>DB.todos('libros').then(l=>l.length>0)", timeout=20000); pg.wait_for_timeout(500)
@@ -47,7 +47,7 @@ with sync_playwright() as p:
     pg.evaluate(PREPARA)
 
     print("  -- conectar la carpeta --")
-    pg.click("#b-ajustes"); pg.wait_for_timeout(400)
+    pg.click("#b-ajustes"); pg.evaluate("()=>document.querySelectorAll('#sheet details.aj-d').forEach(d=>d.open=true)"); pg.wait_for_timeout(400)
     ok("Conectar la carpeta" in pg.text_content("#sheet"), "Ajustes ofrece conectar la carpeta")
     axe(pg, "Ajustes sin carpeta")
     pg.evaluate("()=>cerrarHoja(true)")
@@ -72,7 +72,7 @@ with sync_playwright() as p:
     ok(len(idx) == 1 and "Ensayo/prueba.epub" in idx[0], f"solo ha leído el archivo candidato, no los demás ({idx})")
 
     print("  -- ver y añadir desde la carpeta --")
-    pg.click("#b-ajustes"); pg.wait_for_timeout(400)
+    pg.click("#b-ajustes"); pg.evaluate("()=>document.querySelectorAll('#sheet details.aj-d').forEach(d=>d.open=true)"); pg.wait_for_timeout(400)
     t = pg.text_content("#sheet")
     ok("Conectada" in t and "Biblioteca" in t and "2 libros EPUB y 1 PDF" in t, f"Ajustes dice qué carpeta está conectada y qué hay")
     axe(pg, "Ajustes con carpeta")
@@ -103,16 +103,16 @@ with sync_playwright() as p:
     pg.reload(); pg.wait_for_timeout(2500)
     ok(pg.evaluate("()=>!!CARP.h&&CARP.permiso==='granted'"), "la carpeta sigue conectada")
     ok("frase de antes de cerrar" in pg.evaluate("async()=>{const r=await navigator.storage.getDirectory();window._bib=await r.getDirectoryHandle('Biblioteca');return ''}") + pg.evaluate(LEE, "Título cambiado.md"), "al abrir, pone al día «_subrayados»")
-    pg.click("#b-ajustes"); pg.wait_for_timeout(400); pg.click("[data-carp=quitar]"); pg.wait_for_timeout(400)
+    pg.click("#b-ajustes"); pg.evaluate("()=>document.querySelectorAll('#sheet details.aj-d').forEach(d=>d.open=true)"); pg.wait_for_timeout(400); pg.click("[data-carp=quitar]"); pg.wait_for_timeout(400)
     ok(not pg.evaluate("()=>!!CARP.h") and "Título cambiado.md" in pg.evaluate(LISTA_SUB), "desconectar no borra los archivos")
-    pg.evaluate("()=>{PREF.tema='oscuro';aplicaTema()}"); pg.click("#b-ajustes"); pg.wait_for_timeout(400)
+    pg.evaluate("()=>{PREF.tema='oscuro';aplicaTema()}"); pg.click("#b-ajustes"); pg.evaluate("()=>document.querySelectorAll('#sheet details.aj-d').forEach(d=>d.open=true)"); pg.wait_for_timeout(400)
     axe(pg, "Ajustes en oscuro")
 
     print("  -- Safari (sin carpetas) --")
-    s = b.new_context(viewport={"width": 390, "height": 844}).new_page()
+    s = b.new_context(bypass_csp=True, viewport={"width": 390, "height": 844}).new_page()
     s.add_init_script("delete window.showDirectoryPicker")
     s.goto(URL); s.wait_for_timeout(800); s.evaluate("()=>store.set('bib.inst-oculto',1)")
-    s.click("#b-ajustes"); s.wait_for_timeout(400)
+    s.click("#b-ajustes"); s.evaluate("()=>document.querySelectorAll('#sheet details.aj-d').forEach(d=>d.open=true)"); s.wait_for_timeout(400)
     t = s.text_content("#sheet")
     ok("Chrome o Edge" in t and s.locator("[data-carp]").count() == 0, "en Safari solo explica que es para el ordenador")
     b.close()

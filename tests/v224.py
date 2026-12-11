@@ -29,8 +29,8 @@ def leer_puts(pg):
     pg.on("request", mira); return l
 with sync_playwright() as p:
     br = p.chromium.launch()
-    A = br.new_context(viewport={"width": 390, "height": 844}).new_page()
-    B = br.new_context(viewport={"width": 1280, "height": 900}).new_page()
+    A = br.new_context(bypass_csp=True, viewport={"width": 390, "height": 844}).new_page()
+    B = br.new_context(bypass_csp=True, viewport={"width": 1280, "height": 900}).new_page()
     for pg, n in ((A, "A"), (B, "B")):
         pg.on("pageerror", lambda e, n=n: ok(False, f"error de página en {n}: {e}"))
         pg.goto(URL); pg.wait_for_timeout(800); pg.evaluate("()=>store.set('bib.inst-oculto',1)")
@@ -55,7 +55,7 @@ with sync_playwright() as p:
     ok(st == [410, "actualiza"], "desde entonces, un dispositivo sin actualizar no puede guardar con la forma de antes (410)")
 
     print("  -- otro dispositivo --")
-    B.click("#b-ajustes"); B.wait_for_timeout(400); B.evaluate("u=>{document.querySelector('#n-url').value=u}", NUBE)
+    B.click("#b-ajustes"); B.evaluate("()=>document.querySelectorAll('#sheet details.aj-d').forEach(d=>d.open=true)"); B.wait_for_timeout(400); B.evaluate("u=>{document.querySelector('#n-url').value=u}", NUBE)
     B.fill("#n-clave", CLAVE); B.click("[data-x=n-conectar]")
     B.wait_for_function("()=>!NUBE.corre&&nubeConectada()", timeout=30000); B.wait_for_timeout(500); B.evaluate("()=>cerrarHoja(true)")
     ok(B.evaluate(NMARCAS) == 30 and B.evaluate(IDS) == A.evaluate(IDS), "B se conecta y recibe los 30 subrayados")

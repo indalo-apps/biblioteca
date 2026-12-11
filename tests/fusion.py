@@ -18,7 +18,7 @@ IMPORTA = """async j=>{await importarCopia(new File([JSON.stringify(j)],'c.json'
 MARCAS = "()=>DB.todos('marcas').then(m=>Object.fromEntries(m.map(x=>[x.id,x])))"
 
 with sync_playwright() as p:
-    b = p.chromium.launch(); pg = b.new_context(viewport={"width": 390, "height": 844}).new_page()
+    b = p.chromium.launch(); pg = b.new_context(bypass_csp=True, viewport={"width": 390, "height": 844}).new_page()
     pg.on("pageerror", lambda e: ok(False, "error de página: " + str(e)))
     pg.goto(URL); pg.wait_for_timeout(800)
     pg.set_input_files("#f-libro", EPUB); pg.wait_for_function("()=>DB.todos('libros').then(l=>l.length>0)", timeout=20000); pg.wait_for_timeout(500)
@@ -94,7 +94,7 @@ with sync_playwright() as p:
 
     print("  -- copia solo de subrayados en un móvil nuevo --")
     pg.evaluate("async id=>{const m=await DB.get('libros',id);m.pos={cap:2,off:50};m.prog=40;m.ultimo=Date.now();m.marcadores=[{id:'k3',cap:1,off:0,fecha:1}];m.colecciones=['Derecho'];m.resumen={intro:'Mi intro',agrupar:'capitulos',notas:true,mod:Date.now()};await DB.put('libros',m)}", lib)
-    j = copia(); b2 = b.new_context(viewport={"width": 390, "height": 844}).new_page(); b2.goto(URL); b2.wait_for_timeout(800)
+    j = copia(); b2 = b.new_context(bypass_csp=True, viewport={"width": 390, "height": 844}).new_page(); b2.goto(URL); b2.wait_for_timeout(800)
     b2.evaluate(IMPORTA, j)
     b2.set_input_files("#f-libro", EPUB); b2.wait_for_function("()=>DB.todos('libros').then(l=>l.length>0)", timeout=20000); b2.wait_for_timeout(500)
     L2 = b2.evaluate("()=>DB.todos('libros').then(l=>l[0])")

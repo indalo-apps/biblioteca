@@ -44,7 +44,7 @@ with tempfile.TemporaryDirectory() as d:
     r_en = os.path.join(d, "en.epub"); open(r_en, "wb").write(epub("Luck", "en", "serendipity", "It was pure serendipity that day. Another sentence here."))
     with sync_playwright() as p:
         b = p.chromium.launch()
-        ctx = b.new_context(viewport={"width": 390, "height": 844}, has_touch=False); ctx.add_init_script(WAKE)
+        ctx = b.new_context(bypass_csp=True, viewport={"width": 390, "height": 844}, has_touch=False); ctx.add_init_script(WAKE)
         ctx.route("https://api.dictionaryapi.dev/**", lambda r: r.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body=DICC))
         ctx.route("https://dle.rae.es/**", lambda r: r.fulfill(status=200, body="rae"))
         ctx.route("https://en.wiktionary.org/**", lambda r: r.fulfill(status=200, body="wikt"))
@@ -235,7 +235,7 @@ with tempfile.TemporaryDirectory() as d:
 
         print("  -- abrir directamente el último libro --")
         pg.evaluate("()=>{location.hash='';}"); pg.wait_for_timeout(300)
-        pg.evaluate("()=>abrirAjustes()"); pg.wait_for_timeout(200)
+        pg.evaluate("()=>abrirAjustes()"); pg.wait_for_timeout(200); pg.evaluate("()=>document.querySelectorAll('#sheet details.aj-d').forEach(d=>d.open=true)")
         pg.click("[data-alabrir=libro]"); pg.wait_for_timeout(100)
         ok(pg.evaluate("()=>PREF.alAbrir") == "libro", "Ajustes › Al abrir la app › Ir al último libro")
         if os.path.exists(AXE):

@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.27",["⚙️ Ajustes en apartados que se abren y se cierran, cada uno con su estado en una línea («Sincronizar · Conectado», «Copia de seguridad · Última: 11 dic.»). Y el botón de Ajustes ahora es una rueda dentada.","📚 La cabecera de Biblioteca cabe en una sola fila en el iPhone («Elegir varios libros» pasa a «Ordenar y ver»). En Buscar, Filtrar y Ordenar solo salen cuando buscas algo. La pestaña se llama Biblioteca también arriba.","🖼️ En «Ordenar y ver»: tamaño de las portadas (pequeñas, medianas o grandes). En el iPad vertical caben más portadas por fila, y la barra de Elegir ya no se sale por la derecha.","📝 Notas: libro y orden quedan detrás de «···», la fecha es corta y la página va junto a ella. Los filtros llevan la forma ★ ◆ ? # más grande.","📖 La hoja de cada libro pone Resumen, Para leer, Terminado y Colecciones en una fila, y un solo «Quitar…» al final.","🏠 Inicio más compacto, con «Últimos subrayados» y «Repasar palabras de hoy».","🎨 Iconos de línea en vez de emojis, «NUEVO» y los enlaces en burdeos (nada de azul suelto), portadas algo más suaves en oscuro, y una política de seguridad de contenido como segunda barrera para los libros."]],
   ["2.26",["💾 Si tienes la carpeta de tus libros conectada en el ordenador, lo que se guarda en «_subrayados» ya cuenta como copia de seguridad: el aviso de «Hacer copia» deja de salir, también en el iPhone y el iPad si sincronizas.","✏️ El aviso ya no dice «Ahora solo están en este móvil» cuando tus subrayados están también en tu servidor de sincronización."]],
   ["2.25",["🅰️ Literata ya viene dentro de la app: elígela en Aa › Personalizar texto, en todos tus dispositivos (también en Windows), con su cursiva y su negrita de verdad. Es la letra que hizo Google para leer libros en pantalla.","Si la habías añadido tú como letra propia, ya no te hace falta: puedes quitarla en «Tus letras»."]],
   ["2.24",["🔄 Sincronizar ya no tiene tope: tus subrayados y notas viajan en paquetes, y solo se sube y se baja el de lo que ha cambiado (por ejemplo, el del libro que estás leyendo). Antes se subía todo en cada cambio y, con muchísimos subrayados, podía dejar de caber.","📱 Para que todo siga sincronizando, actualiza Biblioteca en todos tus dispositivos (basta con cerrarla del todo y volver a abrirla). Uno sin actualizar avisa de que tiene que hacerlo y no pierde nada: lo suyo se sube en cuanto se actualiza."]],
@@ -69,7 +70,14 @@ const IC={
   copiar:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/>',
   imprimir:'<path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M7 14h10v6H7z"/>',
   md:'<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M6.5 15V9l2.5 3 2.5-3v6M16.5 9v6M14.5 13l2 2 2-2"/>',
-  vlista:'<rect x="4" y="5" width="4" height="5" rx="1"/><rect x="4" y="14" width="4" height="5" rx="1"/><path d="M11 7.5h9M11 16.5h9"/>'
+  vlista:'<rect x="4" y="5" width="4" height="5" rx="1"/><rect x="4" y="14" width="4" height="5" rx="1"/><path d="M11 7.5h9M11 16.5h9"/>',
+  engranaje:'<path d="M10.3 3.5h3.4l.5 2.3 1.6.7 2-1.3 2.4 2.4-1.3 2 .7 1.6 2.3.5v3.4l-2.3.5-.7 1.6 1.3 2-2.4 2.4-2-1.3-1.6.7-.5 2.3h-3.4l-.5-2.3-1.6-.7-2 1.3-2.4-2.4 1.3-2-.7-1.6-2.3-.5v-3.4l2.3-.5.7-1.6-1.3-2 2.4-2.4 2 1.3 1.6-.7z"/><circle cx="12" cy="12" r="3"/>',
+  movil:'<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/>',
+  salvavidas:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/><path d="M6 6l3.5 3.5M18 6l-3.5 3.5M6 18l3.5-3.5M18 18l-3.5-3.5"/>',
+  sobre:'<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/>',
+  candado:'<rect x="5.5" y="10.5" width="13" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
+  actualizar:'<path d="M19 8a7.5 7.5 0 0 0-13.2-1.5M5 3.5v3.2h3.2M5 16a7.5 7.5 0 0 0 13.2 1.5M19 20.5v-3.2h-3.2"/>',
+  sincro:'<path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3M18 3v4h-4M6 21v-4h4"/>'
 };
 // texto sin tildes ni mayúsculas y con la MISMA longitud (para buscar y luego señalar lo encontrado en el texto original)
 /* Texto sin tildes y en minúsculas, con la misma longitud (cada letra se cambia por una sola: así las posiciones valen para el
@@ -208,7 +216,7 @@ const DB=(()=>{
       if(!fusion){puts.forEach(m=>{m.mod=ahora});
         if(dels.length||puts.length){const b=store.get("bib.borradas",{});let c=false;
           dels.forEach(k=>{b[k]=ahora;c=true});puts.forEach(m=>{if(b[m.id]){delete b[m.id];c=true}});
-          if(c){for(const k of Object.keys(b))if(ahora-b[k]>180*864e5)delete b[k];store.set("bib.borradas",b)}}}
+          if(c){for(const k of Object.keys(b))if(ahora-b[k]>730*864e5)delete b[k];store.set("bib.borradas",b)}}}
       puts.forEach(m=>s.put(m));dels.forEach(k=>s.delete(k));await hecho(t);if(!fusion)avisaCambio()},
     async borrarLibro(id,conMarcas=true){avisaCambio();const d=await abre();const t=d.transaction(["libros","archivos","marcas"],"readwrite");t.objectStore("libros").delete(id);t.objectStore("archivos").delete(id);
       if(!conMarcas)return hecho(t);
@@ -274,7 +282,7 @@ const FILTRO={q:"",orden:ORDEN.de(store.get("bib.orden","ultimo")).k,orden2:stor
 if(!ORDEN.POR[FILTRO.orden2]||FILTRO.orden2===FILTRO.orden)FILTRO.orden2="";
 if(FILTRO.col&&!CON_CLAVE.includes(FILTRO.vista))FILTRO.vista="col";
 if(FILTRO.vista==="vg"){const g=vistaDe(FILTRO.col);FILTRO.f=normF(g&&g.f)}
-const VISTAS={inicio:"Inicio",notas:"Notas",todo:"Todo","para-leer":"Para leer",terminados:"Terminados",buscar:"Buscar",autores:"Autores",series:"Series"};
+const VISTAS={inicio:"Inicio",notas:"Notas",todo:"Biblioteca","para-leer":"Para leer",terminados:"Terminados",buscar:"Buscar",autores:"Autores",series:"Series"};
 const coleccionesDe=()=>COL.arbol([...new Set([...store.get("bib.colecciones",[]),...LIBROS.flatMap(m=>m.colecciones||[])])].filter(colViva));
 async function renderBiblio(){
   LIBROS=await DB.todos("libros");
@@ -319,7 +327,7 @@ function pintaNav(){
     ...vgs.map(g=>`<button data-vg="${esc(g.id)}" aria-pressed="${FILTRO.vista==="vg"&&FILTRO.col===g.id}"><span data-i="filtro"></span>${esc(g.n)}</button>`)].join("");
   iconos($("#lateral"));iconos(bc);
 }
-const VACIO=()=>`<div class="vacio"><div class="grande" aria-hidden="true">📚</div><h2>Tu biblioteca está vacía</h2>
+const VACIO=()=>`<div class="vacio"><div class="grande" aria-hidden="true"><span data-i="libros"></span></div><h2>Tu biblioteca está vacía</h2>
   <p>Añade un libro en formato <b>EPUB</b> desde la app Archivos de tu móvil (o arrástralo aquí en el ordenador). Se queda guardado solo en este dispositivo.</p>
   <ol><li>Toca <b>Añadir libro</b>.</li><li>Elige el archivo .epub.</li><li>Ábrelo y, para subrayar, <b>mantén el dedo sobre una palabra y arrastra</b>. Para elegir el color, toca el centro de la página y luego <b>Subrayar</b>.</li></ol></div>`;
 const portadaFalsa=m=>`<div class="falsa" style="background:${colorDe(m.id)}"><b>${esc(m.titulo)}</b><span>${esc(m.autor)}</span></div>`;
@@ -372,14 +380,16 @@ function estadoHtml(m){
   if(esNuevo(m))return `<span class="nuevo">NUEVO</span>`;
   return `<span class="lib-e">${m.prog||0} %</span>`;
 }
+const TAM_P=()=>{const t=store.get("bib.tam","m");return t==="s"||t==="g"?t:"m"};   // tamaño de las portadas: pequeñas, medianas o grandes (2.27)
 function pintaEstante(){
   pintaNav();
   const v=FILTRO.vista,cont=$("#estante"),ini=$("#inicio"),g=v==="vg"?vistaDe(FILTRO.col):null;
   const gr=v==="aut"||v==="ser"?grupoDe(v,FILTRO.col):null;
   $("#v-titulo").textContent=v==="col"||v==="carp"?COL.nombre(FILTRO.col):g?g.n:gr?gr.n:VISTAS[v]||"Todo";
   document.title=(v==="inicio"?"":$("#v-titulo").textContent+" · ")+"Biblioteca";
-  const lib=VISTAS_LIB.includes(v)&&LIBROS.length>0,nf=nFiltro(FILTRO.f);
-  $("#herr").hidden=v!=="buscar";$("#b-vista").hidden=v==="inicio"||v==="notas"||INDICES.includes(v)||SEL.on;
+  const sinBuscar=v==="buscar"&&!FILTRO.q.trim();   // 2.27: en Buscar, Elegir, Filtrar y Ordenar solo salen con algo buscado
+  const lib=VISTAS_LIB.includes(v)&&LIBROS.length>0&&!sinBuscar,nf=nFiltro(FILTRO.f);
+  $("#herr").hidden=v!=="buscar";$("#b-vista").hidden=v==="inicio"||v==="notas"||INDICES.includes(v)||SEL.on||sinBuscar;
   $("#b-anadir").hidden=v==="notas"||v==="buscar"||INDICES.includes(v)||SEL.on;   // 2.15: «Añadir libro» solo donde se ven los libros
   $("#b-elegir").hidden=!lib||SEL.on;$("#b-filtro").hidden=!lib||SEL.on;
   $("#b-filtro").classList.toggle("act",nf>0&&v!=="vg");$("#b-filtro-n").textContent=nf&&v!=="vg"?nf:"";
@@ -391,9 +401,9 @@ function pintaEstante(){
   cont.classList.toggle("notas",v==="notas");
   if(v==="notas"){cont.classList.remove("lista");pintaNotasGlobal(cont);return}
   cont.classList.toggle("buscar",v==="buscar");
-  if(INDICES.includes(v)){cont.classList.remove("lista");if(!LIBROS.length){cont.innerHTML=VACIO();return}pintaIndiceGrupos(cont,v);return}
-  cont.classList.toggle("lista",FILTRO.como==="lista");
-  if(!LIBROS.length){cont.innerHTML=VACIO();return}
+  if(INDICES.includes(v)){cont.classList.remove("lista");if(!LIBROS.length){cont.innerHTML=VACIO();iconos(cont);return}pintaIndiceGrupos(cont,v);return}
+  cont.classList.toggle("lista",FILTRO.como==="lista");cont.dataset.tam=TAM_P();
+  if(!LIBROS.length){cont.innerHTML=VACIO();iconos(cont);return}
   const q=plano(FILTRO.q.trim()).replace(/\s+/g," ");
   const ord=v==="ser"?"serie":v==="terminados"&&FILTRO.orden==="ultimo"?"fin":FILTRO.orden;   // en una serie, los libros van en su orden
   const cmp=ORDEN.comparador(ord,FILTRO.orden2);
@@ -424,49 +434,6 @@ setInterval(()=>{ // minutos de lectura: cuenta mientras el libro está abierto 
   const l=LECT.dias(),k=hoyK();l[k]=(l[k]||0)+15;const ks=Object.keys(l).sort();while(ks.length>400)delete l[ks.shift()];store.set("bib.lectura",l);
   L.tiempo=(L.tiempo||0)+15;guardarPos();   // tiempo de lectura de este libro (orden «Tiempo de lectura»)
 },15000);
-function tarjeta(m,grande){
-  return `<div class="ini-c${grande?" g":""}"><button class="lib-p${m.sinArchivo?" sin-arch":""}" data-abrir="${esc(m.id)}" aria-label="${esc(etiquetaLibro(m))}">${portadaHtml(m)}</button>
-    <div class="ini-m"><div><b>${esc(m.titulo)}</b><small>${esc(m.autor||"")}</small></div><button class="btn mas" data-mas="${esc(m.id)}" aria-label="Más opciones de «${esc(m.titulo)}»">···</button></div>
-    ${grande?`<div class="ini-p"><div class="barra-p" aria-hidden="true"><i style="width:${Math.min(100,m.prog||0)}%"></i></div><small>${m.prog||0} %${restoLibro(m)?" · quedan "+duracion(restoLibro(m)):""}</small></div>`:`<div class="ini-p">${estadoHtml(m)}</div>`}</div>`;
-}
-function pintaInicio(){
-  const el=$("#inicio");
-  if(!LIBROS.length){el.innerHTML=VACIO();return}
-  const leyendo=LIBROS.filter(m=>!m.terminado&&!esNuevo(m)).sort((a,b)=>(b.ultimo||0)-(a.ultimo||0));
-  const para=LIBROS.filter(m=>m.paraLeer&&!m.terminado&&!leyendo.includes(m));
-  const nuevos=LIBROS.filter(m=>esNuevo(m)&&!m.paraLeer).sort((a,b)=>(b.anadido||0)-(a.anadido||0));
-  const anio=new Date().getFullYear(),term=LIBROS.filter(m=>m.terminado&&new Date(m.terminado).getFullYear()===anio).sort((a,b)=>a.terminado-b.terminado);
-  const o=LECT.obj(),s=LECT.dias()[hoyK()]||0,frac=Math.min(1,s/(o.min*60)),C=2*Math.PI*42,r=racha();
-  const fila=(t,l,g)=>l.length?`<section class="ini-sec" aria-labelledby="h-${t.replace(/\W/g,"")}"><h2 id="h-${t.replace(/\W/g,"")}">${esc(t)}</h2><div class="fila-h">${l.map(m=>tarjeta(m,g)).join("")}</div></section>`:"";
-  const huecos=Math.max(0,Math.min(12,o.libros)-term.length);
-  el.innerHTML=fila("Seguir leyendo",leyendo,true)+
-    `<section class="ini-sec" aria-labelledby="h-obj"><h2 id="h-obj">Objetivos de lectura</h2><div class="obj">
-      <div class="obj-c"><div class="obj-ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" class="r0"/><circle cx="50" cy="50" r="42" class="r1" stroke-dasharray="${(C*frac).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)"/></svg><span>${frac>=1?"✓":Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}</span></div>
-        <div><b>Lectura de hoy</b><p>${frac>=1?`¡Objetivo cumplido! Has leído ${Math.round(s/60)} minutos.`:`${Math.floor(s/60)} de ${o.min} minutos`}</p><small>${r?`Racha: ${r} día${r===1?"":"s"} seguido${r===1?"":"s"}`:"Lee un poco cada día para empezar una racha."}</small></div></div>
-      <div class="obj-c vert"><div><b>Libros leídos este año</b><p>${term.length} de ${o.libros}</p></div>
-        <div class="obj-l" aria-hidden="true">${term.slice(-12).map(m=>{const u=urlPortada(m);return u?`<img src="${u}" alt="">`:`<i class="falsa-m" style="background:${colorDe(m.id)}"></i>`}).join("")}${"<i class='hueco'></i>".repeat(huecos)}</div></div>
-    </div><button class="btn" data-ini="objetivo">Ajustar objetivos</button></section>`+
-    fila("Para leer",para,false)+fila("Añadidos recientemente",nuevos,false)+
-    (!leyendo.length&&!para.length&&!nuevos.length?`<p class="hint">Todos tus libros están terminados. Puedes verlos en «Terminados».</p>`:"");
-}
-function textoRitmo(){
-  const r=ritmoDatos();
-  return ritmoAfinado()?`Unas ${Math.round(r.c/r.s*60/6)} palabras por minuto, medidas con ${Math.round(r.s/60)} minutos de lectura. Con ese ritmo se calcula el tiempo que queda para acabar el capítulo y el libro.`
-    :"Todavía se usa un ritmo medio (unas 180 palabras por minuto). Se ajusta solo a tu ritmo mientras lees y pasas página, y con él se calcula el tiempo que queda para acabar el capítulo y el libro.";
-}
-function abrirObjetivos(){
-  const o=LECT.obj();
-  const h=abrirHoja("Objetivos de lectura",`<p class="hint">Como en Libros: minutos al día y libros al año. El tiempo cuenta mientras tienes un libro abierto y lo vas leyendo.</p>
-    <h3>Minutos de lectura al día</h3><div class="fila paso"><button class="btn" data-o="min" data-d="-1" aria-label="Menos minutos">−</button><output id="o-min">${o.min} min</output><button class="btn" data-o="min" data-d="1" aria-label="Más minutos">+</button></div>
-    <h3>Libros al año</h3><div class="fila paso"><button class="btn" data-o="libros" data-d="-1" aria-label="Menos libros">−</button><output id="o-libros">${o.libros} libros</output><button class="btn" data-o="libros" data-d="1" aria-label="Más libros">+</button></div>
-    <h3>Tu ritmo de lectura</h3><p class="hint" id="o-ritmo">${textoRitmo()}</p><button class="btn" data-x="ritmo0">Volver al ritmo medio</button>`,
-    `<button class="btn primario block" data-cerrar="1">Listo</button>`,()=>pintaEstante());
-  h.addEventListener("click",e=>{
-    if(e.target.closest("[data-x=ritmo0]")){store.set("bib.ritmo",{c:0,s:0});h.querySelector("#o-ritmo").textContent=textoRitmo();toast("Ritmo medio restablecido");return}
-    const b=e.target.closest("[data-o]");if(!b)return;const k=b.dataset.o,d=+b.dataset.d;
-    if(k==="min")o.min=Math.max(1,Math.min(240,o.min+d*(o.min>=30&&d>0||o.min>30?5:1)));else o.libros=Math.max(1,Math.min(200,o.libros+d));
-    store.set("bib.objetivo",o);h.querySelector("#o-min").textContent=o.min+" min";h.querySelector("#o-libros").textContent=o.libros+(o.libros===1?" libro":" libros")});
-}
 /* ---- ordenar, ver como, colecciones ---- */
 function menuVista(btn){
   const enCol=FILTRO.vista==="col",g=FILTRO.vista==="vg"?vistaDe(FILTRO.col):null;
@@ -475,7 +442,9 @@ function menuVista(btn){
     return `<button data-${d}="1" aria-pressed="${up}">${a}</button><button data-${d}="0" aria-pressed="${!up}">${z}</button>`};
   const ops2=()=>`<option value="">Nada más</option>`+grupos.map(gr=>`<optgroup label="${esc(gr)}">${ORDEN.L.filter(o=>o.g===gr&&o.k!==FILTRO.orden).map(o=>`<option value="${o.k}"${o.k===FILTRO.orden2?" selected":""}>${esc(o.t)}</option>`).join("")}</optgroup>`).join("");
   const hijas=enCol?COL.hijas(coleccionesDe(),FILTRO.col).length:0;
-  const h=abrirHoja("Ordenar y ver",`<div class="hint" id="mv-c">Ver como</div><div class="seg" role="group" aria-labelledby="mv-c"><button data-como="rejilla" aria-pressed="${FILTRO.como!=="lista"}"><span data-i="rejilla"></span> Cuadrícula</button><button data-como="lista" aria-pressed="${FILTRO.como==="lista"}"><span data-i="vlista"></span> Lista</button></div>
+  const hayElegir=VISTAS_LIB.includes(FILTRO.vista)&&LIBROS.length>0;
+  const h=abrirHoja("Ordenar y ver",`${hayElegir?`<button class="btn block mv-elegir" data-vx2="elegir"><span data-i="terminado"></span>Elegir varios libros</button>`:""}<div class="hint" id="mv-c">Ver como</div><div class="seg" role="group" aria-labelledby="mv-c"><button data-como="rejilla" aria-pressed="${FILTRO.como!=="lista"}"><span data-i="rejilla"></span> Cuadrícula</button><button data-como="lista" aria-pressed="${FILTRO.como==="lista"}"><span data-i="vlista"></span> Lista</button></div>
+    <div class="hint" id="mv-t" style="margin-top:.8rem">Tamaño de las portadas</div><div class="seg" role="group" aria-labelledby="mv-t"><button data-tam="s" aria-pressed="${TAM_P()==="s"}">Pequeñas</button><button data-tam="m" aria-pressed="${TAM_P()==="m"}">Medianas</button><button data-tam="g" aria-pressed="${TAM_P()==="g"}">Grandes</button></div>
     <div class="hint" id="mv-s" style="margin-top:.8rem">Sentido</div><div class="seg mini" role="group" aria-labelledby="mv-s" id="mv-sen">${sentido(FILTRO.orden,"asc")}</div>
     <h3 id="mv-o">Ordenar por</h3>
     ${grupos.map((gr,i)=>`<div class="ord-g" role="group" aria-labelledby="mv-g${i}"><div class="hint" id="mv-g${i}">${esc(gr)}</div>${ORDEN.L.filter(o=>o.g===gr).map(o=>`<button class="ord-b" data-ord="${o.k}" aria-pressed="${FILTRO.orden===o.k}"><span class="ord-v" aria-hidden="true">✓</span>${esc(o.t)}</button>`).join("")}</div>`).join("")}
@@ -493,7 +462,9 @@ function menuVista(btn){
       h.querySelectorAll("[data-ord]").forEach(x=>x.setAttribute("aria-pressed",x===o));h.querySelector("#mv-sen").innerHTML=sentido(FILTRO.orden,"asc");h.querySelector("#mv-o2").innerHTML=ops2();sen2();pintaEstante();return}
     const sb=e.target.closest("[data-asc]");if(sb){ORDEN.ponAsc(FILTRO.orden,sb.dataset.asc==="1");h.querySelector("#mv-sen").innerHTML=sentido(FILTRO.orden,"asc");pintaEstante();return}
     const s2=e.target.closest("[data-asc2]");if(s2){ORDEN.ponAsc(FILTRO.orden2,s2.dataset.asc2==="1");sen2();pintaEstante();return}
+    const tp=e.target.closest("[data-tam]");if(tp){store.set("bib.tam",tp.dataset.tam);h.querySelectorAll("[data-tam]").forEach(x=>x.setAttribute("aria-pressed",x===tp));pintaEstante();return}
     const c=e.target.closest("[data-como]");if(c){FILTRO.como=c.dataset.como;store.set("bib.como",FILTRO.como);h.querySelectorAll("[data-como]").forEach(x=>x.setAttribute("aria-pressed",x===c));pintaEstante();return}
+    if(e.target.closest("[data-vx2=elegir]")){cerrarHoja(true);selEmpieza();return}
     const vx=e.target.closest("[data-vx]");if(vx&&g){
       if(vx.dataset.vx==="filtro"){cerrarHoja(true);return menuFiltro($("#b-filtro"))}
       if(vx.dataset.vx==="borrar"){g.borr=true;guardaVista(g);cerrarHoja(true);irVista("todo");toast("Vista «"+g.n+"» borrada");return}
@@ -556,6 +527,9 @@ $("#b-cols").addEventListener("click",e=>{const b=e.target.closest("[data-col],[
   if(b.dataset.v)irVista(b.dataset.v);else if(b.dataset.carp)irVista("carp",b.dataset.carp);else if(b.dataset.vg)irVista("vg",b.dataset.vg);else if(b.dataset.col)irVista("col",b.dataset.col);else irVista("todo")});
 $("#inicio").addEventListener("click",e=>{
   if(e.target.closest("[data-ini=objetivo]"))return abrirObjetivos();
+  if(e.target.closest("[data-ini=notas]"))return irVista("notas");
+  if(e.target.closest("[data-ini=repasar]"))return typeof vocRepasar==="function"&&vocRepasar();
+  const ir=e.target.closest("[data-ini-ir]");if(ir){const m=INI_M.find(x=>x.id===ir.dataset.iniIr);if(m&&typeof ngIr==="function")ngIr(m);return}
   const a=e.target.closest("[data-abrir]");if(a){abrirLibro(a.dataset.abrir);return}
   const m=e.target.closest("[data-mas]");if(m)opcionesLibro(m.dataset.mas,m);
 });
@@ -591,15 +565,17 @@ async function opcionesLibro(id,btn){
   const h=abrirHoja(esc(m.titulo),`<p class="hint">${esc(m.autor||"")}${m.autor?" · ":""}${esc(textoProgreso(m))}${!m.terminado&&!esNuevo(m)&&restoLibro(m)?" · quedan "+duracion(restoLibro(m)):""}</p>
     ${ubicHtml(m,true)}
     <div class="lista-b"><button class="btn block primario" data-x="leer">${m.sinArchivo?"Elegir el archivo para leerlo":esNuevo(m)?"Empezar a leer":"Seguir leyendo"}</button>
-    <button class="btn block" data-x="resumen">Resumen de subrayados (${n})</button>
-    ${m.terminado?"":`<button class="btn block" data-x="paraleer"><span data-i="paraleer"></span>${m.paraLeer?"Quitar de «Para leer»":"Añadir a «Para leer»"}</button>`}
-    <button class="btn block" data-x="terminado"><span data-i="terminado"></span>${m.terminado?"Marcar como no terminado":"Marcar como terminado"}</button>
+    <div class="acc4" role="group" aria-label="Acciones del libro">
+    <button class="btn" data-x="resumen" aria-label="Resumen de subrayados (${n})"><span data-i="resumen"></span>Resumen${n?` <small>${n}</small>`:""}</button>
+    ${m.terminado?"":`<button class="btn" data-x="paraleer" aria-pressed="${!!m.paraLeer}" aria-label="${m.paraLeer?"Para leer: quitar de «Para leer»":"Para leer: añadir a «Para leer»"}"><span data-i="paraleer"></span>Para leer</button>`}
+    <button class="btn" data-x="terminado" aria-pressed="${!!m.terminado}" aria-label="${m.terminado?"Terminado: marcar como no terminado":"Terminado: marcar como terminado"}"><span data-i="terminado"></span>Terminado</button>
+    <button class="btn" data-x="cols" aria-label="Colecciones${(m.colecciones||[]).length?": "+esc(m.colecciones.join(", ")):""}"><span data-i="coleccion"></span>Colecciones${(m.colecciones||[]).length?` <small>${m.colecciones.length}</small>`:""}</button></div>
     ${autoresDe(m).slice(0,2).map(a=>`<button class="btn block" data-x="autor" data-k="${esc(claveNombre(a))}"><span data-i="persona"></span>Libros de ${esc(a)}</button>`).join("")}
     ${m.serie?`<button class="btn block" data-x="serie" data-k="${esc(claveNombre(m.serie))}"><span data-i="serie"></span>Serie «${esc(m.serie)}»${m.serieN?" · nº "+esc(String(m.serieN).replace(".",",")):""}</button>`:""}
     <button class="btn block" data-x="datos"><span data-i="lapiz"></span>Datos del libro</button>
-    <button class="btn block" data-x="cols"><span data-i="coleccion"></span>Colecciones${(m.colecciones||[]).length?" ("+esc(m.colecciones.join(", "))+")":""}</button>
+    <details class="quitar-d"><summary class="btn block peligro">Quitar…</summary>
     ${m.sinArchivo?"":`<button class="btn block" data-x="sin-arch">Quitar solo de este dispositivo</button>`}
-    <button class="btn block peligro" data-x="quitar">Quitar de la biblioteca</button></div>`,null,null,{ancla:btn});
+    <button class="btn block peligro" data-x="quitar">Quitar de la biblioteca</button></details></div>`,null,null,{ancla:btn});
   ultimoFoco=btn;enlazaUbic(h,m);
   h.addEventListener("click",async e=>{
     const x=e.target.closest("[data-x]");if(!x)return;
@@ -1296,35 +1272,35 @@ async function ruta(){
 addEventListener("hashchange",ruta);
 
 /* ===================== AJUSTES ===================== */
-$("#b-ajustes").addEventListener("click",abrirAjustes);
+$("#b-ajustes").addEventListener("click",()=>abrirAjustes());
 function abrirAjustes(){
-  const h=abrirHoja("Ajustes",`
+  const h=abrirHoja("Ajustes",ajustesPlegados(`
     <h3>Apariencia</h3>
     <div class="hint" id="a-t">Tema de la app</div><div class="seg" role="group" aria-labelledby="a-t"><button data-tema="auto" aria-pressed="${PREF.tema==="auto"}">Automático</button><button data-tema="claro" aria-pressed="${PREF.tema==="claro"}">Claro</button><button data-tema="oscuro" aria-pressed="${PREF.tema==="oscuro"}">Oscuro</button></div>
     <div class="hint" id="a-l" style="margin-top:.7rem">Tamaño de letra de la app</div><div class="seg" role="group" aria-labelledby="a-l"><button data-fsapp="m" aria-pressed="${PREF.fsApp==="m"}">Normal</button><button data-fsapp="g" aria-pressed="${PREF.fsApp==="g"}">Grande</button><button data-fsapp="xg" aria-pressed="${PREF.fsApp==="xg"}">Muy grande</button></div>
     ${typeof alAbrirAjustesHTML==="function"?alAbrirAjustesHTML():""}
     <h3>Instalar en el móvil</h3>
-    <button class="btn block" data-x="instalar">${isStandalone()?"✓ Ya la estás usando como app instalada":"📲 Cómo añadirla a la pantalla de inicio"}</button>
+    <button class="btn block" data-x="instalar">${isStandalone()?"✓ Ya la estás usando como app instalada":"<span data-i=\"movil\"></span>Cómo añadirla a la pantalla de inicio"}</button>
     ${nubeAjustesHTML()}
     ${carpAjustesHTML()}
     <h3>Copia de seguridad</h3>
     <p class="hint">${nubeConectada()?"Los libros y los subrayados se guardan en este dispositivo y en tu servidor de sincronización.":"Los libros y los subrayados se guardan solo en este móvil."} ${(()=>{const fd=t=>new Date(t).toLocaleDateString("es-ES",{day:"numeric",month:"long",year:"numeric"}),u=store.get("bib.ultima-copia",0),c=store.get("bib.copia-carp",0);return (u?"Última copia: "+fd(u)+".":c?"":"Aún no has hecho ninguna copia.")+(c?(u?" ":"")+"La carpeta «_subrayados» se puso al día por última vez el "+fd(c)+".":"")})()}</p>
     <div class="lista-b"><button class="btn block" data-x="exportar">Guardar copia de subrayados y notas (.json)</button>
     <button class="btn block" data-x="exportar-todo">Guardar copia completa, con los libros (.zip)</button>
-    <button class="btn block" data-x="perdido">🛟 Recuperar lo perdido (copias automáticas)</button>
+    <button class="btn block" data-x="perdido"><span data-i="salvavidas"></span>Recuperar lo perdido (copias automáticas)</button>
     <label class="btn block">Recuperar o fusionar una copia<input type="file" id="f-copia" accept=".json,.zip,application/json,application/zip" hidden></label></div>
     <p class="hint">Para tener lo mismo en otro iPhone, iPad o Mac: guarda aquí la copia completa en iCloud Drive y ábrela allí con «Recuperar o fusionar». No pisa lo que ya tienes: suma los libros y subrayados nuevos y se queda con la versión más reciente de cada nota.</p>
     ${HUERF?`<p class="hint">Hay ${HUERF} subrayado${HUERF===1?"":"s"} guardado${HUERF===1?"":"s"} de libros que quitaste. Vuelven solos si añades otra vez el mismo libro.</p><button class="btn block peligro" data-x="huerfanos">Borrar esos subrayados</button>`:""}
     <h3>Acerca de</h3>
     <div class="about"><img src="icon-192.png" alt="" width="56" height="56"><div><b>Biblioteca</b><div class="hint" style="margin:0">Versión ${esc(VERSION)}</div></div></div>
     <p class="hint">Autor: Carlos Moreno Otto.<br>© 2026 Carlos Moreno Otto. Todos los derechos reservados. Uso personal y educativo gratuito.</p>
-    <div class="fila"><a class="btn" href="https://github.com/indalo-apps/biblioteca/issues" target="_blank" rel="noopener">✉️ Contacto y sugerencias</a><button class="btn" data-x="privacidad">🔒 Privacidad</button></div>
+    <div class="fila"><a class="btn" href="https://github.com/indalo-apps/biblioteca/issues" target="_blank" rel="noopener"><span data-i="sobre"></span>Contacto y sugerencias</a><button class="btn" data-x="privacidad"><span data-i="candado"></span>Privacidad</button></div>
     <h3>Fuentes</h3>
     <p class="hint">Letra Literata: de TypeTogether para Google Fonts, licencia SIL Open Font License 1.1 (va dentro de la app, solo con las letras latinas).</p><p class="hint">Lectura de archivos .zip: JSZip 3.10 (licencia MIT). Los libros son tuyos: la app no incluye ni descarga ninguno. El botón de diccionario abre el <i>Diccionario de la lengua española</i> de la RAE (dle.rae.es), o Wiktionary en libros de otros idiomas. Las definiciones en inglés de Vocabulario vienen de Free Dictionary API (dictionaryapi.dev, licencia CC BY-SA 3.0, textos de Wiktionary); los enlaces de traducción llevan a WordReference. «Buscar en Open Library» (en Datos del libro) usa los datos y las portadas de <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a> (Internet Archive).</p>
     <h3>Aviso</h3>
     <p class="hint">Esta app es una ayuda de lectura y puede contener errores. Si vas a citar un texto, comprueba la cita en el libro original. Solo abre EPUB sin protección (sin DRM).</p>
     <h3>Versión</h3>
-    <div class="fila"><button class="btn" data-x="buscar">🔄 Buscar actualizaciones</button><button class="btn" data-x="novedades">Ver novedades</button></div><p class="hint" id="a-act" role="status">Se actualiza sola cuando hay una versión nueva.</p>`,
+    <div class="fila"><button class="btn" data-x="buscar"><span data-i="actualizar"></span>Buscar actualizaciones</button><button class="btn" data-x="novedades">Ver novedades</button></div><p class="hint" id="a-act" role="status">Se actualiza sola cuando hay una versión nueva.</p>`),
     `<button class="btn primario block" data-cerrar="1">Cerrar</button>`);
   if(typeof alAbrirEnlaza==="function")alAbrirEnlaza(h);
   h.addEventListener("click",async e=>{
@@ -1581,6 +1557,7 @@ addEventListener("focus",()=>buscarVersion());addEventListener("pageshow",()=>bu
 
 /* ===================== ARRANQUE ===================== */
 (async function(){
+  if(document.readyState==="loading")await new Promise(r=>document.addEventListener("DOMContentLoaded",r,{once:true}));   // 2.27: que todos los scripts estén cargados antes de arrancar
   aplicaTema();iconos();
   if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{});
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}

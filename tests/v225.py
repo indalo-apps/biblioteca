@@ -16,7 +16,7 @@ AXEJS = "()=>axe.run({exclude:[['#toast']]},{runOnly:['wcag2a','wcag2aa','wcag21
 with tempfile.TemporaryDirectory() as d:
     r = os.path.join(d, "es.epub"); open(r, "wb").write(epub("Botánica", "es", "x", "Una frase con <em>cursiva</em> y <b>negrita</b>, con eñes y tildes: ¿qué pingüino?"))
     with sync_playwright() as p:
-        b = p.chromium.launch(); ctx = b.new_context(viewport={"width": 390, "height": 844}); pg = ctx.new_page()
+        b = p.chromium.launch(); ctx = b.new_context(bypass_csp=True, viewport={"width": 390, "height": 844}); pg = ctx.new_page()
         pg.on("pageerror", lambda e: ok(False, "error de página: " + str(e)))
         pg.goto(URL); pg.wait_for_timeout(800)
         ok(pg.evaluate("()=>VERSION") == "2.25", "versión 2.25")

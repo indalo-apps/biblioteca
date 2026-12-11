@@ -170,20 +170,20 @@ def nuevas_11(pg, cdp, ctx, vp):
     pg.click("#aviso-copia [data-x=luego]"); pg.wait_for_timeout(300); ok(pg.locator("#aviso-copia .aviso").count() == 0, "y se puede posponer")
     # quitar guardando los subrayados y volver a añadirlo
     nm = pg.evaluate("()=>DB.todos('marcas').then(m=>m.length)")
-    pg.click("[data-mas]"); espera_hoja(pg); pg.click("[data-x=quitar]"); espera_hoja(pg); axe(pg, "quitar libro"); pg.click("[data-borrar=libro]"); pg.wait_for_timeout(500)
+    pg.click("[data-mas]"); espera_hoja(pg); (pg.evaluate("()=>{const d=document.querySelector('#sheet details.quitar-d');if(d)d.open=true}"), pg.click("[data-x=quitar]")); espera_hoja(pg); axe(pg, "quitar libro"); pg.click("[data-borrar=libro]"); pg.wait_for_timeout(500)
     ok(pg.locator(".lib").count() == 0 and pg.evaluate("()=>DB.todos('marcas').then(m=>m.length)") == nm, "quitar el libro guardando los subrayados")
     pg.set_input_files("#f-libro", EPUB); pg.wait_for_selector(".lib", timeout=20000); pg.wait_for_timeout(300)
     t = pg.inner_text("#toast"); ok("recuperado" in t, f"al añadirlo otra vez se recuperan («{t}»)")
     ok(pg.evaluate("()=>DB.todos('libros').then(l=>l[0].marcadores.length===1&&l[0].colecciones[0]==='Derecho')"), "con su marcapáginas y su colección")
     # copia completa con los libros
-    pg.click("#b-ajustes"); espera_hoja(pg); axe(pg, "Ajustes 1.1")
+    pg.click("#b-ajustes"); pg.evaluate("()=>document.querySelectorAll('#sheet details.aj-d').forEach(d=>d.open=true)"); espera_hoja(pg); axe(pg, "Ajustes 1.1")
     with pg.expect_download() as d: pg.click("[data-x=exportar-todo]")
     import zipfile
     zr = "/tmp/copia-completa.zip"; d.value.save_as(zr); zz = zipfile.ZipFile(zr).namelist()
     ok("biblioteca.json" in zz and any(x.startswith("libros/") and x.endswith(".epub") for x in zz), "la copia completa lleva los libros")
     pg.wait_for_timeout(300)
-    pg.click("[data-mas]"); espera_hoja(pg); pg.click("[data-x=quitar]"); espera_hoja(pg); pg.click("[data-borrar=todo]"); pg.wait_for_timeout(500)
-    pg.click("#b-ajustes"); espera_hoja(pg); pg.set_input_files("#f-copia", zr); pg.wait_for_selector(".lib", timeout=20000); pg.wait_for_timeout(600)
+    pg.click("[data-mas]"); espera_hoja(pg); (pg.evaluate("()=>{const d=document.querySelector('#sheet details.quitar-d');if(d)d.open=true}"), pg.click("[data-x=quitar]")); espera_hoja(pg); pg.click("[data-borrar=todo]"); pg.wait_for_timeout(500)
+    pg.click("#b-ajustes"); pg.evaluate("()=>document.querySelectorAll('#sheet details.aj-d').forEach(d=>d.open=true)"); espera_hoja(pg); pg.set_input_files("#f-copia", zr); pg.wait_for_selector(".lib", timeout=20000); pg.wait_for_timeout(600)
     ok(pg.evaluate("()=>DB.todos('marcas').then(m=>m.length)") == nm, "recuperar la copia completa devuelve el libro y sus subrayados")
 
 def nuevas_20_movil(pg, cdp, vp):
@@ -329,7 +329,7 @@ def nuevas_21_movil(pg, cdp, vp):
     pg.fill("#ng-q", ""); pg.wait_for_timeout(400)
     pg.click("[data-ngt='Tema uno']"); pg.wait_for_timeout(250); ok(pg.locator(".nt.ng").count() == 1, "filtrar por etiqueta")
     pg.click("[data-ngt='Tema uno']"); pg.click("[data-ngf]"); pg.wait_for_timeout(250); ok(pg.locator(".nt.ng").count() == 1, "filtrar por fijadas")
-    pg.click("[data-ngc='']"); pg.click("[data-ngo=fecha]"); pg.wait_for_timeout(250)
+    pg.click("[data-ngc='']"); pg.click("[data-ngacc]") if not pg.is_visible("[data-ngo=fecha]") else None; pg.click("[data-ngo=fecha]"); pg.wait_for_timeout(250)
     ok(pg.locator(".nt.ng small").first.inner_text().split(" · ")[0] != "", "por fecha cada nota dice de qué libro es"); pg.click("[data-ngo=libro]"); pg.wait_for_timeout(200)
     pg.locator(".nt.ng .nt-m").first.click(); pg.wait_for_timeout(250)
     ok(pg.locator("#ng-nota").count() == 1, "··· abre color, nota y etiquetas en Notas"); axe(pg, "nota abierta en Notas")
@@ -347,7 +347,7 @@ def nuevas_21_movil(pg, cdp, vp):
 
 def pruebas_ancho(b):
     print("\n== Mac 1440 ==")
-    ctx = b.new_context(viewport={"width": 1440, "height": 900}, locale="es-ES")
+    ctx = b.new_context(bypass_csp=True, viewport={"width": 1440, "height": 900}, locale="es-ES")
     pg = ctx.new_page(); logs = []
     pg.on("console", lambda m: logs.append(m.text) if m.type in ("error", "warning") else None)
     pg.on("pageerror", lambda e: logs.append(str(e)))
@@ -357,7 +357,7 @@ def pruebas_ancho(b):
     ok(pg.locator("#inicio .ini-c").count() == 1 and "NUEVO" in pg.inner_text("#inicio"), "Inicio enseña el libro recién añadido como NUEVO")
     axe(pg, "Inicio en el Mac")
     pg.click("#lateral [data-nav=todo]"); pg.wait_for_timeout(200)
-    ok(pg.get_attribute("#lateral [data-nav=todo]", "aria-current") == "page" and pg.inner_text("#v-titulo") == "Todo", "«Todo» en la barra lateral")
+    ok(pg.get_attribute("#lateral [data-nav=todo]", "aria-current") == "page" and pg.inner_text("#v-titulo") == "Biblioteca", "«Todo» en la barra lateral")
     pg.click("#lateral [data-nav=notas]"); pg.wait_for_timeout(400)
     ok(pg.inner_text("#v-titulo") == "Notas" and "Aún no hay notas" in pg.inner_text("#estante"), "«Notas» en la barra lateral, y sin subrayados lo explica"); axe(pg, "Notas vacío en el Mac")
     pg.click("#lateral [data-nav=todo]"); pg.wait_for_timeout(200)
@@ -400,7 +400,7 @@ def pruebas_ancho(b):
     ok(not [l for l in logs if "favicon" not in l], "sin errores en la consola (Mac)" + ("" if not logs else " → " + str(logs[:3])))
     ctx.close()
     # preferencias de la 1.x
-    ctx = b.new_context(viewport={"width": 390, "height": 844}, locale="es-ES")
+    ctx = b.new_context(bypass_csp=True, viewport={"width": 390, "height": 844}, locale="es-ES")
     pg = ctx.new_page(); pg.goto(URL); pg.evaluate("()=>{localStorage.setItem('bib.pref',JSON.stringify({tema:'auto',lector:{tema:'sepia',fuente:'sans',fs:22}}))}"); pg.reload(); pg.wait_for_timeout(400)
     ok(pg.evaluate("()=>PREF.lector.tema==='calma'&&PREF.lector.apariencia==='claro'&&PREF.lector.fuente==='sf'&&PREF.lector.fs===22"), "las preferencias de la 1.x pasan a los temas nuevos (sepia → Calma)")
     ctx.close()
@@ -409,7 +409,7 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     for vp, nombre in (({"width": 390, "height": 844}, "iPhone 390"), ({"width": 375, "height": 667}, "iPhone SE 375")):
         print(f"\n== {nombre} ==")
-        ctx = b.new_context(viewport=vp, device_scale_factor=2, is_mobile=True, has_touch=True, locale="es-ES", accept_downloads=True)
+        ctx = b.new_context(bypass_csp=True, viewport=vp, device_scale_factor=2, is_mobile=True, has_touch=True, locale="es-ES", accept_downloads=True)
         pg = ctx.new_page(); logs = []
         pg.on("console", lambda m: logs.append(m.text) if m.type in ("error", "warning") else None)
         pg.on("pageerror", lambda e: logs.append(str(e)))
@@ -421,7 +421,7 @@ with sync_playwright() as p:
         pg.set_input_files("#f-libro", EPUB); pg.wait_for_timeout(1200)
         ok(pg.locator(".lib").count() == 1, "el mismo libro no se añade dos veces")
         axe(pg, "biblioteca con libro")
-        pg.click("#b-ajustes"); pg.wait_for_timeout(300); axe(pg, "Ajustes"); (espera_hoja(pg), pg.click("#sheet .xbtn"))
+        pg.click("#b-ajustes"); pg.evaluate("()=>document.querySelectorAll('#sheet details.aj-d').forEach(d=>d.open=true)"); pg.wait_for_timeout(300); axe(pg, "Ajustes"); (espera_hoja(pg), pg.click("#sheet .xbtn"))
         pg.click(".lib-p"); pg.wait_for_selector("#lector:not([hidden])"); pg.wait_for_timeout(700)
         cdp = ctx.new_cdp_session(pg)
         # contenido sin estilos del editor
@@ -529,12 +529,12 @@ with sync_playwright() as p:
         if vp["width"] == 390: pg.evaluate("()=>{location.hash='#leer/'+LIBROS[0].id}"); pg.wait_for_selector("#lector:not([hidden])"); pg.wait_for_timeout(600); nuevas_20_movil(pg, cdp, vp); pg.evaluate("()=>{location.hash='#leer/'+LIBROS[0].id}"); pg.wait_for_selector("#lector:not([hidden])"); pg.wait_for_timeout(600); nuevas_21_movil(pg, cdp, vp)
         # copia de seguridad
         pg.evaluate("()=>{location.hash=''}"); pg.wait_for_timeout(600)
-        pg.click("#b-ajustes"); pg.wait_for_timeout(200)
+        pg.click("#b-ajustes"); pg.evaluate("()=>document.querySelectorAll('#sheet details.aj-d').forEach(d=>d.open=true)"); pg.wait_for_timeout(200)
         with pg.expect_download() as d3: (espera_hoja(pg), pg.click("[data-x=exportar]"))
         j = json.load(open(d3.value.path())); ok(j["app"] == "biblioteca" and len(j["marcas"]) >= 3, "la copia de seguridad guarda los subrayados")
         (espera_hoja(pg), pg.click("#sheet .xbtn"))
         # quitar el libro
-        pg.click("[data-mas]"); espera_hoja(pg); pg.click("[data-x=quitar]"); espera_hoja(pg); pg.click("[data-borrar=todo]"); pg.wait_for_timeout(500)
+        pg.click("[data-mas]"); espera_hoja(pg); (pg.evaluate("()=>{const d=document.querySelector('#sheet details.quitar-d');if(d)d.open=true}"), pg.click("[data-x=quitar]")); espera_hoja(pg); pg.click("[data-borrar=todo]"); pg.wait_for_timeout(500)
         ok(pg.locator(".lib").count() == 0, "quitar el libro lo borra de la biblioteca")
         ok(pg.evaluate("()=>DB.todos('marcas').then(m=>m.length)") == 0, "y borra también sus subrayados")
         ok(not [l for l in logs if "favicon" not in l], "sin errores en la consola" + ("" if not logs else " → " + str(logs[:3])))
@@ -542,10 +542,10 @@ with sync_playwright() as p:
     pruebas_ancho(b)
     # tema oscuro
     print("\n== oscuro ==")
-    ctx = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, locale="es-ES", color_scheme="dark")
+    ctx = b.new_context(bypass_csp=True, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, locale="es-ES", color_scheme="dark")
     pg = ctx.new_page(); pg.goto(URL); pg.wait_for_timeout(500); axe(pg, "biblioteca en oscuro")
     pg.set_input_files("#f-libro", EPUB); pg.wait_for_timeout(3600); axe(pg, "Inicio con libro en oscuro")
-    pg.click("#b-ajustes"); pg.wait_for_timeout(200); axe(pg, "Ajustes en oscuro")
+    pg.click("#b-ajustes"); pg.evaluate("()=>document.querySelectorAll('#sheet details.aj-d').forEach(d=>d.open=true)"); pg.wait_for_timeout(200); axe(pg, "Ajustes en oscuro")
     ctx.close()
     b.close()
 print("\n" + ("TODO BIEN" if not fallos else f"{len(fallos)} FALLOS:\n- " + "\n- ".join(fallos)))

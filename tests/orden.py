@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory() as d:
     for i, (t, a, x, l, c, e3) in enumerate(LIBROS):
         r = os.path.join(d, f"l{i}.epub"); open(r, "wb").write(epub(t, a, x, l, c, e3)); rutas.append(r)
     with sync_playwright() as p:
-        b = p.chromium.launch(); pg = b.new_context(viewport={"width": 1280, "height": 900}).new_page()
+        b = p.chromium.launch(); pg = b.new_context(bypass_csp=True, viewport={"width": 1280, "height": 900}).new_page()
         pg.on("pageerror", lambda e: ok(False, "error de página: " + str(e)))
         pg.goto(URL); pg.wait_for_timeout(800)
         pg.set_input_files("#f-libro", rutas); pg.wait_for_function("()=>DB.todos('libros').then(l=>l.length===5)", timeout=30000); pg.wait_for_timeout(800)

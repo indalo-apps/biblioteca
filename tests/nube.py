@@ -24,7 +24,7 @@ def axe(pg, nombre):
     r = pg.evaluate("()=>axe.run({exclude:[['#toast']]},{runOnly:['wcag2a','wcag2aa','wcag21aa','wcag22aa','best-practice']}).then(r=>r.violations.map(v=>v.id+': '+v.nodes.slice(0,2).map(n=>n.target.join(' ')).join(' | ')))")
     ok(not r, f"axe sin avisos en {nombre}" + ("" if not r else " → " + "; ".join(r)))
 def conectar(pg, clave, primera=False):
-    pg.click("#b-ajustes"); pg.wait_for_timeout(400)
+    pg.click("#b-ajustes"); pg.evaluate("()=>document.querySelectorAll('#sheet details.aj-d').forEach(d=>d.open=true)"); pg.wait_for_timeout(400)
     pg.evaluate("u=>{document.querySelector('#n-url').value=u}", NUBE)
     pg.fill("#n-clave", clave); pg.click("[data-x=n-conectar]"); pg.wait_for_timeout(900)
     if primera:
@@ -36,8 +36,8 @@ def conectar(pg, clave, primera=False):
 
 with sync_playwright() as p:
     b = p.chromium.launch()
-    A = b.new_context(viewport={"width": 390, "height": 844}).new_page()
-    B = b.new_context(viewport={"width": 1280, "height": 900}).new_page()
+    A = b.new_context(bypass_csp=True, viewport={"width": 390, "height": 844}).new_page()
+    B = b.new_context(bypass_csp=True, viewport={"width": 1280, "height": 900}).new_page()
     for pg, n in ((A, "A"), (B, "B")):
         pg.on("pageerror", lambda e, n=n: ok(False, f"error de página en {n}: {e}"))
         pg.goto(URL); pg.wait_for_timeout(800)
@@ -48,7 +48,7 @@ with sync_playwright() as p:
     lib = A.evaluate("()=>DB.todos('libros').then(l=>l[0].id)")
     mk = lambda i, t, **k: dict(dict(id=i, libro=lib, cap=0, ini=10 * (ord(i) - 64), fin=10 * (ord(i) - 64) + 5, texto=t, color="amarillo", nota="", fecha=1000, incluir=True), **k)
     A.evaluate("async m=>{await DB.cambiarMarcas(m,[])}", [mk("A", "texto a"), mk("B", "texto b")])
-    A.click("#b-ajustes"); A.wait_for_timeout(400); axe(A, "Ajustes sin conectar (móvil)"); A.evaluate("()=>cerrarHoja(true)"); A.wait_for_timeout(300)
+    A.click("#b-ajustes"); A.evaluate("()=>document.querySelectorAll('#sheet details.aj-d').forEach(d=>d.open=true)"); A.wait_for_timeout(400); axe(A, "Ajustes sin conectar (móvil)"); A.evaluate("()=>cerrarHoja(true)"); A.wait_for_timeout(300)
     conectar(A, "corta")
     ok("8 caracteres" in A.text_content("#n-est"), "una clave corta no vale")
     A.evaluate("()=>cerrarHoja(true)"); A.wait_for_timeout(300)
@@ -109,7 +109,7 @@ with sync_playwright() as p:
     ok(B.evaluate("id=>DB.get('libros',id).then(m=>m.pos.cap===2)", lib), "con su página")
 
     print("  -- desconectar --")
-    B.click("#b-ajustes"); B.wait_for_timeout(400)
+    B.click("#b-ajustes"); B.evaluate("()=>document.querySelectorAll('#sheet details.aj-d').forEach(d=>d.open=true)"); B.wait_for_timeout(400)
     B.evaluate("()=>document.documentElement.dataset.tema='oscuro'"); B.evaluate("()=>{PREF.tema='oscuro';aplicaTema()}"); B.wait_for_timeout(200)
     axe(B, "Ajustes conectado (Mac, oscuro)")
     B.click("[data-x=n-salir]"); B.wait_for_timeout(500)
