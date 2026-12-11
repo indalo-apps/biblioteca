@@ -24,7 +24,7 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     for nombre, vp, movil in (("iPad", {"width": 820, "height": 1180}, True), ("Mac", {"width": 1440, "height": 900}, False)):
         print(nombre)
-        ctx = b.new_context(viewport=vp, device_scale_factor=2, is_mobile=movil, has_touch=movil, locale="es-ES")
+        ctx = b.new_context(bypass_csp=True, viewport=vp, device_scale_factor=2, is_mobile=movil, has_touch=movil, locale="es-ES")
         pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.goto(URL); pg.wait_for_timeout(500)
         pg.evaluate("()=>irVista('todo')"); pg.set_input_files("#f-libro", EPUB); pg.wait_for_selector(".lib", timeout=20000)

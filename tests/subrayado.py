@@ -18,7 +18,7 @@ def c(r): return ((r[0]+r[2])/2, (r[1]+r[3])/2)
 CAJA = "()=>{const e=document.querySelector('#lt-cols .hm-amarillo');if(!e)return null;const r=e.getBoundingClientRect(),s=getComputedStyle(e);return {h:r.height,bg:s.backgroundColor,rad:s.borderTopLeftRadius,cls:e.className}}"
 with sync_playwright() as p:
     b = p.chromium.launch()
-    ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True, locale="es-ES")
+    ctx = b.new_context(bypass_csp=True, viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True, locale="es-ES")
     pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.goto(URL); pg.wait_for_timeout(500)
     pg.evaluate("()=>irVista('todo')"); pg.set_input_files("#f-libro", EPUB); pg.wait_for_selector(".lib", timeout=20000)

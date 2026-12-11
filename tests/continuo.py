@@ -16,7 +16,7 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     for nombre, vp, touch in [("iPhone", {"width": 390, "height": 844}, True), ("Mac", {"width": 1440, "height": 900}, False)]:
         print(f"  -- {nombre} --")
-        ctx = b.new_context(viewport=vp, has_touch=touch)
+        ctx = b.new_context(bypass_csp=True, viewport=vp, has_touch=touch)
         pg = ctx.new_page()
         pg.on("pageerror", lambda e: ok(False, "error de página: " + str(e)))
         pg.goto(URL); pg.wait_for_timeout(500)

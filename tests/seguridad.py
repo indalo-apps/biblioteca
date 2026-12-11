@@ -25,7 +25,7 @@ def axe(pg, nombre):
     r = pg.evaluate("()=>axe.run({exclude:[['#toast']]},{runOnly:['wcag2a','wcag2aa','wcag21aa','wcag22aa','best-practice']}).then(r=>r.violations.map(v=>v.id+': '+v.nodes.slice(0,2).map(n=>n.target.join(' ')).join(' | ')))")
     ok(not r, f"axe sin avisos en {nombre}" + ("" if not r else " → " + "; ".join(r)))
 def conectar(pg, primera=False):
-    pg.click("#b-ajustes"); pg.wait_for_timeout(400)
+    pg.click("#b-ajustes"); pg.evaluate("()=>document.querySelectorAll('#sheet details.aj-d').forEach(d=>d.open=true)"); pg.wait_for_timeout(400)
     pg.evaluate("u=>{document.querySelector('#n-url').value=u}", NUBE)
     pg.fill("#n-clave", CLAVE); pg.click("[data-x=n-conectar]"); pg.wait_for_timeout(900)
     if primera: pg.click("[data-x=n-nueva]")
@@ -33,12 +33,12 @@ def conectar(pg, primera=False):
     pg.evaluate("()=>cerrarHoja(true)"); pg.wait_for_timeout(300)
 def abrir_perdido(pg):
     pg.evaluate("()=>cerrarHoja(true)"); pg.wait_for_timeout(200)
-    pg.click("#b-ajustes"); pg.wait_for_timeout(400); pg.click("[data-x=perdido]"); pg.wait_for_timeout(700)
+    pg.click("#b-ajustes"); pg.evaluate("()=>document.querySelectorAll('#sheet details.aj-d').forEach(d=>d.open=true)"); pg.wait_for_timeout(400); pg.click("[data-x=perdido]"); pg.wait_for_timeout(700)
 
 with sync_playwright() as p:
     b = p.chromium.launch()
-    A = b.new_context(viewport={"width": 390, "height": 844}).new_page()
-    B = b.new_context(viewport={"width": 1280, "height": 900}).new_page()
+    A = b.new_context(bypass_csp=True, viewport={"width": 390, "height": 844}).new_page()
+    B = b.new_context(bypass_csp=True, viewport={"width": 1280, "height": 900}).new_page()
     for pg, n in ((A, "A"), (B, "B")):
         pg.on("pageerror", lambda e, n=n: ok(False, f"error de página en {n}: {e}"))
         pg.goto(URL); pg.wait_for_timeout(800)

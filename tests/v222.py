@@ -27,7 +27,7 @@ with tempfile.TemporaryDirectory() as d:
     r = os.path.join(d, "es.epub"); open(r, "wb").write(epub("Botánica", "es", "x", "Una frase con <em>cursiva</em> y <b>negrita</b>."))
     with sync_playwright() as p:
         b = p.chromium.launch()
-        pg = b.new_page(viewport={"width": 390, "height": 844})
+        pg = b.new_page(bypass_csp=True, viewport={"width": 390, "height": 844})
         pg.on("pageerror", lambda e: ok(False, "error de página: " + str(e)))
         pg.goto(URL); pg.wait_for_timeout(700)
         ok(pg.evaluate("()=>verCmp(VERSION,'2.22')>=0"), "versión 2.22 o posterior")

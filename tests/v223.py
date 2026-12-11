@@ -23,7 +23,7 @@ CRUDO = "()=>DB.crudo('libros').then(l=>l.map(r=>({id:r.id,b:!!r.portadaB,p:r.po
 DIM = """async id=>{const b=PORT.mapa.get(id);if(!b)return null;const i=await createImageBitmap(b);return [i.width,i.height]}"""
 with sync_playwright() as p:
     br = p.chromium.launch()
-    pg = br.new_page(viewport={"width": 390, "height": 844}); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg = br.new_page(bypass_csp=True, viewport={"width": 390, "height": 844}); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.goto(URL); pg.wait_for_timeout(800); pg.evaluate("()=>store.set('bib.inst-oculto',1)")
     print("== 6 · portadas ==")
     pg.set_input_files("#f-libro", "tests/datos/prueba.epub"); pg.wait_for_function("()=>DB.todos('libros').then(l=>l.length===1)", timeout=20000); pg.wait_for_timeout(800)
@@ -65,6 +65,7 @@ with sync_playwright() as p:
     lid = pg.evaluate("()=>LIBROS[0].id")
     def buscar(q):
         pg.evaluate("q=>{irVista('buscar');const i=document.getElementById('b-buscar');i.value=q;i.dispatchEvent(new Event('input',{bubbles:true}))}", q)
+        pg.wait_for_timeout(500)
         pg.wait_for_function("()=>{const c=document.getElementById('bt-texto');return c&&!c.querySelector('.bt-est')&&!/Buscando/.test(c.textContent)}", timeout=30000)
         return pg.evaluate("()=>({t:document.getElementById('bt-texto').textContent,n:document.querySelectorAll('#bt-texto [data-btt]').length,m:[...document.querySelectorAll('#bt-texto mark')].map(x=>x.textContent)})")
     r = buscar("rectangulo dorado")
@@ -94,7 +95,7 @@ with sync_playwright() as p:
         return route.fulfill(status=200, headers=h, body='{"v":0,"fecha":0,"libros":[]}')
     pg.route(FALSO + "/**", ruta)
     def ajustes():
-        pg.evaluate("()=>{cerrarHoja(true);abrirAjustes()}"); pg.wait_for_timeout(300)
+        pg.evaluate("()=>{cerrarHoja(true);abrirAjustes();document.querySelectorAll('#sheet details.aj-d').forEach(d=>d.open=true)}"); pg.wait_for_timeout(300)
         pg.evaluate("u=>{const d=document.querySelector('#n-url');if(d)d.value=u}", FALSO)
     def est(): return pg.evaluate("()=>(document.getElementById('n-est')||{}).textContent||''")
     ajustes(); pg.fill("#n-clave", "corta123"); pg.click("[data-x=n-conectar]"); pg.wait_for_timeout(600)

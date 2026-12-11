@@ -17,7 +17,7 @@ AXEJS = "()=>axe.run({exclude:[['#toast']]},{runOnly:['wcag2a','wcag2aa','wcag21
 with sync_playwright() as p:
     b = p.chromium.launch()
     print("== cambios pendientes y aviso ==")
-    pg = b.new_page(viewport={"width": 390, "height": 844}); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg = b.new_page(bypass_csp=True, viewport={"width": 390, "height": 844}); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.goto(URL); pg.wait_for_timeout(800); pg.evaluate("()=>store.set('bib.inst-oculto',1)")
     # servidor que no existe: la sincronización falla antes de subir
     r = pg.evaluate("""async()=>{NUBE.conf={url:'http://127.0.0.1:9',token:'a'.repeat(64),v:3};nubeGuarda();NUBE.sucio=true;store.set('bib.nube-sucio',1);
@@ -45,7 +45,7 @@ with sync_playwright() as p:
     pg.close()
     print("== la barra de Subrayar no tapa texto ==")
     for nom, (w, h) in {"iPhone 393×852": (393, 852), "iPhone 375×667": (375, 667), "iPad 820×1180": (820, 1180), "iPhone tumbado 852×393": (852, 393)}.items():
-        pg = b.new_page(viewport={"width": w, "height": h})
+        pg = b.new_page(bypass_csp=True, viewport={"width": w, "height": h})
         pg.goto(URL); pg.wait_for_timeout(700); pg.evaluate("()=>store.set('bib.inst-oculto',1)")
         pg.set_input_files("#f-libro", "tests/datos/prueba.epub"); pg.wait_for_function("()=>DB.todos('libros').then(l=>l.length>0)", timeout=20000); pg.wait_for_timeout(500)
         pg.evaluate("()=>DB.todos('libros').then(l=>{location.hash='#leer/'+l[0].id})"); pg.wait_for_timeout(1500)

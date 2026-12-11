@@ -25,7 +25,7 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     for nombre, ua in UAS.items():
         print(f"\n== {nombre} ==")
-        ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True, locale="es-ES", user_agent=ua)
+        ctx = b.new_context(bypass_csp=True, viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True, locale="es-ES", user_agent=ua)
         pg = ctx.new_page(); PG[0] = pg; errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.goto(URL); pg.wait_for_timeout(500)
         pg.evaluate("()=>irVista('todo')"); pg.set_input_files("#f-libro", EPUB); pg.wait_for_selector(".lib", timeout=20000)

@@ -63,8 +63,11 @@ svg.ic{width:1.35em;height:1.35em;fill:none;stroke:currentColor;stroke-width:1.9
 .vacio .grande{font-size:3rem}
 .vacio ol{text-align:left;max-width:30rem;margin:1rem auto;padding-left:1.4rem;line-height:1.5}
 /* estantería: portadas con su forma, alineadas abajo y con sombra */
-#estante{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:1.5rem 1.1rem;align-items:end;padding-top:.4rem}
-@media(min-width:900px){#estante{grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:2.4rem 2.2rem}}
+#estante{--mn:140px;display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--mn),1fr));gap:1.5rem 1.1rem;align-items:end;padding-top:.4rem}
+@media(min-width:900px){#estante{gap:2.2rem 1.6rem}}
+@media(min-width:1200px){#estante{--mn:168px;gap:2.4rem 2rem}}
+#estante[data-tam=s]{--mn:104px}#estante[data-tam=g]{--mn:176px}
+@media(min-width:1200px){#estante[data-tam=s]{--mn:128px}#estante[data-tam=g]{--mn:208px}}
 .lib{display:flex;flex-direction:column;min-width:0}
 .lib-p{border:0;padding:0;background:none;cursor:pointer;display:flex;align-items:flex-end;justify-content:center;width:100%;aspect-ratio:3/4.4;border-radius:4px}
 .lib-p img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;border-radius:2px 4px 4px 2px;box-shadow:0 1px 2px rgba(0,0,0,.2),0 8px 18px rgba(0,0,0,.2)}
@@ -785,3 +788,66 @@ input[type=range]{accent-color:var(--ac)}
 /* ===== 2.22: letras con varias caras ===== */
 .aa-lp li>span{display:flex;flex-direction:column;min-width:0}
 .aa-caras{font-size:.78rem;color:var(--mut);line-height:1.3}
+
+/* ===== 2.27 ===== */
+/* Ajustes en apartados plegables */
+.aj-d{border-bottom:1px solid var(--line)}
+.aj-d>summary{list-style:none;display:flex;align-items:center;gap:.6rem;min-height:52px;cursor:pointer}
+.aj-d>summary::-webkit-details-marker{display:none}
+.aj-d>summary::after{content:"";flex:none;width:.55rem;height:.55rem;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(-45deg);margin-left:.2rem;transition:transform .15s}
+.aj-d[open]>summary::after{transform:rotate(45deg)}
+.aj-t{font-weight:700;font-size:1.02rem}
+.aj-e{margin-left:auto;color:var(--mut);font-size:.88rem;text-align:right}
+.aj-c{padding:0 0 1rem}
+.aj-c>h3:first-child{margin-top:.2rem}
+a.btn{color:var(--fg);text-decoration:none}
+.aa-ayuda{margin:.4rem 0}.aa-ayuda>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--mut);font-size:.9rem}
+/* hoja de cada libro */
+.acc4{display:grid;grid-template-columns:repeat(4,1fr);gap:.4rem}
+.acc4 .btn{flex-direction:column;gap:2px;min-height:60px;padding:.3rem .2rem;font-size:.78rem;line-height:1.15;text-align:center}
+.acc4 .btn svg.ic{width:1.35em;height:1.35em}
+.acc4 .btn small{font-size:.72rem;color:var(--mut);font-weight:700}
+.acc4 .btn[aria-pressed=true]{border-color:var(--ac);color:var(--ac);font-weight:800}
+.quitar-d>summary{list-style:none;cursor:pointer}.quitar-d>summary::-webkit-details-marker{display:none}
+.quitar-d[open]>summary{margin-bottom:.4rem}.quitar-d>.btn{margin-top:.4rem}
+/* cabecera en el móvil: una sola fila */
+@media(max-width:620px){
+  .cab{flex-wrap:nowrap;padding-top:.8rem}
+  .cab h1{font-size:1.75rem}
+  .cab-b{flex:none;gap:.4rem}
+  #b-elegir{display:none}
+}
+/* Elegir: la barra cabe también en el iPad vertical */
+@media(min-width:900px){
+  #barra-sel{gap:.6rem;flex-wrap:wrap}
+  #barra-sel>div{max-width:100%}
+  .sel-b{gap:.35rem}
+  .sel-b .btn{white-space:nowrap;font-size:.85rem;padding:0 .7em}
+  #sel-n{min-width:0;white-space:nowrap}
+}
+/* Inicio más compacto */
+.ini-h{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
+.ini-h h2{margin:0}
+@media(max-width:699px){
+  .obj{grid-template-columns:1fr 1fr;gap:.5rem}
+  .obj-c{padding:.7rem .6rem}
+  .obj-c.vert .obj-l{display:none}
+  .obj-c small.sin-racha{display:none}
+  .obj-c p{margin:.15rem 0 0}
+}
+.ini-ult{margin:.4rem 0 1rem}
+/* Notas: buscador con ··· */
+.ng-fila{display:flex;gap:.5rem;align-items:center}.ng-fila input{flex:1;min-width:0}
+.nt-acc[hidden]{display:none}
+.nt-f .chip{width:18px;height:18px}.nt-f .chip b{font-size:.8rem}
+/* Ordenar y ver: los criterios en dos columnas */
+.ord-g{display:grid;grid-template-columns:1fr 1fr;column-gap:.4rem}
+.ord-g>.hint{grid-column:1/-1}
+.mv-elegir{margin-bottom:.9rem}
+/* pantallas vacías con icono de línea */
+.vacio .grande svg{width:3rem;height:3rem}
+/* colores: nada de azul suelto */
+:root{--nuevo:var(--ac);--nuevof:var(--acf)}
+[data-t=oscuro]{--nuevo:var(--ac);--nuevof:var(--acf)}
+/* portadas más suaves en oscuro */
+[data-t=oscuro] .lib-p img,[data-t=oscuro] .lib-p .falsa{filter:brightness(.88)}

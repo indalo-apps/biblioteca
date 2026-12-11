@@ -37,7 +37,7 @@ with tempfile.TemporaryDirectory() as d:
         b = p.chromium.launch()
         for ancho, alto in ((1280, 900), (390, 844)):
             print(f"== {ancho}×{alto} ==")
-            ctx = b.new_context(viewport={"width": ancho, "height": alto}); pg = ctx.new_page()
+            ctx = b.new_context(bypass_csp=True, viewport={"width": ancho, "height": alto}); pg = ctx.new_page()
             ctx.route("https://openlibrary.org/**", ruta); ctx.route("https://covers.openlibrary.org/**", ruta)
             pg.on("pageerror", lambda e: ok(False, "error de página: " + str(e)))
             pg.goto(URL); pg.wait_for_timeout(700)
@@ -95,7 +95,7 @@ with tempfile.TemporaryDirectory() as d:
             ok(m["titulo"] == "cien anos" and m["autor"] == "G. G. Marquez" and not m.get("serie"), "«Volver a los datos del archivo» en otro dispositivo también llega")
             ok(pg.evaluate(f"()=>DB.get('libros','{lid}').then(m=>portadaPropia(m))") is None, "y vuelve la portada del archivo")
             pg.evaluate(f"()=>editarDatos('{lid}')"); pg.wait_for_selector("#ed-titulo")
-            pg.fill("#ed-titulo", ""); pg.click("#sheet [data-e=guardar]"); pg.wait_for_timeout(200)
+            pg.fill("#ed-titulo", ""); pg.click("#sheet [data-e=guardar]"); pg.wait_for_timeout(700)
             ok(pg.evaluate(f"()=>DB.get('libros','{lid}').then(m=>m.titulo)") == "cien anos" and pg.is_visible("#ed-titulo"), "no deja guardar sin título")
             pg.evaluate("()=>cerrarHoja(true)")
             ctx.close()

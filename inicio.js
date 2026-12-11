@@ -1,0 +1,58 @@
+/* Biblioteca · pantalla Inicio y objetivos de lectura (2.27, antes dentro de app.js). © 2026 Carlos Moreno Otto. Todos los derechos reservados. */
+"use strict";
+let INI_M=[];   // los últimos subrayados que se ven en Inicio
+function tarjeta(m,grande){
+  return `<div class="ini-c${grande?" g":""}"><button class="lib-p${m.sinArchivo?" sin-arch":""}" data-abrir="${esc(m.id)}" aria-label="${esc(etiquetaLibro(m))}">${portadaHtml(m)}</button>
+    <div class="ini-m"><div><b>${esc(m.titulo)}</b><small>${esc(m.autor||"")}</small></div><button class="btn mas" data-mas="${esc(m.id)}" aria-label="Más opciones de «${esc(m.titulo)}»">···</button></div>
+    ${grande?`<div class="ini-p"><div class="barra-p" aria-hidden="true"><i style="width:${Math.min(100,m.prog||0)}%"></i></div><small>${m.prog||0} %${restoLibro(m)?" · quedan "+duracion(restoLibro(m)):""}</small></div>`:`<div class="ini-p">${estadoHtml(m)}</div>`}</div>`;
+}
+function pintaInicio(){
+  const el=$("#inicio");
+  if(!LIBROS.length){el.innerHTML=VACIO();return}
+  const leyendo=LIBROS.filter(m=>!m.terminado&&!esNuevo(m)).sort((a,b)=>(b.ultimo||0)-(a.ultimo||0));
+  const para=LIBROS.filter(m=>m.paraLeer&&!m.terminado&&!leyendo.includes(m));
+  const nuevos=LIBROS.filter(m=>esNuevo(m)&&!m.paraLeer).sort((a,b)=>(b.anadido||0)-(a.anadido||0));
+  const anio=new Date().getFullYear(),term=LIBROS.filter(m=>m.terminado&&new Date(m.terminado).getFullYear()===anio).sort((a,b)=>a.terminado-b.terminado);
+  const o=LECT.obj(),s=LECT.dias()[hoyK()]||0,frac=Math.min(1,s/(o.min*60)),C=2*Math.PI*42,r=racha();
+  const fila=(t,l,g)=>l.length?`<section class="ini-sec" aria-labelledby="h-${t.replace(/\W/g,"")}"><h2 id="h-${t.replace(/\W/g,"")}">${esc(t)}</h2><div class="fila-h">${l.map(m=>tarjeta(m,g)).join("")}</div></section>`:"";
+  const huecos=Math.max(0,Math.min(12,o.libros)-term.length);
+  el.innerHTML=fila("Seguir leyendo",leyendo,true)+
+    `<section class="ini-sec" aria-labelledby="h-obj"><div class="ini-h"><h2 id="h-obj">Objetivos de lectura</h2><button class="btn" data-ini="objetivo">Ajustar</button></div><div class="obj">
+      <div class="obj-c"><div class="obj-ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" class="r0"/><circle cx="50" cy="50" r="42" class="r1" stroke-dasharray="${(C*frac).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)"/></svg><span>${frac>=1?"✓":Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}</span></div>
+        <div><b>Lectura de hoy</b><p>${frac>=1?`¡Objetivo cumplido! Has leído ${Math.round(s/60)} minutos.`:`${Math.floor(s/60)} de ${o.min} minutos`}</p><small class="${r?"":"sin-racha"}">${r?`Racha: ${r} día${r===1?"":"s"} seguido${r===1?"":"s"}`:"Lee un poco cada día para empezar una racha."}</small></div></div>
+      <div class="obj-c vert"><div><b>Libros leídos este año</b><p>${term.length} de ${o.libros}</p></div>
+        <div class="obj-l" aria-hidden="true">${term.slice(-12).map(m=>{const u=urlPortada(m);return u?`<img src="${u}" alt="">`:`<i class="falsa-m" style="background:${colorDe(m.id)}"></i>`}).join("")}${"<i class='hueco'></i>".repeat(huecos)}</div></div>
+    </div></section>`+
+    fila("Para leer",para,false)+fila("Añadidos recientemente",nuevos,false)+
+    (!leyendo.length&&!para.length&&!nuevos.length?`<p class="hint">Todos tus libros están terminados. Puedes verlos en «Terminados».</p>`:"")+`<div id="ini-extra"></div>`;
+  inicioExtras(el);
+}
+/* 2.27: lo último que has subrayado y las palabras del vocabulario que toca repasar */
+async function inicioExtras(el){
+  let ms=[];try{const ids=new Set(LIBROS.map(l=>l.id));ms=(await DB.todos("marcas")).filter(m=>ids.has(m.libro)).sort((a,b)=>(b.fecha||0)-(a.fecha||0)).slice(0,3)}catch(e){}
+  INI_M=ms;const ex=el.querySelector("#ini-extra");if(!ex||FILTRO.vista!=="inicio")return;
+  const pend=typeof vocPend==="function"&&typeof vocTodas==="function"?vocPend(vocTodas()).length:0;
+  const lb=id=>LIBROS.find(l=>l.id===id);
+  ex.innerHTML=(pend?`<section class="ini-sec"><div class="ini-h"><h2>Vocabulario</h2></div><button class="btn block" data-ini="repasar"><span data-i="notas"></span>Repasar ${pend} palabra${pend===1?"":"s"} de hoy</button></section>`:"")+
+    (ms.length?`<section class="ini-sec" aria-labelledby="h-ult"><div class="ini-h"><h2 id="h-ult">Últimos subrayados</h2><button class="btn" data-ini="notas">Ver todos</button></div><ul class="lista-m nt-l ini-ult">${ms.map(m=>{const b=lb(m.libro),c=colorInfo(m.color);
+      return `<li class="nt"><button class="fila-m nt-b" data-ini-ir="${esc(m.id)}"><span class="nt-t"><span class="nt-tx"><span class="nt-x${m.color==="linea"?" linea":""}" style="--c:${c.css}">${esc(corto(m.texto,160))}</span></span><small>${esc(b.titulo)} · ${esc(fechaCorta(m.fecha))}</small></span></button></li>`}).join("")}</ul></section>`:"");
+  iconos(ex);
+}
+function textoRitmo(){
+  const r=ritmoDatos();
+  return ritmoAfinado()?`Unas ${Math.round(r.c/r.s*60/6)} palabras por minuto, medidas con ${Math.round(r.s/60)} minutos de lectura. Con ese ritmo se calcula el tiempo que queda para acabar el capítulo y el libro.`
+    :"Todavía se usa un ritmo medio (unas 180 palabras por minuto). Se ajusta solo a tu ritmo mientras lees y pasas página, y con él se calcula el tiempo que queda para acabar el capítulo y el libro.";
+}
+function abrirObjetivos(){
+  const o=LECT.obj();
+  const h=abrirHoja("Objetivos de lectura",`<p class="hint">Como en Libros: minutos al día y libros al año. El tiempo cuenta mientras tienes un libro abierto y lo vas leyendo.</p>
+    <h3>Minutos de lectura al día</h3><div class="fila paso"><button class="btn" data-o="min" data-d="-1" aria-label="Menos minutos">−</button><output id="o-min">${o.min} min</output><button class="btn" data-o="min" data-d="1" aria-label="Más minutos">+</button></div>
+    <h3>Libros al año</h3><div class="fila paso"><button class="btn" data-o="libros" data-d="-1" aria-label="Menos libros">−</button><output id="o-libros">${o.libros} libros</output><button class="btn" data-o="libros" data-d="1" aria-label="Más libros">+</button></div>
+    <h3>Tu ritmo de lectura</h3><p class="hint" id="o-ritmo">${textoRitmo()}</p><button class="btn" data-x="ritmo0">Volver al ritmo medio</button>`,
+    `<button class="btn primario block" data-cerrar="1">Listo</button>`,()=>pintaEstante());
+  h.addEventListener("click",e=>{
+    if(e.target.closest("[data-x=ritmo0]")){store.set("bib.ritmo",{c:0,s:0});h.querySelector("#o-ritmo").textContent=textoRitmo();toast("Ritmo medio restablecido");return}
+    const b=e.target.closest("[data-o]");if(!b)return;const k=b.dataset.o,d=+b.dataset.d;
+    if(k==="min")o.min=Math.max(1,Math.min(240,o.min+d*(o.min>=30&&d>0||o.min>30?5:1)));else o.libros=Math.max(1,Math.min(200,o.libros+d));
+    store.set("bib.objetivo",o);h.querySelector("#o-min").textContent=o.min+" min";h.querySelector("#o-libros").textContent=o.libros+(o.libros===1?" libro":" libros")});
+}

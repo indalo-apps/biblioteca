@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 fallos=[]
 def ok(c,t): print(("bien " if c else "FALLA ")+t); c or fallos.append(t)
 with sync_playwright() as p:
-    b=p.chromium.launch();pg=b.new_page(viewport={"width":393,"height":852})
+    b=p.chromium.launch();pg=b.new_page(bypass_csp=True, viewport={"width":393,"height":852})
     errs=[];pg.on("pageerror",lambda e:errs.append(str(e)))
     pg.goto("http://localhost:8123/");pg.wait_for_timeout(800);pg.evaluate("()=>store.set('bib.inst-oculto',1)")
     pg.set_input_files("#f-libro","tests/datos/prueba.epub");pg.wait_for_function("()=>DB.todos('libros').then(l=>l.length>0)",timeout=20000);pg.wait_for_timeout(500)

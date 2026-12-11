@@ -37,7 +37,7 @@ with tempfile.TemporaryDirectory() as d:
         b = p.chromium.launch()
         for ancho, alto in ((1280, 900), (390, 844)):
             print(f"== {ancho}×{alto} ==")
-            ctx = b.new_context(viewport={"width": ancho, "height": alto}); pg = ctx.new_page()
+            ctx = b.new_context(bypass_csp=True, viewport={"width": ancho, "height": alto}); pg = ctx.new_page()
             pg.on("pageerror", lambda e: ok(False, "error de página: " + str(e)))
             pg.goto(URL); pg.wait_for_timeout(700)
             pg.set_input_files("#f-libro", rutas); pg.wait_for_function("()=>DB.todos('libros').then(l=>l.length===4)", timeout=30000); pg.wait_for_timeout(600)

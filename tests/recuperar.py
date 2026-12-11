@@ -14,7 +14,7 @@ def ok(c, m):
 
 TMP = tempfile.mkdtemp()
 def pagina_nueva(b):
-    pg = b.new_context(viewport={"width": 390, "height": 844}).new_page()
+    pg = b.new_context(bypass_csp=True, viewport={"width": 390, "height": 844}).new_page()
     pg.on("pageerror", lambda e: ok(False, "error de página: " + str(e)))
     pg.goto(URL); pg.wait_for_timeout(800)
     return pg

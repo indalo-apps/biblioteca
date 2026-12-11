@@ -28,7 +28,7 @@ def imagen_bien(pg):
     return pg.evaluate("()=>[...document.querySelectorAll('.lib-p img')].some(i=>i.complete&&i.naturalWidth>0)")
 
 with sync_playwright() as p:
-    b = p.chromium.launch(); pg = b.new_context(viewport={"width": 390, "height": 844}).new_page()
+    b = p.chromium.launch(); pg = b.new_context(bypass_csp=True, viewport={"width": 390, "height": 844}).new_page()
     pg.on("pageerror", lambda e: ok(False, "error de página: " + str(e)))
     pg.goto(URL); pg.wait_for_timeout(800)
     pg.set_input_files("#f-libro", EPUB); pg.wait_for_function("()=>DB.todos('libros').then(l=>l.length>0)", timeout=20000); pg.wait_for_timeout(600)

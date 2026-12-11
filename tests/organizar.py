@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory() as d:
         b = p.chromium.launch()
         for ancho, alto in ((1280, 900), (390, 844)):
             print(f"== {ancho}×{alto} ==")
-            ctx = b.new_context(viewport={"width": ancho, "height": alto}); pg = ctx.new_page()
+            ctx = b.new_context(bypass_csp=True, viewport={"width": ancho, "height": alto}); pg = ctx.new_page()
             pg.on("pageerror", lambda e: ok(False, "error de página: " + str(e)))
             pg.goto(URL); pg.wait_for_timeout(700)
             pg.set_input_files("#f-libro", rutas); pg.wait_for_function("()=>DB.todos('libros').then(l=>l.length===5)", timeout=30000); pg.wait_for_timeout(600)
@@ -131,8 +131,8 @@ with tempfile.TemporaryDirectory() as d:
 
             print("  -- elegir varios --")
             pg.evaluate("()=>{FILTRO.orden='titulo';pintaEstante()}")
-            pg.click("#b-elegir"); pg.wait_for_timeout(200)
-            ok(pg.is_visible("#barra-sel") and not pg.is_visible("#b-elegir"), "se abre la barra de elegir")
+            (pg.click("#b-elegir") if pg.is_visible("#b-elegir") else (pg.click("#b-vista"), pg.wait_for_timeout(250), pg.click("[data-vx2=elegir]"))); pg.wait_for_timeout(200)
+            ok(pg.is_visible("#barra-sel"), "se abre la barra de elegir")
             pg.click(f"[data-abrir='{ids['Familia']}']"); pg.click(f"[data-abrir='{ids['The Pen']}']"); pg.wait_for_timeout(150)
             ok("2 libros elegidos" in pg.inner_text("#sel-n") and pg.get_attribute(f"[data-abrir='{ids['The Pen']}']", "aria-pressed") == "true", "tocar elige sin abrir el libro")
             ok(pg.evaluate("()=>location.hash") in ("", "#"), "no se ha abierto ningún libro")
@@ -163,7 +163,7 @@ with tempfile.TemporaryDirectory() as d:
             pg.click("[data-q=todo]"); pg.wait_for_timeout(600)
             ok(pg.evaluate("()=>LIBROS.length") == 3, "Quitar los dos libros elegidos")
             pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
-            ok(not pg.is_visible("#barra-sel") and pg.is_visible("#b-elegir"), "Escape cierra el modo elegir")
+            ok(not pg.is_visible("#barra-sel"), "Escape cierra el modo elegir")
             ctx.close()
         b.close()
 print("\n" + ("TODO BIEN" if not fallos else f"{len(fallos)} FALLOS"))

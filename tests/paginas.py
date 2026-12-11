@@ -17,7 +17,7 @@ hacer_epub.nav = hacer_epub.nav.replace("</body>", lista + "</body>")
 CON, SIN = "/tmp/con-paginas.epub", os.path.join(os.path.dirname(__file__), "datos", "prueba.epub")
 hacer_epub.hacer(CON)
 with sync_playwright() as p:
-    b = p.chromium.launch(); pg = b.new_context(viewport={"width": 1440, "height": 900}).new_page()
+    b = p.chromium.launch(); pg = b.new_context(bypass_csp=True, viewport={"width": 1440, "height": 900}).new_page()
     errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.goto(URL); pg.wait_for_timeout(600)
     pg.set_input_files("#f-libro", CON); pg.wait_for_function("()=>DB.todos('libros').then(l=>l.length>0)", timeout=20000); pg.wait_for_timeout(500)

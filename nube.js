@@ -319,7 +319,7 @@ function nubeAjustesHTML(){
   const titulo=`<h3>Sincronizar entre dispositivos</h3>`;
   if(nubeConectada())return titulo+`<p class="hint">Tus subrayados, notas, marcadores y por dónde vas son los mismos en todos los dispositivos conectados con tu clave. Los libros no se suben: cada dispositivo usa el archivo que tú le das (de iCloud Drive, por ejemplo), y los que no tiene salen en gris hasta que eliges su archivo.</p>
     <p class="nube-est" id="n-est" role="status">${esc(NUBE.corre?NUBE.estado||"Sincronizando…":NUBE.estado&&!/^✓/.test(NUBE.estado)?NUBE.estado:nubeTextoEstado())}</p>
-    <div class="fila"><button class="btn" data-x="n-ya">🔄 Sincronizar ahora</button><button class="btn" data-x="n-salir">Desconectar este dispositivo</button></div>
+    <div class="fila"><button class="btn" data-x="n-ya"><span data-i="sincro"></span>Sincronizar ahora</button><button class="btn" data-x="n-salir">Desconectar este dispositivo</button></div>
     <button class="btn block" data-x="n-libros" style="margin-top:8px">🧹 Libros que aún guarda tu servidor</button>
     ${nubeClaveHTML()}`;
   return titulo+`<p class="hint">Ten los mismos subrayados, notas, marcadores y página en el iPhone, el iPad y el Mac, sin subir los libros: cada dispositivo los coge de iCloud Drive o de donde los tengas. Se guardan en tu propio servidor de Cloudflare, protegidos con una clave que solo sabes tú. Pon la misma clave en cada dispositivo.</p>
