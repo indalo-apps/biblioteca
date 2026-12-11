@@ -774,3 +774,7 @@ input[type=range]{accent-color:var(--ac)}
 .rep-r{margin-top:1rem;padding-top:.9rem;border-top:1px solid var(--line);font-size:1.08rem;line-height:1.5}
 .rep-b{gap:.5rem}.rep-b .btn{flex:1;min-height:48px}
 .rep-fin{text-align:center}
+
+/* ===== 2.22: letras con varias caras ===== */
+.aa-lp li>span{display:flex;flex-direction:column;min-width:0}
+.aa-caras{font-size:.78rem;color:var(--mut);line-height:1.3}

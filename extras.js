@@ -1,4 +1,4 @@
-/* Biblioteca · 2.21: al leer (pantalla encendida, más oscuro, hora discreta, ampliar imágenes, aviso de otro dispositivo),
+/* Biblioteca · 2.21 (y 2.22, letras con varias caras): al leer (pantalla encendida, más oscuro, hora discreta, ampliar imágenes, aviso de otro dispositivo),
    tu propia letra y abrir directamente donde ibas.
    © 2026 Carlos Moreno Otto. Todos los derechos reservados.
    Va después de app.js y paneles.js: usa PREF, L, lector, store, toast… solo cuando se le llama. */
@@ -146,8 +146,11 @@ function tocaImagen(im){
 
 /* ---------- tu propia letra ---------- */
 // Cada letra que eliges (.ttf, .otf, .woff, .woff2) se guarda en este dispositivo (IndexedDB «biblioteca-letras») y se añade
-// a FUENTES como «u-<nombre>». El nombre sale del archivo, así la misma letra tiene el mismo nombre en todos tus dispositivos.
-// Lo que viaja con la sincronización es la letra elegida (PREF.lector.fuente, con su nombre y su fecha), no el archivo.
+// a FUENTES como «u-<familia>». Desde la 2.22 una letra es una familia con varias caras: se pueden elegir a la vez varios
+// archivos (Regular, Italic, Bold, BoldItalic… o los «VariableFont») y cada uno se registra con su grosor y su estilo,
+// así la cursiva y la negrita del libro son las de verdad y no imitadas. La familia, el grosor y el estilo salen del
+// nombre del archivo («Literata-BoldItalic.ttf» → Literata, 700, cursiva), así la misma letra tiene el mismo nombre en
+// todos tus dispositivos. Lo que viaja con la sincronización es la letra elegida, no los archivos.
 const LETRAS=(()=>{
   let db=null;
   const abre=()=>db||(db=new Promise((ok,no)=>{if(!window.indexedDB){no(new Error("sin indexedDB"));return}
@@ -156,45 +159,93 @@ const LETRAS=(()=>{
   return {todas:()=>tx("readonly",s=>s.getAll()).then(l=>l||[]).catch(()=>[]),
     pon:v=>tx("readwrite",s=>s.put(v)),quita:id=>tx("readwrite",s=>s.delete(id)),listas:null};
 })();
-const nombreLetra=n=>String(n||"").replace(/\.(ttf|otf|woff2?)$/i,"").replace(/[_]+/g," ").replace(/\s+/g," ").trim().slice(0,40)||"Mi letra";
-const idLetra=n=>"u-"+(plano(nombreLetra(n)).replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"letra");
-const LETRA_CARGADA=new Map();   // id → FontFace
-async function cargaLetra(r){
-  const fam="BibL-"+r.id.slice(2);
-  const ff=new FontFace(fam,await r.blob.arrayBuffer());await ff.load();
-  if(LETRA_CARGADA.has(r.id))try{document.fonts.delete(LETRA_CARGADA.get(r.id))}catch(_){}
-  document.fonts.add(ff);LETRA_CARGADA.set(r.id,ff);
-  FUENTES[r.id]={nombre:r.nombre,css:`"${fam}",Georgia,serif`,propia:true};
+const PESOS={thin:100,hairline:100,extralight:200,ultralight:200,light:300,regular:400,normal:400,book:400,roman:400,medium:500,semibold:600,demibold:600,bold:700,extrabold:800,ultrabold:800,black:900,heavy:900};
+const RX_CARA=/^(.*?)[-_ ]+((?:thin|hairline|extra ?light|ultra ?light|light|regular|normal|book|roman|medium|semi ?bold|demi ?bold|bold|extra ?bold|ultra ?bold|black|heavy)?\s*(?:italic|oblique)?)$/i;
+// «Literata_18pt-BoldItalic.ttf» → {familia:"Literata", peso:"700", estilo:"italic"}; las «VariableFont» llevan todos los grosores
+function caraDe(archivo){
+  let n=String(archivo||"").replace(/\.(ttf|otf|woff2?)$/i,"").trim();
+  const variable=/variable|\[[^\]]*wght[^\]]*\]|[-_]VF$/i.test(n);
+  n=n.replace(/[-_ ]?VariableFont.*$/i,"").replace(/\[[^\]]*\]/g,"").replace(/[-_]VF$/i,"").trim();
+  let fam=n,pt="",ital=false;
+  const m=n.match(RX_CARA);
+  if(m&&m[2]){fam=m[1];const t=m[2].toLowerCase().replace(/\s+/g,"");ital=/italic|oblique/.test(t);pt=t.replace(/italic|oblique/,"")}
+  fam=fam.replace(/[-_ ]\d+pt$/i,"").replace(/[_]+/g," ").replace(/\s+/g," ").trim().slice(0,40)||"Mi letra";
+  return {familia:fam,peso:variable?"100 900":String(PESOS[pt]||400),estilo:ital?"italic":"normal"};
 }
-LETRAS.listas=(async()=>{for(const r of await LETRAS.todas()){try{await cargaLetra(r)}catch(e){}}})();
+const nombreLetra=n=>caraDe(n).familia;
+const idLetra=fam=>"u-"+(plano(String(fam||"")).replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"letra");
+const NOM_PESO={100:"Finísima",200:"Muy fina",300:"Fina",400:"Regular",500:"Media",600:"Seminegrita",700:"Negrita",800:"Muy negrita",900:"Negra"};
+const nombreCara=c=>c.peso==="100 900"?(c.estilo==="italic"?"Cursiva (todos los grosores)":"Todos los grosores"):
+  (c.estilo==="italic"?(c.peso==="400"?"Cursiva":(NOM_PESO[c.peso]||c.peso)+" cursiva"):(NOM_PESO[c.peso]||c.peso));
+const ordenCaras=l=>l.slice().sort((a,b)=>(a.estilo==="italic")-(b.estilo==="italic")||parseInt(a.peso)-parseInt(b.peso));
+const LETRA_CARGADA=new Map();   // id → [FontFace]
+async function cargaLetra(r){
+  const fam="BibL-"+r.id.slice(2),caras=[];
+  for(const c of r.caras||[]){const ff=new FontFace(fam,await c.blob.arrayBuffer(),{weight:c.peso||"400",style:c.estilo||"normal"});await ff.load();caras.push(ff)}
+  if(!caras.length)throw new Error("sin caras");
+  for(const ff of LETRA_CARGADA.get(r.id)||[])try{document.fonts.delete(ff)}catch(_){}
+  caras.forEach(ff=>document.fonts.add(ff));LETRA_CARGADA.set(r.id,caras);
+  FUENTES[r.id]={nombre:r.nombre,css:`"${fam}",Georgia,serif`,propia:true,caras:ordenCaras(r.caras).map(nombreCara)};
+}
+// Letras guardadas antes de la 2.22: un solo archivo, con el nombre entero («Literata-Regular») como letra.
+// Pasan a familia («Literata») con una cara; si era la elegida, se cambia y se recuerda el nombre viejo para la sincronización.
+const LETRA_ALIAS=store.get("bib.letras-alias",{});
+async function migraLetra(r){
+  if(Array.isArray(r.caras))return r;
+  const c=caraDe(r.nombre+".ttf"),id=idLetra(c.familia);
+  const n={id,nombre:c.familia,caras:[{peso:c.peso,estilo:c.estilo,blob:r.blob,archivo:r.nombre}],fecha:r.fecha||Date.now()};
+  try{await LETRAS.pon(n);if(id!==r.id)await LETRAS.quita(r.id)}catch(e){}
+  if(id!==r.id){LETRA_ALIAS[r.id]=id;store.set("bib.letras-alias",LETRA_ALIAS);
+    const P=PREF.lector;if(P.fuente===r.id){P.fuente=id;P.fuenteN=c.familia;P.fuenteT=Date.now();guardaPref()}}
+  return n;
+}
+LETRAS.listas=(async()=>{
+  const l=[];for(const r of await LETRAS.todas())l.push(await migraLetra(r));
+  const porId=new Map();for(const r of l){const y=porId.get(r.id);if(y){for(const c of r.caras)if(!y.caras.some(x=>x.peso===c.peso&&x.estilo===c.estilo))y.caras.push(c)}else porId.set(r.id,r)}
+  for(const r of porId.values()){try{await cargaLetra(r)}catch(e){}}
+})();
 const letraFalta=()=>{const f=PREF.lector.fuente;return /^u-/.test(f||"")&&!FUENTES[f]};
 function letraAvisoFalta(){
   if(!letraFalta())return;
-  toast(`La letra «${PREF.lector.fuenteN||"tuya"}» no está en este dispositivo`,{label:"Elegir archivo",fn:()=>eligeLetra()});
+  toast(`La letra «${PREF.lector.fuenteN||"tuya"}» no está en este dispositivo`,{label:"Elegir archivos",fn:()=>eligeLetra()});
 }
 function eligeLetra(){
-  const i=document.createElement("input");i.type="file";i.accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2";
-  i.addEventListener("change",async()=>{const f=i.files&&i.files[0];if(f)await anadeLetra(f)});
+  const i=document.createElement("input");i.type="file";i.multiple=true;i.accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2";
+  i.addEventListener("change",async()=>{const f=[...(i.files||[])];if(f.length)await anadeLetra(f)});
   i.click();
 }
-async function anadeLetra(f,sinElegir){
-  if(!/\.(ttf|otf|woff2?)$/i.test(f.name)){toast("Elige un archivo de letra .ttf, .otf, .woff o .woff2");return false}
-  if(f.size>12*1024*1024){toast("Ese archivo de letra es demasiado grande (más de 12 MB)");return false}
-  const P=PREF.lector;
-  // si la letra que falta tiene ese nombre, se reconoce aunque el archivo se llame algo distinto
-  const r={id:idLetra(f.name),nombre:nombreLetra(f.name),blob:f,fecha:Date.now()};
-  if(letraFalta()&&!sinElegir&&r.id!==P.fuente){r.id=P.fuente;r.nombre=P.fuenteN||r.nombre}
-  try{await cargaLetra(r)}catch(e){toast("No he podido leer esa letra: puede que el archivo esté dañado");return false}
-  try{await LETRAS.pon(r)}catch(e){toast("No se ha podido guardar la letra en este dispositivo");return false}
-  if(!sinElegir){P.fuente=r.id;P.fuenteN=r.nombre;P.fuenteT=Date.now();guardaPref();avisaCambio()}
+// Añade uno o varios archivos: se agrupan por familia y se juntan con las caras que ya tuviera esa letra
+async function anadeLetra(archivos,sinElegir){
+  archivos=(Array.isArray(archivos)?archivos:[archivos]).filter(Boolean);
+  const malos=archivos.filter(f=>!/\.(ttf|otf|woff2?)$/i.test(f.name)),grandes=archivos.filter(f=>f.size>12*1024*1024);
+  archivos=archivos.filter(f=>!malos.includes(f)&&!grandes.includes(f));
+  if(!archivos.length){toast(grandes.length?"Ese archivo de letra es demasiado grande (más de 12 MB)":"Elige archivos de letra .ttf, .otf, .woff o .woff2");return false}
+  const P=PREF.lector,fams=new Map();
+  for(const f of archivos){const c=caraDe(f.name);if(!fams.has(c.familia))fams.set(c.familia,[]);fams.get(c.familia).push({...c,blob:f,archivo:f.name})}
+  // si falta la letra elegida y se elige una sola familia, se reconoce como esa aunque los archivos se llamen distinto
+  const falta=letraFalta()&&!sinElegir&&fams.size===1;
+  const guardadas=await LETRAS.todas(),hechas=[];
+  for(const [familia,caras] of fams){
+    let id=idLetra(familia),nombre=familia;
+    if(falta&&id!==P.fuente){id=P.fuente;nombre=P.fuenteN||familia}
+    const ya=guardadas.find(r=>r.id===id),r={id,nombre,caras:Array.isArray(ya&&ya.caras)?ya.caras.slice():[],fecha:Date.now()};
+    for(const c of caras){const {familia:_,...cara}=c;r.caras=r.caras.filter(x=>!(x.peso===cara.peso&&x.estilo===cara.estilo));r.caras.push(cara)}
+    try{await cargaLetra(r)}catch(e){toast(`No he podido leer «${caras[0].archivo}»: puede que el archivo esté dañado`);continue}
+    try{await LETRAS.pon(r)}catch(e){toast("No se ha podido guardar la letra en este dispositivo");continue}
+    hechas.push({r,nuevas:caras})
+  }
+  if(!hechas.length)return false;
+  const prim=hechas[0].r;
+  if(!sinElegir){P.fuente=prim.id;P.fuenteN=prim.nombre;P.fuenteT=Date.now();guardaPref();avisaCambio()}
   if(L&&lector)aplicaPrefLector(true);
   const h=document.querySelector(".sheet.aa");if(h)abrirTexto();
-  toast(`Letra «${r.nombre}» añadida`);return true;
+  toast(hechas.map(x=>`«${x.r.nombre}»: ${ordenCaras(x.nuevas).map(nombreCara).join(", ").toLowerCase()}`).join(" · ")+(malos.length?` (${malos.length} archivo${malos.length>1?"s":""} no era${malos.length>1?"n":""} de letra)`:""));
+  return true;
 }
 async function quitaLetra(id){
   const n=(FUENTES[id]||{}).nombre||"";
   await LETRAS.quita(id).catch(()=>{});
-  const ff=LETRA_CARGADA.get(id);if(ff)try{document.fonts.delete(ff)}catch(_){}
+  for(const ff of LETRA_CARGADA.get(id)||[])try{document.fonts.delete(ff)}catch(_){}
   LETRA_CARGADA.delete(id);delete FUENTES[id];
   const P=PREF.lector;if(P.fuente===id){P.fuente="tema";P.fuenteN="";P.fuenteT=Date.now();guardaPref();avisaCambio()}
   if(L&&lector)aplicaPrefLector(true);
@@ -203,10 +254,11 @@ async function quitaLetra(id){
 // Aa › Personalizar texto: lo que va debajo de los tipos de letra
 function letrasAaHTML(){
   const P=PREF.lector,propias=Object.entries(FUENTES).filter(([,f])=>f.propia);
-  const falta=letraFalta()?`<button class="btn block aa-falta" data-lfalta="1">⚠ «${esc(P.fuenteN||"Tu letra")}» no está en este dispositivo · Elegir archivo</button>`:"";
+  const falta=letraFalta()?`<button class="btn block aa-falta" data-lfalta="1">⚠ «${esc(P.fuenteN||"Tu letra")}» no está en este dispositivo · Elegir archivos</button>`:"";
   return `${falta}<div class="fila aa-letras"><button class="btn" data-lnueva="1"><span data-i="mas"></span><span>Añadir letra…</span></button></div>
-    ${propias.length?`<div class="hint" id="aa-lp">Tus letras</div><ul class="aa-lp" aria-labelledby="aa-lp">${propias.map(([k,f])=>`<li><span style="font-family:${f.css}">${esc(f.nombre)}</span><button class="btn" data-lquita="${esc(k)}" aria-label="Quitar la letra ${esc(f.nombre)} de este dispositivo">Quitar</button></li>`).join("")}</ul>`:""}
-    <p class="hint">Tus letras (.ttf, .otf, .woff) se guardan en este dispositivo. La letra que elijas pasa a tus otros dispositivos; si allí no está, te lo dice para que elijas el archivo.</p>`;
+    ${propias.length?`<div class="hint" id="aa-lp">Tus letras</div><ul class="aa-lp" aria-labelledby="aa-lp">${propias.map(([k,f])=>`<li><span><span style="font-family:${f.css}">${esc(f.nombre)}</span>${f.caras&&f.caras.length?`<small class="aa-caras">${esc(f.caras.join(" · "))}</small>`:""}</span><button class="btn" data-lquita="${esc(k)}" aria-label="Quitar la letra ${esc(f.nombre)} de este dispositivo">Quitar</button></li>`).join("")}</ul>`:""}
+    <p class="hint">Para que la cursiva y la negrita del libro sean las de la letra y no imitadas, elige a la vez sus archivos Regular, Italic, Bold y BoldItalic (o los dos «VariableFont»). Puedes añadir más archivos de la misma letra cuando quieras: se juntan.</p>
+    <p class="hint">Tus letras (.ttf, .otf, .woff) se guardan en este dispositivo. La letra que elijas pasa a tus otros dispositivos; si allí no está, te lo dice para que elijas los archivos.</p>`;
 }
 function letrasAaEnlaza(h){
   h.addEventListener("click",e=>{
@@ -219,7 +271,7 @@ function letrasAaEnlaza(h){
 function letraParaCopia(){const P=PREF.lector;return P.fuenteT?{f:P.fuente,n:P.fuenteN||"",t:P.fuenteT}:null}
 function letraFusiona(x){
   const P=PREF.lector;if(!x||typeof x!=="object"||typeof x.f!=="string"||!(+x.t>(P.fuenteT||0)))return;
-  P.fuente=x.f.slice(0,60);P.fuenteN=String(x.n||"").slice(0,40);P.fuenteT=+x.t;guardaPref();
+  P.fuente=(LETRA_ALIAS[x.f]||x.f).slice(0,60);   // 2.22: nombre viejo de una letra de un solo archivo → su familiaP.fuenteN=String(x.n||"").slice(0,40);P.fuenteT=+x.t;guardaPref();
   if(L&&lector){aplicaPrefLector(true);letraAvisoFalta()}
 }
 
