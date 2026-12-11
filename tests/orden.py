@@ -91,7 +91,7 @@ with tempfile.TemporaryDirectory() as d:
         print("  -- menú --")
         pon("titulo")
         pg.click("#b-vista"); pg.wait_for_timeout(500)
-        ok(pg.locator(".ord-b").count() == 17, f"el menú tiene los 17 órdenes ({pg.locator('.ord-b').count()})")
+        ok(pg.locator(".ord-b").count() == 18, f"el menú tiene los 18 órdenes ({pg.locator('.ord-b').count()})")
         ok(pg.locator(".ord-b[aria-pressed=true]").inner_text().strip().endswith("Título"), "el elegido lleva ✓")
         pg.click(".ord-b[data-ord=anio]"); pg.wait_for_timeout(200)
         ok(pg.evaluate("()=>localStorage.getItem('bib.orden')").strip('"') == "anio", "el orden elegido se recuerda")

@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.28",["📓 Notas del libro y valoración: en la hoja de cada libro (y en el lector, en Resaltados y notas › «···») puedes apuntar lo que quieras del libro entero, sin atarlo a un subrayado, y ponerle de 1 a 5 estrellas. Van en el resumen, en la copia y en tus otros dispositivos.","🏁 Ficha de cierre: al terminar un libro, el aviso trae un botón para valorarlo, escribir la idea general, cambiar la fecha en que lo terminaste y dejar tus notas. En «Ordenar y ver» hay un orden nuevo: «Mi valoración».","❝ Copiar cita con su referencia: en Ajustes › «Al copiar una cita» eliges entre referencia corta (título, autor y página), completa (autor por apellido, título, editorial, año, capítulo y página) o solo el texto. El botón de cada subrayado ahora es «Copiar cita»."]],
   ["2.27",["⚙️ Ajustes en apartados que se abren y se cierran, cada uno con su estado en una línea («Sincronizar · Conectado», «Copia de seguridad · Última: 11 dic.»). Y el botón de Ajustes ahora es una rueda dentada.","📚 La cabecera de Biblioteca cabe en una sola fila en el iPhone («Elegir varios libros» pasa a «Ordenar y ver»). En Buscar, Filtrar y Ordenar solo salen cuando buscas algo. La pestaña se llama Biblioteca también arriba.","🖼️ En «Ordenar y ver»: tamaño de las portadas (pequeñas, medianas o grandes). En el iPad vertical caben más portadas por fila, y la barra de Elegir ya no se sale por la derecha.","📝 Notas: libro y orden quedan detrás de «···», la fecha es corta y la página va junto a ella. Los filtros llevan la forma ★ ◆ ? # más grande.","📖 La hoja de cada libro pone Resumen, Para leer, Terminado y Colecciones en una fila, y un solo «Quitar…» al final.","🏠 Inicio más compacto, con «Últimos subrayados» y «Repasar palabras de hoy».","🎨 Iconos de línea en vez de emojis, «NUEVO» y los enlaces en burdeos (nada de azul suelto), portadas algo más suaves en oscuro, y una política de seguridad de contenido como segunda barrera para los libros."]],
   ["2.26",["💾 Si tienes la carpeta de tus libros conectada en el ordenador, lo que se guarda en «_subrayados» ya cuenta como copia de seguridad: el aviso de «Hacer copia» deja de salir, también en el iPhone y el iPad si sincronizas.","✏️ El aviso ya no dice «Ahora solo están en este móvil» cuando tus subrayados están también en tu servidor de sincronización."]],
   ["2.25",["🅰️ Literata ya viene dentro de la app: elígela en Aa › Personalizar texto, en todos tus dispositivos (también en Windows), con su cursiva y su negrita de verdad. Es la letra que hizo Google para leer libros en pantalla.","Si la habías añadido tú como letra propia, ya no te hace falta: puedes quitarla en «Tus letras»."]],
@@ -572,6 +573,7 @@ async function opcionesLibro(id,btn){
     <button class="btn" data-x="cols" aria-label="Colecciones${(m.colecciones||[]).length?": "+esc(m.colecciones.join(", ")):""}"><span data-i="coleccion"></span>Colecciones${(m.colecciones||[]).length?` <small>${m.colecciones.length}</small>`:""}</button></div>
     ${autoresDe(m).slice(0,2).map(a=>`<button class="btn block" data-x="autor" data-k="${esc(claveNombre(a))}"><span data-i="persona"></span>Libros de ${esc(a)}</button>`).join("")}
     ${m.serie?`<button class="btn block" data-x="serie" data-k="${esc(claveNombre(m.serie))}"><span data-i="serie"></span>Serie «${esc(m.serie)}»${m.serieN?" · nº "+esc(String(m.serieN).replace(".",",")):""}</button>`:""}
+    <button class="btn block" data-x="cua" aria-label="Notas del libro y valoración${m.cua&&m.cua.v?": "+m.cua.v+" de 5":""}"><span data-i="notas"></span>Notas del libro y valoración${m.cua&&m.cua.v?` <small aria-hidden="true">${estrellas(m.cua.v)}</small>`:""}</button>
     <button class="btn block" data-x="datos"><span data-i="lapiz"></span>Datos del libro</button>
     <details class="quitar-d"><summary class="btn block peligro">Quitar…</summary>
     ${m.sinArchivo?"":`<button class="btn block" data-x="sin-arch">Quitar solo de este dispositivo</button>`}
@@ -581,18 +583,19 @@ async function opcionesLibro(id,btn){
     const x=e.target.closest("[data-x]");if(!x)return;
     if(x.dataset.x==="leer"){cerrarHoja(true);abrirLibro(id)}
     else if(x.dataset.x==="datos"){cerrarHoja(true);editarDatos(id,btn)}
+    else if(x.dataset.x==="cua"){cerrarHoja(true);abrirCuaderno(id,btn)}
     else if(x.dataset.x==="autor"||x.dataset.x==="serie"){cerrarHoja(true);irVista(x.dataset.x==="autor"?"aut":"ser",x.dataset.k)}
     else if(x.dataset.x==="sin-arch"){quitarDeAqui(m)}
     else if(x.dataset.x==="resumen"){cerrarHoja(true);location.hash="#resumen/"+id}
     else if(x.dataset.x==="paraleer"){m.paraLeer=!m.paraLeer;m.estT=Date.now();await DB.put("libros",m);cerrarHoja(true);await renderBiblio();toast(m.paraLeer?"Añadido a «Para leer»":"Quitado de «Para leer»")}
-    else if(x.dataset.x==="terminado"){m.terminado=m.terminado?0:Date.now();if(m.terminado)m.paraLeer=false;m.estT=Date.now();await DB.put("libros",m);cerrarHoja(true);await renderBiblio();toast(m.terminado?"Marcado como terminado":"Ya no está en «Terminados»")}
+    else if(x.dataset.x==="terminado"){m.terminado=m.terminado?0:Date.now();if(m.terminado)m.paraLeer=false;m.estT=Date.now();await DB.put("libros",m);cerrarHoja(true);await renderBiblio();if(m.terminado)ofreceCierre(id,"Marcado como terminado");else toast("Ya no está en «Terminados»")}
     else if(x.dataset.x==="cols")editarColecciones(id);
     else if(x.dataset.x==="quitar"){
       const h2=abrirHoja("¿Quitar este libro?",`<p>Se quitará <b>«${esc(m.titulo)}»</b> de tu biblioteca${nubeConectada()?", en este dispositivo y en los demás que tengas sincronizados":""}. El archivo original (en iCloud Drive o donde lo tengas) no se toca.</p>${m.sinArchivo?"":`<p class="hint">Si solo quieres liberar sitio aquí, usa mejor «Quitar solo de este dispositivo».</p>`}${n?`<p>Tiene <b>${n}</b> subrayado${n===1?"":"s"}. Si los guardas, volverán solos cuando añadas otra vez este mismo libro.</p>`:""}`,
         (n?`<button class="btn block primario" data-borrar="libro">Quitar y guardar los subrayados</button><button class="btn block peligro" data-borrar="todo" style="margin-top:8px">Quitar el libro y sus subrayados</button>`:`<button class="btn block peligro" data-borrar="todo">Sí, quitar el libro</button>`)+`<button class="btn block" data-cerrar="1" style="margin-top:8px">Cancelar</button>`);
       h2.addEventListener("click",async e2=>{const b=e2.target.closest("[data-borrar]");if(!b)return;const todo=b.dataset.borrar==="todo";
         const q=store.get("bib.quitados",{});
-        if(todo)delete q[id];else q[id]={titulo:m.titulo,pos:m.pos,prog:m.prog,resumen:m.resumen,marcadores:m.marcadores||[],colecciones:m.colecciones||[],paraLeer:!!m.paraLeer,terminado:m.terminado||0,estT:m.estT||0,fecha:Date.now(),quitado:1};
+        if(todo)delete q[id];else q[id]={titulo:m.titulo,pos:m.pos,prog:m.prog,resumen:m.resumen,marcadores:m.marcadores||[],colecciones:m.colecciones||[],paraLeer:!!m.paraLeer,terminado:m.terminado||0,estT:m.estT||0,cua:m.cua||null,fecha:Date.now(),quitado:1};
         store.set("bib.quitados",q);ponFuera(id);
         await DB.borrarLibro(id,todo);portadas.delete(id);if(todo&&PREF.lector.fsLibro[id]){delete PREF.lector.fsLibro[id];guardaPref()}cerrarHoja(true);await renderBiblio();toast(todo||!n?"Libro quitado":"Libro quitado; sus subrayados quedan guardados")});
     }
@@ -681,7 +684,7 @@ async function anadirLibro(file,o={}){
       anadido:Date.now(),ultimo:Date.now(),pos:{cap:0,off:0},prog:0,resumen:{intro:"",agrupar:"capitulos",notas:true},marcadores:[],colecciones:[]};
     quitaFuera(id);
     const q=store.get("bib.quitados",{}),prev=q[id]; // se había quitado guardando los subrayados
-    if(prev){Object.assign(rec,{pos:prev.pos||rec.pos,prog:prev.prog||0,resumen:prev.resumen||rec.resumen,marcadores:prev.marcadores||[],colecciones:prev.colecciones||[],paraLeer:!!prev.paraLeer,terminado:prev.terminado||0,estT:prev.estT||0,abierto:true});delete q[id];store.set("bib.quitados",q)}
+    if(prev){Object.assign(rec,{pos:prev.pos||rec.pos,prog:prev.prog||0,resumen:prev.resumen||rec.resumen,marcadores:prev.marcadores||[],colecciones:prev.colecciones||[],paraLeer:!!prev.paraLeer,terminado:prev.terminado||0,estT:prev.estT||0,cua:normCua(prev.cua)||undefined,abierto:true});delete q[id];store.set("bib.quitados",q)}
     rec.archivo=file.name||"";rec.tam=buf.byteLength;
     if(ya)Object.assign(rec,usuarioDe(ya));aplicaEd(rec);   // tenía ficha sin archivo: sigue donde se dejó, con todo lo suyo
     await DB.put("archivos",new Blob([buf],{type:"application/epub+zip"}),id);
@@ -708,7 +711,7 @@ async function anadirLibroFondo(file){
     const rec={id,titulo:r.meta.titulo,autor:r.meta.autor,idioma:r.meta.idioma,...metaOrden(r.meta),nCap:r.longs.length,longs:r.longs,total:t,toc:r.toc,portada:por,limpieza:r.limpieza,pl:r.pl||[],
       anadido:Date.now(),ultimo:0,pos:{cap:0,off:0},prog:0,resumen:{intro:"",agrupar:"capitulos",notas:true},marcadores:[],colecciones:[]};
     const q=store.get("bib.quitados",{}),prev=q[id];
-    if(prev){Object.assign(rec,{pos:prev.pos||rec.pos,prog:prev.prog||0,resumen:prev.resumen||rec.resumen,marcadores:prev.marcadores||[],colecciones:prev.colecciones||[],paraLeer:!!prev.paraLeer,terminado:prev.terminado||0,estT:prev.estT||0,abierto:true});delete q[id];store.set("bib.quitados",q)}
+    if(prev){Object.assign(rec,{pos:prev.pos||rec.pos,prog:prev.prog||0,resumen:prev.resumen||rec.resumen,marcadores:prev.marcadores||[],colecciones:prev.colecciones||[],paraLeer:!!prev.paraLeer,terminado:prev.terminado||0,estT:prev.estT||0,cua:normCua(prev.cua)||undefined,abierto:true});delete q[id];store.set("bib.quitados",q)}
     rec.archivo=file.name||"";rec.tam=buf.byteLength;
     if(ya)Object.assign(rec,usuarioDe(ya));aplicaEd(rec);
     await DB.put("archivos",new Blob([buf],{type:"application/epub+zip"}),id);
@@ -720,7 +723,7 @@ async function anadirLibroFondo(file){
    página, marcadores, resumen, colecciones…) llega con la sincronización y se guarda en «libros» con «sinArchivo».
    No se suben ni se bajan libros: al elegir el archivo (de iCloud Drive, por ejemplo) se une solo a su ficha, porque
    el libro se reconoce por la huella de su contenido. Los subrayados están en «marcas», como los de cualquier libro. */
-const USUARIO=["pos","prog","ultimo","anadido","resumen","marcadores","colecciones","paraLeer","terminado","estT","abierto","tiempo","ubic","ubicA","ubicT","ed"];
+const USUARIO=["pos","prog","ultimo","anadido","resumen","marcadores","colecciones","paraLeer","terminado","estT","abierto","tiempo","ubic","ubicA","ubicT","ed","cua"];
 /* Dónde está el archivo (2.16): nota de texto en la ficha del libro («ubic»). La rellena sola el ordenador con la carpeta
    conectada (ubicA: puesta por la app; no pisa nunca una nota escrita a mano) y se puede escribir en las opciones del libro.
    Viaja con la sincronización y las copias: gana la cambiada más tarde (ubicT). */
@@ -747,7 +750,7 @@ function fichaDe(l,bl){
     anadido:l.anadido||Date.now(),ultimo:l.ultimo||0,pos:l.pos||{cap:0,off:0},prog:l.prog||0,
     resumen:l.resumen||{intro:"",agrupar:"capitulos",notas:true},
     marcadores:(l.marcadores||[]).filter(x=>x&&!(bl[x.id]&&bl[x.id]>=(x.mod||x.fecha||0))),colecciones:l.colecciones||[],
-    paraLeer:!!l.paraLeer,terminado:l.terminado||0,estT:+l.estT||0,abierto:!!l.abierto,tiempo:+l.tiempo||0,...ubicDe(l),sinArchivo:true});
+    paraLeer:!!l.paraLeer,terminado:l.terminado||0,estT:+l.estT||0,abierto:!!l.abierto,tiempo:+l.tiempo||0,...ubicDe(l),cua:normCua(l.cua)||undefined,sinArchivo:true});
 }
 // Quitar solo el archivo de este dispositivo (para liberar sitio): el libro sigue en la biblioteca con todo lo suyo
 async function quitarArchivo(id){
@@ -858,7 +861,7 @@ function alPagina(p){
   if(!PROG.mov){const r=$("#lt-prog");r.value=fin?1000:Math.round(1000*(L.cum[p.cap]+p.off)/Math.max(1,L.total));r.setAttribute("aria-valuetext",`Página ${pg} de ${tot}, ${pct} %, ${lab}${tLib?`, quedan unos ${tLib} para acabar el libro`:""}`);$("#lt-prog-t").textContent=$("#lector").classList.contains("fija")?`${imp?"Página "+imp+" de la edición impresa":"Página "+pg+" de "+tot} · ${quedan}${tLib?" · libro: "+tLib:""}`:pct+" %"+(tLib?" · "+tLib:"")}
   pintaCinta();pintaMapa();
   anuncia(`Página ${pg} de ${tot}. ${lab}`);
-  if(fin&&!L.terminado&&Date.now()-ultSalto>1500){L.terminado=Date.now();L.paraLeer=false;L.estT=L.terminado;setTimeout(()=>toast("🎉 Has terminado el libro. Ahora está en «Terminados»."),900)}
+  if(fin&&!L.terminado&&Date.now()-ultSalto>1500){L.terminado=Date.now();L.paraLeer=false;L.estT=L.terminado;{const idF=L.id;setTimeout(()=>ofreceCierre(idF,"Has terminado el libro. Ahora está en «Terminados»."),900)}}
   guardarPos();
 }
 /* ---- deslizador: moverse por todo el libro ---- */
@@ -1044,7 +1047,7 @@ function editarMarca(m){
   const h=abrirHoja("Subrayado",`<p class="cita-t" style="--c:${colorInfo(real.color).css};font-family:inherit">«${esc(real.texto)}»</p>
     <div class="colores" role="radiogroup" aria-label="Color del subrayado" style="margin:.6rem 0">${cols}</div>
     <label class="lab" for="nota-m">Nota (opcional)</label><textarea id="nota-m" rows="3" placeholder="Escribe aquí lo que quieras recordar…">${esc(real.nota||"")}</textarea>${dic}`,
-    `<div class="fila"><button class="btn" data-x="copiar">Copiar texto</button><button class="btn" data-x="tarjeta">🖼 Tarjeta</button><button class="btn peligro" data-x="borrar">Borrar subrayado</button><button class="btn primario" data-cerrar="1" style="margin-left:auto">Listo</button></div>`);
+    `<div class="fila"><button class="btn" data-x="copiar">Copiar cita</button><button class="btn" data-x="tarjeta">🖼 Tarjeta</button><button class="btn peligro" data-x="borrar">Borrar subrayado</button><button class="btn primario" data-cerrar="1" style="margin-left:auto">Listo</button></div>`);
   const ta=h.querySelector("#nota-m");
   const guarda=async()=>{const lista=(MARC.get(cap)||[]).map(x=>({...x}));const x=lista.find(y=>y.id===real.id);if(!x)return;x.nota=ta.value.trim();await fijarMarcas(cap,lista);if(lector.cap===cap)lector.setMarcas(lista)};
   let t=null;ta.addEventListener("input",()=>{clearTimeout(t);t=setTimeout(guarda,500)});
@@ -1055,7 +1058,7 @@ function editarMarca(m){
     if(c){const lista=(MARC.get(cap)||[]).map(x=>({...x}));const x=lista.find(y=>y.id===real.id);x.color=c.dataset.c;await fijarMarcas(cap,lista);if(lector.cap===cap)lector.setMarcas(lista);
       h.querySelectorAll("[data-c]").forEach(b=>b.setAttribute("aria-checked",b===c));h.querySelector(".cita-t").style.setProperty("--c",colorInfo(x.color).css);return}
     const x=e.target.closest("[data-x]");if(!x)return;
-    if(x.dataset.x==="copiar"){copiarTexto(real.texto).then(()=>toast("Copiado"))}
+    if(x.dataset.x==="copiar"){copiarTexto(citaDe(real)).then(ok=>toast(ok?"Cita copiada":"No se ha podido copiar"))}   // 2.28: con su referencia
     if(x.dataset.x==="tarjeta")abrirTarjeta(datosTarjeta(real,L));
     if(x.dataset.x==="borrar"){const lista=(MARC.get(cap)||[]).filter(y=>y.id!==real.id);const vieja=(MARC.get(cap)||[]).map(y=>({...y}));await fijarMarcas(cap,lista);if(lector.cap===cap)lector.setMarcas(lista);cerrarHoja(true);
       toast("Subrayado borrado",{label:"Deshacer",fn:()=>restaurar([{cap,vieja}])})}
@@ -1170,7 +1173,7 @@ async function abrirResumen(id){
   $("#biblio").hidden=true;$("#lector").hidden=true;$("#resumen").hidden=false;
   pintaResumen();$("#resumen").scrollTop=0;return true;
 }
-const modeloR=(todos)=>{const r=R.meta.resumen;return RESUMEN.modelo(R.meta,R.marcas,{agrupar:r.agrupar,notas:r.notas,intro:r.intro,ubicacion:r.ubicacion,excluir:r.excluir,caps:r.caps,indice:r.indice,saltos:r.saltos,todos})};
+const modeloR=(todos)=>{const r=R.meta.resumen;return RESUMEN.modelo(R.meta,R.marcas,{agrupar:r.agrupar,notas:r.notas,intro:r.intro,ubicacion:r.ubicacion,excluir:r.excluir,caps:r.caps,indice:r.indice,saltos:r.saltos,ficha:r.ficha===false?null:cuaFicha(R.meta),todos})};
 const cuentaR=()=>{const ex=R.meta.resumen.excluir||[],incl=R.marcas.filter(m=>m.incluir!==false&&!ex.includes(m.color)).length;return `${incl} de ${R.marcas.length} subrayados en el resumen. Quita la marca a los que no quieras incluir.`};
 let guardaRT=null;
 const guardaResumen=()=>{clearTimeout(guardaRT);const m=R.meta;m.resumen.mod=Date.now();guardaRT=setTimeout(()=>DB.put("libros",m).catch(()=>{}),500)};
@@ -1190,6 +1193,8 @@ function pintaResumen(){
       <label class="cita-f"><input type="checkbox" id="o-saltos" ${r.saltos?"checked":""}> Cada capítulo en una página nueva (Word y PDF)</label>`:""}
       ${(()=>{const us=COLORES.filter(c=>R.marcas.some(m=>m.color===c.id));return us.length>1?`<div><div class="hint" id="l-tip">Tipos de subrayado que entran</div><div class="tipos" role="group" aria-labelledby="l-tip">${us.map(c=>`<label><input type="checkbox" data-tipo="${c.id}" ${r.excluir.includes(c.id)?"":"checked"}><span class="chip ${c.id==="linea"?"linea":""}" style="${c.id==="linea"?"":"background:"+c.css}"></span>${esc(c.nombre)}</label>`).join("")}</div></div>`:""})()}
       <div class="fila"><button class="btn" data-r="todos-si">Incluir todos</button><button class="btn" data-r="todos-no">Quitar todos</button></div>
+      <label class="cita-f"><input type="checkbox" id="o-ficha" ${r.ficha===false?"":"checked"}> Incluir mi valoración, la fecha en que lo terminé y las notas del libro</label>
+      <div class="fila"><button class="btn" data-r="cua"><span data-i="notas"></span>Notas del libro y valoración${R.meta.cua&&R.meta.cua.v?` <small aria-hidden="true">${estrellas(R.meta.cua.v)}</small>`:""}</button></div>
       <div><label class="lab" for="o-intro" style="margin-top:0">Introducción o idea general (opcional)</label><textarea id="o-intro" rows="3" placeholder="Unas líneas sobre qué trata el libro o qué te llevas de él…">${esc(r.intro)}</textarea></div>
     </div>
     <p class="hint" id="r-cuenta">${cuentaR()}</p>`+
@@ -1225,6 +1230,7 @@ $("#resumen").addEventListener("change",e=>{
   else if(t.id==="o-notas"){R.meta.resumen.notas=t.checked;guardaResumen()}
   else if(t.id==="o-ubic"){R.meta.resumen.ubicacion=t.checked;guardaResumen();pintaResumen()}
   else if(t.id==="o-idx"){R.meta.resumen.indice=t.checked;guardaResumen()}
+  else if(t.id==="o-ficha"){R.meta.resumen.ficha=t.checked;guardaResumen()}
   else if(t.id==="o-saltos"){R.meta.resumen.saltos=t.checked;guardaResumen()}
   else if(t.dataset.tipo){const ex=new Set(R.meta.resumen.excluir||[]);if(t.checked)ex.delete(t.dataset.tipo);else ex.add(t.dataset.tipo);R.meta.resumen.excluir=[...ex];guardaResumen();pintaResumen()}
 });
@@ -1238,6 +1244,7 @@ $("#resumen").addEventListener("click",async e=>{
   if(a==="atras"){history.back();return}
   if(a==="todos-si"||a==="todos-no"){R.marcas.forEach(m=>{m.incluir=a==="todos-si"});await DB.cambiarMarcas(R.marcas.map(m=>({...m})),[]);pintaResumen();return}
   if(a==="leer"){location.hash="#leer/"+R.meta.id;return}
+  if(a==="cua"){clearTimeout(guardaRT);await DB.put("libros",R.meta).catch(()=>{});abrirCuaderno(R.meta.id,b,{alCerrar:()=>setTimeout(()=>{if(R&&!$("#resumen").hidden)pintaResumen()},650)});return}
   const M=modeloR(false);
   if(!M.total){toast("No hay ningún subrayado incluido");return}
   if(a==="docx"){b.disabled=true;try{const blob=await RESUMEN.aDocx(M);await entregar(blob,RESUMEN.nombreArchivo(M.titulo,"docx"))}finally{b.disabled=false}}
@@ -1279,6 +1286,7 @@ function abrirAjustes(){
     <div class="hint" id="a-t">Tema de la app</div><div class="seg" role="group" aria-labelledby="a-t"><button data-tema="auto" aria-pressed="${PREF.tema==="auto"}">Automático</button><button data-tema="claro" aria-pressed="${PREF.tema==="claro"}">Claro</button><button data-tema="oscuro" aria-pressed="${PREF.tema==="oscuro"}">Oscuro</button></div>
     <div class="hint" id="a-l" style="margin-top:.7rem">Tamaño de letra de la app</div><div class="seg" role="group" aria-labelledby="a-l"><button data-fsapp="m" aria-pressed="${PREF.fsApp==="m"}">Normal</button><button data-fsapp="g" aria-pressed="${PREF.fsApp==="g"}">Grande</button><button data-fsapp="xg" aria-pressed="${PREF.fsApp==="xg"}">Muy grande</button></div>
     ${typeof alAbrirAjustesHTML==="function"?alAbrirAjustesHTML():""}
+    ${citaAjustesHTML()}
     <h3>Instalar en el móvil</h3>
     <button class="btn block" data-x="instalar">${isStandalone()?"✓ Ya la estás usando como app instalada":"<span data-i=\"movil\"></span>Cómo añadirla a la pantalla de inicio"}</button>
     ${nubeAjustesHTML()}
@@ -1303,6 +1311,7 @@ function abrirAjustes(){
     <div class="fila"><button class="btn" data-x="buscar"><span data-i="actualizar"></span>Buscar actualizaciones</button><button class="btn" data-x="novedades">Ver novedades</button></div><p class="hint" id="a-act" role="status">Se actualiza sola cuando hay una versión nueva.</p>`),
     `<button class="btn primario block" data-cerrar="1">Cerrar</button>`);
   if(typeof alAbrirEnlaza==="function")alAbrirEnlaza(h);
+  citaEnlaza(h);
   h.addEventListener("click",async e=>{
     const b=e.target.closest("button,label");if(!b||b.dataset.alabrir)return;
     if(b.dataset.tema){PREF.tema=b.dataset.tema;guardaPref();aplicaTema();h.querySelectorAll("[data-tema]").forEach(x=>x.setAttribute("aria-pressed",x===b));return}
@@ -1324,10 +1333,10 @@ function abrirAjustes(){
 async function datosCopia(){
   const libros=(await DB.todos("libros")).map(m=>({id:m.id,titulo:m.titulo,autor:m.autor,idioma:m.idioma||"",archivo:m.archivo||"",
     tam:m.tam||0,nCap:m.nCap||0,longs:m.longs||[],total:m.total||0,toc:tocCorto(m.toc),autorOrden:m.autorOrden||"",editorial:m.editorial||"",anio:m.anio||0,serie:m.serie||"",serieN:m.serieN||0,
-    pos:m.pos,prog:m.prog,resumen:m.resumen,ultimo:m.ultimo,marcadores:m.marcadores||[],colecciones:m.colecciones||[],paraLeer:!!m.paraLeer,terminado:m.terminado||0,estT:m.estT||0,abierto:!!m.abierto,anadido:m.anadido||0,tiempo:m.tiempo||0,posD:m.posD||"",posN:m.posN||"",...ubicDe(m),ed:m.ed||null}));
+    pos:m.pos,prog:m.prog,resumen:m.resumen,ultimo:m.ultimo,marcadores:m.marcadores||[],colecciones:m.colecciones||[],paraLeer:!!m.paraLeer,terminado:m.terminado||0,estT:m.estT||0,abierto:!!m.abierto,anadido:m.anadido||0,tiempo:m.tiempo||0,posD:m.posD||"",posN:m.posN||"",...ubicDe(m),ed:m.ed||null,cua:m.cua||null}));
   return {app:"biblioteca",version:5,fecha:new Date().toISOString(),libros,marcas:await DB.todos("marcas"),borradas:store.get("bib.borradas",{}),quitados:store.get("bib.quitados",{}),fuera:store.get("bib.fuera",{}),
     colecciones:store.get("bib.colecciones",[]),colFuera:store.get("bib.col-fuera",{}),colAlta:store.get("bib.col-alta",{}),vistas:vistasTodas(),lectura:store.get("bib.lectura",{}),objetivo:store.get("bib.objetivo",null),ritmo:store.get("bib.ritmo",null),subrayado:PREF.lector.sub,
-    vocab:store.get("bib.vocab",[]),vocabBorr:store.get("bib.vocab-borr",{}),letra:typeof letraParaCopia==="function"?letraParaCopia():null,copiaCarp:store.get("bib.copia-carp",0)};
+    vocab:store.get("bib.vocab",[]),vocabBorr:store.get("bib.vocab-borr",{}),cita:store.get("bib.cita",null),letra:typeof letraParaCopia==="function"?letraParaCopia():null,copiaCarp:store.get("bib.copia-carp",0)};
 }
 async function exportarCopia(completa){
   const j=await datosCopia(),f=new Date().toISOString().slice(0,10);let ok=false;
@@ -1343,7 +1352,7 @@ async function exportarCopia(completa){
   if(ok){store.set("bib.ultima-copia",Date.now());store.set("bib.copia-pospuesta",0)}
 }
 /* FUSIÓN de una copia (archivo) o del estado del servidor de sincronización con lo de este dispositivo. Devuelve qué ha cambiado. */
-const meta0=m=>({r:m.resumen,p:m.pos,g:m.prog,u:m.ultimo,k:m.marcadores,c:m.colecciones,l:!!m.paraLeer,t:m.terminado||0,e:m.estT||0,a:!!m.abierto,s:m.tiempo||0,d:(m.ed&&m.ed.t)||0,w:[m.ubic||"",!!m.ubicA,m.ubicT||0],n:m.anadido||0});
+const meta0=m=>({r:m.resumen,p:m.pos,g:m.prog,u:m.ultimo,k:m.marcadores,c:m.colecciones,l:!!m.paraLeer,t:m.terminado||0,e:m.estT||0,a:!!m.abierto,s:m.tiempo||0,d:(m.ed&&m.ed.t)||0,q:(m.cua&&m.cua.t)||0,w:[m.ubic||"",!!m.ubicA,m.ubicT||0],n:m.anadido||0});
 async function fusionarDatos(j){
   /* FUSIÓN: cada subrayado se queda en su versión más reciente (campo «mod»; en copias antiguas, su fecha);
      un subrayado borrado en un sitio después de su última edición en el otro se borra también. Nada se pisa a ciegas. */
@@ -1380,12 +1389,13 @@ async function fusionarDatos(j){
     if(l.abierto)m.abierto=true;
     if((+l.tiempo||0)>(m.tiempo||0))m.tiempo=+l.tiempo;   // tiempo de lectura: el mayor de los dos
     if(typeof l.ubic==="string"&&(+l.ubicT||0)>(m.ubicT||0)){m.ubic=l.ubic.slice(0,300);m.ubicA=!!l.ubicA;m.ubicT=+l.ubicT}   // dónde está el archivo: la nota más reciente
-    if(uneEd(m,l)&&L&&L.id===m.id)aplicaL(m);   // datos del libro cambiados a mano (2.20): gana el cambio más reciente
+    if(uneEd(m,l)&&L&&L.id===m.id)aplicaL(m);
+    uneCua(m,l);   // 2.28: notas del libro y valoración: gana el cambio más reciente   // datos del libro cambiados a mano (2.20): gana el cambio más reciente
     let completa=false;   // una ficha sin archivo que aún no tenía el índice o los capítulos (llegó de una versión anterior)
     if(m.sinArchivo&&((!m.tam&&+l.tam)||(!m.archivo&&l.archivo))){m.tam=m.tam||+l.tam||0;m.archivo=m.archivo||l.archivo||"";completa=true}   // para buscarlo en la carpeta (2.10)
     if(m.sinArchivo&&!m.nCap&&+l.nCap){Object.assign(m,{nCap:+l.nCap,longs:l.longs||[],total:+l.total||0,toc:tocCorto(l.toc),idioma:l.idioma||m.idioma||"",archivo:l.archivo||m.archivo||""},metaOrden(l));completa=true}
     if(JSON.stringify(meta0(m))===antes&&!completa)continue;   // sin cambios: no se vuelve a guardar
-    if(L&&L.id===m.id){Object.assign(L,{ubic:m.ubic,ubicA:m.ubicA,ubicT:m.ubicT,marcadores:m.marcadores,colecciones:m.colecciones,paraLeer:m.paraLeer,terminado:m.terminado,estT:m.estT,resumen:m.resumen,tiempo:Math.max(L.tiempo||0,m.tiempo||0)});m.tiempo=L.tiempo;m.pos=L.pos;m.prog=L.prog;m.ultimo=L.ultimo;m.posD=L.posD;m.posN=L.posN;delete m.posAqui} // el libro abierto manda en su página
+    if(L&&L.id===m.id){Object.assign(L,{ubic:m.ubic,ubicA:m.ubicA,ubicT:m.ubicT,marcadores:m.marcadores,colecciones:m.colecciones,paraLeer:m.paraLeer,terminado:m.terminado,estT:m.estT,resumen:m.resumen,cua:m.cua,tiempo:Math.max(L.tiempo||0,m.tiempo||0)});m.tiempo=L.tiempo;m.pos=L.pos;m.prog=L.prog;m.ultimo=L.ultimo;m.posD=L.posD;m.posN=L.posN;delete m.posAqui} // el libro abierto manda en su página
     await DB.put("libros",m)}
   if(Array.isArray(j.colecciones))store.set("bib.colecciones",[...new Set([...store.get("bib.colecciones",[]),...j.colecciones])].filter(colViva));
   if(j.lectura&&typeof j.lectura==="object"){const l=store.get("bib.lectura",{});Object.entries(j.lectura).forEach(([k,v])=>{l[k]=Math.max(l[k]||0,+v||0)});store.set("bib.lectura",l)}
@@ -1393,6 +1403,7 @@ async function fusionarDatos(j){
   if(j.ritmo&&j.ritmo.s>ritmoDatos().s&&j.ritmo.c>0)store.set("bib.ritmo",{c:+j.ritmo.c,s:+j.ritmo.s});
   // Ajustes del subrayado: gana el cambio más reciente
   if(j.subrayado&&typeof j.subrayado==="object"&&(+j.subrayado.t||0)>(PREF.lector.sub.t||0)){PREF.lector.sub=normSub(j.subrayado);guardaPref();subColores(PREF.lector.sub);if(lector)lector.setSub(PREF.lector.sub);if(typeof pintaColores==="function"&&lector)pintaColores()}
+  citaFusiona(j.cita);   // 2.28: cómo se copia una cita
   if(typeof letraFusiona==="function")letraFusiona(j.letra);   // 2.21: la letra elegida
   if(typeof vocFusiona==="function")vocFusiona(j.vocab,j.vocabBorr);   // 2.21: vocabulario
   if(+j.copiaCarp>store.get("bib.copia-carp",0))store.set("bib.copia-carp",+j.copiaCarp);   // 2.26: «_subrayados» puesta al día en otro dispositivo
@@ -1410,7 +1421,7 @@ async function fusionarDatos(j){
           if((prev.fecha||0)>(f.ultimo||0)&&prev.pos){f.pos=prev.pos;f.prog=prev.prog||0}delete q[l.id];c=true}
         await DB.put("libros",f);ya.add(l.id);fichas++;continue}
       const fe=l.ultimo||0;if(q[l.id]&&(q[l.id].fecha||0)>=fe)continue;
-      q[l.id]={titulo:l.titulo,pos:l.pos,prog:l.prog,resumen:l.resumen,marcadores:(l.marcadores||[]).filter(x=>x&&!(bl[x.id]&&bl[x.id]>=(x.mod||x.fecha||0))),colecciones:l.colecciones||[],paraLeer:!!l.paraLeer,terminado:l.terminado||0,estT:+l.estT||0,fecha:fe,quitado:1};c=true}
+      q[l.id]={titulo:l.titulo,pos:l.pos,prog:l.prog,resumen:l.resumen,marcadores:(l.marcadores||[]).filter(x=>x&&!(bl[x.id]&&bl[x.id]>=(x.mod||x.fecha||0))),colecciones:l.colecciones||[],paraLeer:!!l.paraLeer,terminado:l.terminado||0,estT:+l.estT||0,cua:normCua(l.cua),fecha:fe,quitado:1};c=true}
     if(c)store.set("bib.quitados",q)}
   // Libros quitados a propósito en otro dispositivo: se quitan aquí si no se han añadido aquí después (los subrayados se guardan)
   const fl=store.get("bib.fuera",{}),fj=j.fuera&&typeof j.fuera==="object"?j.fuera:{};
@@ -1418,7 +1429,7 @@ async function fusionarDatos(j){
   let fuera=0;
   for(const m of await DB.todos("libros")){const ts=fl[m.id];if(!ts)continue;
     if((m.anadido||0)>ts){delete fl[m.id];continue}
-    const q=store.get("bib.quitados",{});q[m.id]=Object.assign({titulo:m.titulo,pos:m.pos,prog:m.prog,resumen:m.resumen,marcadores:m.marcadores||[],colecciones:m.colecciones||[],paraLeer:!!m.paraLeer,terminado:m.terminado||0,estT:m.estT||0,fecha:Date.now()},q[m.id]||{},{quitado:1});store.set("bib.quitados",q);
+    const q=store.get("bib.quitados",{});q[m.id]=Object.assign({titulo:m.titulo,pos:m.pos,prog:m.prog,resumen:m.resumen,marcadores:m.marcadores||[],colecciones:m.colecciones||[],paraLeer:!!m.paraLeer,terminado:m.terminado||0,estT:m.estT||0,cua:m.cua||null,fecha:Date.now()},q[m.id]||{},{quitado:1});store.set("bib.quitados",q);
     await DB.borrarLibro(m.id,false);portadas.delete(m.id);fuera++;if(L&&L.id===m.id)location.hash="";}
   for(const l of j.libros||[])if(fl[l.id]&&(l.anadido||0)>fl[l.id])delete fl[l.id];
   store.set("bib.fuera",fl);

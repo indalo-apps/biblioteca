@@ -113,14 +113,15 @@ async function carpEscribir(){
     const orden=libros.slice().sort((a,b)=>(hechos[a.id]?0:1)-(hechos[b.id]?0:1)||(a.anadido||0)-(b.anadido||0));
     for(const l of orden){
       const ms=(porLibro.get(l.id)||[]).slice().sort((a,b)=>a.cap-b.cap||a.ini-b.ini),r=l.resumen||{};
-      if(!ms.length&&!(l.marcadores||[]).length&&!(r.intro||"").trim())continue;
+      if(!ms.length&&!(l.marcadores||[]).length&&!(r.intro||"").trim()&&cuaVacia(l))continue;
       let base=carpNombre(l.titulo);if(usados.has(base.toLowerCase()))base=base+" "+l.id.slice(0,6);usados.add(base.toLowerCase());
       const datos={app:"biblioteca",tipo:"subrayados",version:1,
         libro:{id:l.id,titulo:l.titulo,autor:l.autor||"",archivo:l.archivo||"",tam:l.tam||0},
         pos:l.pos||null,prog:l.prog||0,terminado:l.terminado||0,marcadores:l.marcadores||[],resumen:r,marcas:ms};
+      if(!cuaVacia(l))datos.cua=l.cua;   // 2.28: notas del libro y valoración
       const firma=carpFirma(JSON.stringify(datos));
       const ya=hechos[l.id];if(ya&&ya.k===firma&&ya.f===base)continue;
-      const md=RESUMEN.aMd(RESUMEN.modelo(l,ms,{agrupar:r.agrupar==="colores"?"colores":"capitulos",notas:true,intro:r.intro||"",todos:true}));
+      const md=RESUMEN.aMd(RESUMEN.modelo(l,ms,{agrupar:r.agrupar==="colores"?"colores":"capitulos",notas:true,intro:r.intro||"",ficha:cuaFicha(l),todos:true}));
       await carpEscribeArchivo(dir,base+".md",md);
       await carpEscribeArchivo(dir,base+".json",JSON.stringify({...datos,fecha:new Date().toISOString()},null,1));
       if(ya&&ya.f&&ya.f!==base){for(const e of [".md",".json"])try{await dir.removeEntry(ya.f+e)}catch(err){}}   // el título cambió: se quita el archivo viejo que escribió la app

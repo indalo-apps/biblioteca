@@ -20,7 +20,7 @@ with sync_playwright() as p:
         pg.goto(URL); pg.wait_for_timeout(800)
         pg.evaluate("t=>{store.set('bib.inst-oculto',1);PREF.tema=t;aplicaTema()}", tema)
         pg.set_input_files("#f-libro", "tests/datos/prueba.epub"); pg.wait_for_function("()=>DB.todos('libros').then(l=>l.length>0)", timeout=20000); pg.wait_for_timeout(600)
-        ok(pg.evaluate("()=>VERSION") == "2.27", "versión 2.27")
+        ok(pg.evaluate("()=>VERSION") >= "2.27", "versión 2.27 o posterior")
         ok(pg.evaluate("()=>VISTAS.todo") == "Biblioteca", "la vista «Todo» se llama «Biblioteca»")
         h = pg.evaluate("()=>{const c=[...document.querySelectorAll('#biblio header button, #biblio header .cab-b')].filter(e=>e.offsetParent);return new Set(c.map(e=>Math.round(e.getBoundingClientRect().top))).size}")
         ok(h <= 1, f"la cabecera cabe en una fila ({h})")

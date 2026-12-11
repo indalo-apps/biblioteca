@@ -2,8 +2,8 @@
 // Service worker de Biblioteca: permite usarla sin conexión.
 // CACHE y PRECACHE los escribe «node herramientas/sellar.js» a partir del contenido de los archivos:
 // al cambiar algo cambia el nombre de la caché y se borra la anterior.
-const CACHE = "biblioteca-2.27-634150b1";
-const PRECACHE = ["./","index.html","app.css?r=dbeb76dc","jszip.min.js?r=dbeb76dc","epub.js?r=dbeb76dc","lector.js?r=dbeb76dc","resumen.js?r=dbeb76dc","orden.js?r=dbeb76dc","seguridad.js?r=dbeb76dc","organizar.js?r=dbeb76dc","explorar.js?r=dbeb76dc","datos.js?r=dbeb76dc","app.js?r=dbeb76dc","tarjeta.js?r=dbeb76dc","notas.js?r=dbeb76dc","paneles.js?r=dbeb76dc","extras.js?r=dbeb76dc","ajustes.js?r=dbeb76dc","inicio.js?r=dbeb76dc","vocab.js?r=dbeb76dc","nube.js?r=dbeb76dc","carpeta.js?r=dbeb76dc","manifest.webmanifest","apple-touch-icon.png","icon-192.png","icon-512.png","icon-152.png","icon-167.png","icon-maskable-512.png","favicon-32.png","letras/Literata-Regular.woff2","letras/Literata-Italic.woff2","letras/Literata-Bold.woff2","letras/Literata-BoldItalic.woff2"];
+const CACHE = "biblioteca-2.28-d7572dd4";
+const PRECACHE = ["./","index.html","app.css?r=ca0d4c16","jszip.min.js?r=ca0d4c16","epub.js?r=ca0d4c16","lector.js?r=ca0d4c16","resumen.js?r=ca0d4c16","orden.js?r=ca0d4c16","seguridad.js?r=ca0d4c16","organizar.js?r=ca0d4c16","explorar.js?r=ca0d4c16","datos.js?r=ca0d4c16","cuaderno.js?r=ca0d4c16","app.js?r=ca0d4c16","tarjeta.js?r=ca0d4c16","notas.js?r=ca0d4c16","paneles.js?r=ca0d4c16","extras.js?r=ca0d4c16","ajustes.js?r=ca0d4c16","inicio.js?r=ca0d4c16","vocab.js?r=ca0d4c16","nube.js?r=ca0d4c16","carpeta.js?r=ca0d4c16","manifest.webmanifest","apple-touch-icon.png","icon-192.png","icon-512.png","icon-152.png","icon-167.png","icon-maskable-512.png","favicon-32.png","letras/Literata-Regular.woff2","letras/Literata-Italic.woff2","letras/Literata-Bold.woff2","letras/Literata-BoldItalic.woff2"];
 const CRITICOS = n => n === "./" || n === "index.html" || /\?r=/.test(n);
 
 self.addEventListener("install", e => {

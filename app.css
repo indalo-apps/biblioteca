@@ -851,3 +851,18 @@ a.btn{color:var(--fg);text-decoration:none}
 [data-t=oscuro]{--nuevo:var(--ac);--nuevof:var(--acf)}
 /* portadas más suaves en oscuro */
 [data-t=oscuro] .lib-p img,[data-t=oscuro] .lib-p .falsa{filter:brightness(.88)}
+
+/* ---------- 2.28: notas del libro, valoración, ficha de cierre y forma de citar ---------- */
+.cua{display:flex;flex-direction:column;gap:.2rem}
+.cua .lab{display:block;font-weight:600;margin:.8rem 0 .3rem}
+.cua-v{display:grid;grid-template-columns:repeat(5,1fr);gap:.4rem;max-width:22rem}
+.cua-v .btn{flex-direction:column;gap:0;min-height:56px;padding:.2rem;line-height:1.1}
+.cua-v .cua-e{font-size:1.5rem}
+.cua-v .cua-n{font-size:.78rem;color:var(--mut)}
+.cua-v .btn[aria-checked=true]{border-width:2px;border-color:var(--ac);font-weight:700}
+.cua-v .btn[aria-checked=true] .cua-n{color:inherit}
+.cua input[type=date]{min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:.4rem .8rem;max-width:100%}
+.cua #cua-n{min-height:8rem}
+.cita-ej{white-space:pre-wrap;font:inherit;font-size:.9rem;border:1px solid var(--line);border-left-width:4px;border-radius:10px;padding:.6rem .8rem;margin:.3rem 0 0;background:var(--card)}
+.doc .rd-fi{margin:0 0 1em}
+@media print{#imprimir .rd-fi{margin:0 0 10pt;font-size:12pt}}

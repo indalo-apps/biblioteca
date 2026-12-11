@@ -86,7 +86,7 @@ async function mueveNota(id,dir){
   const pos=new Map(todas.map((m,k)=>[m.id,k]));
   await cambiaMarcas(todas.map(m=>m.id),m=>({...m,ord:pos.get(m.id)}));return true;
 }
-function citaDe(m){return `«${m.texto}»\n— ${L.titulo}${L.autor?", "+L.autor:""}, pág. ${pagDe(m.cap,m.ini)} (${etiquetaPos(m.cap,m.ini)})${(m.nota||"").trim()?"\nNota: "+m.nota.trim():""}`}
+function citaDe(m){return citaTexto(m,L,pagDe(m.cap,m.ini),etiquetaPos(m.cap,m.ini))}   // 2.28: con la referencia elegida en Ajustes
 function itemNota(m){
   const c=colorInfo(m.color),sel=NT.sel,on=sel&&sel.has(m.id),ab=!sel&&NT.abierto===m.id;
   return `<li class="nt${on?" sel":""}${ab?" ab":""}" data-id="${esc(m.id)}">
@@ -122,6 +122,7 @@ function pintaNotas(c){
         <button class="btn" data-ntmapa aria-pressed="${NT.mapa}" aria-label="Mapa del libro: dónde has subrayado"><span data-i="mapa"></span>Mapa</button>
         ${NT.mapa?"":`<button class="btn" data-ntsel aria-pressed="${!!sel}">${sel?"Hecho":"Elegir"}</button>`}
         <button class="btn" data-ntexp aria-label="Exportar a Word, Markdown o PDF"><span data-i="compartir"></span>Exportar</button>
+        <button class="btn" data-ntcua><span data-i="notas"></span>Notas del libro</button>
       </div>
     </div>
     <p class="hint nt-cuenta" role="status">${l.length===todas.length?`${todas.length} resaltado${todas.length===1?"":"s"}${nNota?` · ${nNota} con nota`:""}`:`${l.length} de ${todas.length} resaltados`}</p>
@@ -191,6 +192,7 @@ async function clicNotas(e,c,h){
   const mg=t.closest("[data-mpg]");if(mg){const x=(NT.mapaG||[])[+mg.dataset.mpg],m=x&&x.ms[0];if(m)await saltaA(m.cap,m.ini,[m.ini,m.fin]);return true}
   if(t.closest("[data-ntsel]")){NT.sel=NT.sel?null:new Set();NT.abierto=null;pintaNotas(c);return true}
   if(t.closest("[data-ntexp]")){cerrarHoja(true);location.hash="#resumen/"+L.id;return true}
+  if(t.closest("[data-ntcua]")){const id=L.id;guardarPos(true);cerrarHoja(true);abrirCuaderno(id);return true}
   const mm=t.closest("[data-ntm]");if(mm){NT.abierto=NT.abierto===mm.dataset.ntm?null:mm.dataset.ntm;pintaNotas(c);const ta=c.querySelector("#nt-nota");if(ta){autosize(ta);ta.closest(".nt").scrollIntoView({block:"nearest"})}return true}
   const ir=t.closest("[data-m],[data-ntir]");
   if(ir&&!t.closest("[data-ntk]")){
