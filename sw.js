@@ -2,8 +2,8 @@
 // Service worker de Biblioteca: permite usarla sin conexión.
 // CACHE y PRECACHE los escribe «node herramientas/sellar.js» a partir del contenido de los archivos:
 // al cambiar algo cambia el nombre de la caché y se borra la anterior.
-const CACHE = "biblioteca-2.30.1-9f31e96a";
-const PRECACHE = ["./","index.html","app.css?r=cb0544f2","jszip.min.js?r=cb0544f2","epub.js?r=cb0544f2","lector.js?r=cb0544f2","resumen.js?r=cb0544f2","orden.js?r=cb0544f2","seguridad.js?r=cb0544f2","organizar.js?r=cb0544f2","explorar.js?r=cb0544f2","datos.js?r=cb0544f2","cuaderno.js?r=cb0544f2","saltocap.js?r=cb0544f2","app.js?r=cb0544f2","tarjeta.js?r=cb0544f2","notas.js?r=cb0544f2","paneles.js?r=cb0544f2","extras.js?r=cb0544f2","ajustes.js?r=cb0544f2","inicio.js?r=cb0544f2","vocab.js?r=cb0544f2","nube.js?r=cb0544f2","carpeta.js?r=cb0544f2","diag.js?r=cb0544f2","manifest.webmanifest","apple-touch-icon.png","icon-192.png","icon-512.png","icon-152.png","icon-167.png","icon-maskable-512.png","favicon-32.png","letras/Literata-Regular.woff2","letras/Literata-Italic.woff2","letras/Literata-Bold.woff2","letras/Literata-BoldItalic.woff2"];
+const CACHE = "biblioteca-2.31-1c683d8c";
+const PRECACHE = ["./","index.html","app.css?r=eb89b060","jszip.min.js?r=eb89b060","epub.js?r=eb89b060","lector.js?r=eb89b060","resumen.js?r=eb89b060","orden.js?r=eb89b060","seguridad.js?r=eb89b060","organizar.js?r=eb89b060","explorar.js?r=eb89b060","datos.js?r=eb89b060","cuaderno.js?r=eb89b060","saltocap.js?r=eb89b060","app.js?r=eb89b060","tarjeta.js?r=eb89b060","notas.js?r=eb89b060","paneles.js?r=eb89b060","extras.js?r=eb89b060","ajustes.js?r=eb89b060","inicio.js?r=eb89b060","vocab.js?r=eb89b060","nube.js?r=eb89b060","carpeta.js?r=eb89b060","diag.js?r=eb89b060","manifest.webmanifest","apple-touch-icon.png","icon-192.png","icon-512.png","icon-152.png","icon-167.png","icon-maskable-512.png","favicon-32.png","letras/Literata-Regular.woff2","letras/Literata-Italic.woff2","letras/Literata-Bold.woff2","letras/Literata-BoldItalic.woff2"];
 const CRITICOS = n => n === "./" || n === "index.html" || /\?r=/.test(n);
 
 self.addEventListener("install", e => {

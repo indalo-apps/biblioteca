@@ -361,7 +361,9 @@ class Lector{
     const b=this.cols.getBoundingClientRect(),fs=parseFloat(getComputedStyle(this.cols).fontSize)||20,pad=fs*0.14,cajas=[],sb=this.sub;
     // Una sola caja por renglón y por subrayado, como en Libros: se juntan los trozos de un mismo renglón
     // (palabras, guion de corte, cursivas…) para que no queden muescas ni zonas más oscuras donde se solapan.
+    let nr=0;
     Object.keys(por).forEach(k=>por[k].forEach(r=>{
+      const id=nr++;
       const rs=[...r.getClientRects()].filter(q=>q.width>=1&&q.height>=1).sort((x,y)=>x.top-y.top||x.left-y.left),lin=[];
       for(const q of rs){
         const u=lin.find(l=>Math.abs((l.t+l.b)/2-(q.top+q.bottom)/2)<fs*0.45&&q.left<=l.r+fs*0.6&&q.right>=l.l-fs*0.6);
@@ -377,9 +379,24 @@ class Lector{
         if(k==="linea"||(sb.forma==="linea"&&!/^(borrar|busca)$/.test(k))){const g=Math.max(1.5,fs*SUB_GROSOR[sb.grosor]);t+=h-g;h=g;cl=" hm-l"}
         else if(sb.forma==="media"&&!/^(borrar|busca)$/.test(k)){t+=h*.42;h=h*.58+fs*.04}
         else{t-=fs*.06;h+=fs*.12}
-        cajas.push({k,cl,l:L,t,w:R-L,h});
+        cajas.push({k,cl,l:L,t,w:R-L,h,x0,x1,id});
       });
     }));
+    // 2.31: dos subrayados que se tocan en un renglón (por ejemplo, dos frases seguidas) no se funden en una sola franja:
+    // el aire de los lados se reparte y entre los dos queda un hueco. Si se pisan (lo que se está arrastrando encima de otro), no se toca
+    const G=Math.max(3,fs*.2),filas=new Map();
+    cajas.forEach(c=>{const f=Math.round((c.t+c.h/2)/(fs*.5));(filas.get(f)||filas.set(f,[]).get(f)).push(c)});
+    for(const fila of filas.values()){
+      if(fila.length<2)continue;
+      fila.sort((x,y)=>x.x0-y.x0);
+      for(let i=1;i<fila.length;i++){
+        const a=fila[i-1],c=fila[i];
+        if(a.id===c.id||c.x0<a.x1-.5)continue;   // el mismo subrayado, o se pisan
+        if(c.l-(a.l+a.w)>=G)continue;             // ya hay hueco
+        const m=(a.x1+c.x0)/2,ra=Math.max(a.x1,Math.min(a.l+a.w,m-G/2)),lc=Math.min(c.x0,Math.max(c.l,m+G/2));
+        a.w=ra-a.l;const r=c.l+c.w;c.l=lc;c.w=r-lc;
+      }
+    }
     // Se reutilizan las cajas que ya había: mientras el dedo arrastra, crecen con una transición corta en vez de parpadear
     const ya=[...capa.children];
     cajas.forEach((c,i)=>{

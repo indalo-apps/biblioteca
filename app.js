@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.31",["🖍 Dos subrayados seguidos ya no se funden en una sola franja: entre uno y otro queda un hueco, y cada uno empieza y acaba con su esquina. Así se ve dónde acaba una frase subrayada y empieza la siguiente, aunque sean del mismo color."]],
   ["2.30.1",["🖍 El subrayado sale al momento al soltar el dedo, sin esperar a que se guarde.","🔎 Registro de parones: si la app se queda parada unos segundos, se apunta cuánto y qué estaba haciendo. Está en Ajustes › Acerca de y versión, con un botón para copiarlo. Solo se guarda en este dispositivo."]],
   ["2.30",["🖍 El subrayado ya no se queda con la coma, el punto y coma ni los dos puntos del final: si arrastras hasta «…de la tarde,», se subraya «…de la tarde». El punto, la interrogación y la exclamación se quedan, porque cierran la frase. Los subrayados que ya tenías no cambian."]],
   ["2.29",["⏩ Saltar de capítulo: mientras lees, a los lados del número de página hay dos flechas. » va al capítulo siguiente; « vuelve al principio del capítulo en el que estás y, si ya estás al principio, al anterior. Después de saltar sale «Volver a donde estaba».","Si prefieres la página sin nada, quítalas en Aa › Pantalla › «Flechas para saltar de capítulo»."]],
