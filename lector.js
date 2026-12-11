@@ -230,6 +230,8 @@ class Lector{
     }
     return norm(t);
   }
+  // 2.30: el final de un subrayado no se queda con la coma, el punto y coma ni los dos puntos (sí con el punto, «?», «!»…)
+  sinPuntFinal(a,b){const t=this.texto();while(b>a+1&&/[,;:]/.test(t[b-1]))b--;return b}
   recortar(a,b){const t=this.texto();while(a<b&&/\s/.test(t[a]))a++;while(b>a&&/\s/.test(t[b-1]))b--;return [a,b]}
 
   /* ---------- posiciones ---------- */
@@ -472,7 +474,8 @@ class Lector{
     const g=this.g;if(!g||g.a==null||!this.tok||!this.tok.len)return;
     const h=this.cercano(g.x,g.y);if(!h)return;
     const i0=Math.min(g.a,h.i),i1=Math.max(g.a,h.i);g.sel=[i0,i1];
-    this.pintar({ini:this.tok.s[i0],fin:this.tok.e[i1],color:this.color,borrar:g.m==="borrar"});
+    const a=this.tok.s[i0],b=this.tok.e[i1];
+    this.pintar({ini:a,fin:g.m==="borrar"?b:this.sinPuntFinal(a,b),color:this.color,borrar:g.m==="borrar"});
   }
   vigilaBorde(){
     const g=this.g;if(!g)return;const r=this.view.getBoundingClientRect();
