@@ -61,6 +61,7 @@ function muestraSub(id,s,oscuro){
 // Tipos de letra: los del iPhone y el Mac (con otros parecidos si no están instalados)
 const FUENTES={
   newyork:{nombre:"New York",css:'ui-serif,"New York","Iowan Old Style",Georgia,serif'},
+  literata:{nombre:"Literata",css:'"Literata App",Georgia,serif'},   // 2.25: va dentro de la app (letras/), en todos los dispositivos
   athelas:{nombre:"Athelas",css:'Athelas,"Iowan Old Style",Georgia,serif'},
   charter:{nombre:"Charter",css:'Charter,"Bitstream Charter","Charis SIL",Georgia,serif'},
   georgia:{nombre:"Georgia",css:'Georgia,"Times New Roman",serif'},

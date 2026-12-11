@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory() as d:
         pg = b.new_page(viewport={"width": 390, "height": 844})
         pg.on("pageerror", lambda e: ok(False, "error de página: " + str(e)))
         pg.goto(URL); pg.wait_for_timeout(700)
-        ok(pg.evaluate("()=>VERSION") == "2.22", "versión 2.22")
+        ok(pg.evaluate("()=>verCmp(VERSION,'2.22')>=0"), "versión 2.22 o posterior")
         ok(pg.evaluate("()=>JSON.stringify([caraDe('Literata-BoldItalic.ttf'),caraDe('Literata_18pt-SemiBold.ttf'),caraDe('Literata-Italic-VariableFont_opsz,wght.ttf')])")
            == '[{"familia":"Literata","peso":"700","estilo":"italic"},{"familia":"Literata","peso":"600","estilo":"normal"},{"familia":"Literata","peso":"100 900","estilo":"italic"}]',
            "familia, grosor y estilo salen del nombre del archivo")

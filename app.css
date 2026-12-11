@@ -775,6 +775,13 @@ input[type=range]{accent-color:var(--ac)}
 .rep-b{gap:.5rem}.rep-b .btn{flex:1;min-height:48px}
 .rep-fin{text-align:center}
 
+/* ===== 2.25: Literata dentro de la app (TypeTogether para Google, SIL OFL 1.1; letras/Literata-OFL.txt).
+   Solo letras latinas (castellano, inglés y lenguas de Europa occidental) para que pese poco: unos 200 KB las cuatro caras. ===== */
+@font-face{font-family:"Literata App";src:url("letras/Literata-Regular.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Literata App";src:url("letras/Literata-Italic.woff2") format("woff2");font-weight:400;font-style:italic;font-display:swap}
+@font-face{font-family:"Literata App";src:url("letras/Literata-Bold.woff2") format("woff2");font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:"Literata App";src:url("letras/Literata-BoldItalic.woff2") format("woff2");font-weight:700;font-style:italic;font-display:swap}
+
 /* ===== 2.22: letras con varias caras ===== */
 .aa-lp li>span{display:flex;flex-direction:column;min-width:0}
 .aa-caras{font-size:.78rem;color:var(--mut);line-height:1.3}
