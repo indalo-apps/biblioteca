@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.29",["⏩ Saltar de capítulo: mientras lees, a los lados del número de página hay dos flechas. » va al capítulo siguiente; « vuelve al principio del capítulo en el que estás y, si ya estás al principio, al anterior. Después de saltar sale «Volver a donde estaba».","Si prefieres la página sin nada, quítalas en Aa › Pantalla › «Flechas para saltar de capítulo»."]],
   ["2.28",["📓 Notas del libro y valoración: en la hoja de cada libro (y en el lector, en Resaltados y notas › «···») puedes apuntar lo que quieras del libro entero, sin atarlo a un subrayado, y ponerle de 1 a 5 estrellas. Van en el resumen, en la copia y en tus otros dispositivos.","🏁 Ficha de cierre: al terminar un libro, el aviso trae un botón para valorarlo, escribir la idea general, cambiar la fecha en que lo terminaste y dejar tus notas. En «Ordenar y ver» hay un orden nuevo: «Mi valoración».","❝ Copiar cita con su referencia: en Ajustes › «Al copiar una cita» eliges entre referencia corta (título, autor y página), completa (autor por apellido, título, editorial, año, capítulo y página) o solo el texto. El botón de cada subrayado ahora es «Copiar cita»."]],
   ["2.27",["⚙️ Ajustes en apartados que se abren y se cierran, cada uno con su estado en una línea («Sincronizar · Conectado», «Copia de seguridad · Última: 11 dic.»). Y el botón de Ajustes ahora es una rueda dentada.","📚 La cabecera de Biblioteca cabe en una sola fila en el iPhone («Elegir varios libros» pasa a «Ordenar y ver»). En Buscar, Filtrar y Ordenar solo salen cuando buscas algo. La pestaña se llama Biblioteca también arriba.","🖼️ En «Ordenar y ver»: tamaño de las portadas (pequeñas, medianas o grandes). En el iPad vertical caben más portadas por fila, y la barra de Elegir ya no se sale por la derecha.","📝 Notas: libro y orden quedan detrás de «···», la fecha es corta y la página va junto a ella. Los filtros llevan la forma ★ ◆ ? # más grande.","📖 La hoja de cada libro pone Resumen, Para leer, Terminado y Colecciones en una fila, y un solo «Quitar…» al final.","🏠 Inicio más compacto, con «Últimos subrayados» y «Repasar palabras de hoy».","🎨 Iconos de línea en vez de emojis, «NUEVO» y los enlaces en burdeos (nada de azul suelto), portadas algo más suaves en oscuro, y una política de seguridad de contenido como segunda barrera para los libros."]],
   ["2.26",["💾 Si tienes la carpeta de tus libros conectada en el ordenador, lo que se guarda en «_subrayados» ya cuenta como copia de seguridad: el aviso de «Hacer copia» deja de salir, también en el iPhone y el iPad si sincronizas.","✏️ El aviso ya no dice «Ahora solo están en este móvil» cuando tus subrayados están también en tu servidor de sincronización."]],
@@ -852,14 +853,15 @@ function alPagina(p){
   const abs=(L.cum[p.cap]||0)+p.off;sumaRitmo(abs);
   const lab=etiquetaPos(p.cap,p.off),q=(p.npag-1-p.pag)*(lector.dos?2:1),pg=Math.min(pagTotal(),pagDe(p.cap,p.off)),tot=pagTotal();
   const tCap=fin?"":duracion(Math.max(0,(L.longs[p.cap]||0)-p.off)),tLib=fin?"":duracion(Math.max(0,L.total-abs));
-  const quedan=(q===0&&p.npag===1&&!fin)?"":(q>1?`quedan ${q} páginas en el capítulo`:q===1?"queda 1 página en el capítulo":(fin?"fin del libro":"última página del capítulo"))+(tCap&&innerWidth>=520?` (≈ ${tCap})`:"");
+  const corto=innerWidth<520&&PREF.lector.flechasCap!==false;   // 2.29: con las flechas « » en el móvil, el texto de abajo más corto para que quepa
+  const quedan=(q===0&&p.npag===1&&!fin)?"":(corto?(q>1?`quedan ${q} en el capítulo`:q===1?"queda 1 en el capítulo":(fin?"fin del libro":"última del capítulo")):(q>1?`quedan ${q} páginas en el capítulo`:q===1?"queda 1 página en el capítulo":(fin?"fin del libro":"última página del capítulo")))+(tCap&&innerWidth>=520?` (≈ ${tCap})`:"");
   const sobrio=$("#lector").classList.contains("fija");   // ordenador: como Libros, solo el título arriba y el número de página abajo
   $("#lt-run-top").textContent=sobrio?L.titulo:lab;
   const imp=impresaDe(p.cap,p.off);
   $("#lt-run-bot").textContent=sobrio?(imp||String(pg)):`${imp?"Pág. "+imp:pg+" de "+tot} · ${pct} %${quedan?" · "+quedan:""}`;
   $("#lt-titulo").textContent=L.titulo;
   if(!PROG.mov){const r=$("#lt-prog");r.value=fin?1000:Math.round(1000*(L.cum[p.cap]+p.off)/Math.max(1,L.total));r.setAttribute("aria-valuetext",`Página ${pg} de ${tot}, ${pct} %, ${lab}${tLib?`, quedan unos ${tLib} para acabar el libro`:""}`);$("#lt-prog-t").textContent=$("#lector").classList.contains("fija")?`${imp?"Página "+imp+" de la edición impresa":"Página "+pg+" de "+tot} · ${quedan}${tLib?" · libro: "+tLib:""}`:pct+" %"+(tLib?" · "+tLib:"")}
-  pintaCinta();pintaMapa();
+  pintaCinta();pintaMapa();pintaCapNav();
   anuncia(`Página ${pg} de ${tot}. ${lab}`);
   if(fin&&!L.terminado&&Date.now()-ultSalto>1500){L.terminado=Date.now();L.paraLeer=false;L.estT=L.terminado;{const idF=L.id;setTimeout(()=>ofreceCierre(idF,"Has terminado el libro. Ahora está en «Terminados»."),900)}}
   guardarPos();

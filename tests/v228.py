@@ -20,7 +20,7 @@ with sync_playwright() as p:
         pg.goto(URL); pg.wait_for_timeout(800)
         pg.evaluate("t=>{store.set('bib.inst-oculto',1);PREF.tema=t;aplicaTema()}", tema)
         pg.set_input_files("#f-libro", "tests/datos/prueba.epub"); pg.wait_for_function("()=>DB.todos('libros').then(l=>l.length>0)", timeout=20000); pg.wait_for_timeout(600)
-        ok(pg.evaluate("()=>VERSION") == "2.28", "versión 2.28")
+        ok(pg.evaluate("()=>VERSION") >= "2.28", "versión 2.28 o posterior")
         ID = pg.evaluate("()=>DB.todos('libros').then(l=>l[0].id)")
         # --- hoja del libro → notas del libro
         pg.evaluate("id=>opcionesLibro(id)", ID); pg.wait_for_timeout(400)

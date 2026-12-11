@@ -866,3 +866,14 @@ a.btn{color:var(--fg);text-decoration:none}
 .cita-ej{white-space:pre-wrap;font:inherit;font-size:.9rem;border:1px solid var(--line);border-left-width:4px;border-radius:10px;padding:.6rem .8rem;margin:.3rem 0 0;background:var(--card)}
 .doc .rd-fi{margin:0 0 1em}
 @media print{#imprimir .rd-fi{margin:0 0 10pt;font-size:12pt}}
+
+/* ---------- 2.29: flechas « » para saltar de capítulo, a los lados del número de página ---------- */
+.lt-capb{position:absolute;z-index:4;bottom:calc(env(safe-area-inset-bottom) + 10px - 14px);width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:none;border:0;border-radius:22px;padding:0;color:var(--lmut);cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.lt-capb svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.lt-capb:active{background:color-mix(in srgb,var(--lfg) 9%,transparent);color:var(--lfg)}
+.lt-capb:focus-visible{outline:2px solid var(--foco);outline-offset:-2px}
+#lt-capant{left:max(.35rem,env(safe-area-inset-left))}
+#lt-capsig{right:max(.35rem,env(safe-area-inset-right))}
+#lector.con-capnav #lt-run-bot{padding:0 3.3rem}
+#lector.chrome .lt-capb,#lector.marcando .lt-capb{display:none}
+@media (hover:hover){.lt-capb:hover{color:var(--lfg)}}
