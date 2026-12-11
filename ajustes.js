@@ -9,6 +9,7 @@ function ajustesEstados(){
   return {
     "Apariencia":`${tema} · ${fs}`,
     "Al abrir la app":PREF.alAbrir==="libro"?"Ir al último libro":"Ver la biblioteca",
+    "Al copiar una cita":(CITA_FORMAS.find(x=>x[0]===citaForma())||[])[2]||"",
     "Instalar en el móvil":isStandalone()?"Ya instalada":"Cómo instalarla",
     "Sincronizar entre dispositivos":nubeConectada()?"Conectado":"Sin conectar",
     "Carpeta de tus libros":carp,

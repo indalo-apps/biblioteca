@@ -18,7 +18,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(bypass_csp=True, viewport={"width": 390, "height": 844})
     pg.on("pageerror", lambda e: ok(False, "error de página: " + str(e)))
     pg.goto(URL); pg.wait_for_timeout(800)
-    ok(pg.evaluate("()=>VERSION") in ("2.26","2.27"), "versión 2.26")
+    ok(pg.evaluate("()=>VERSION") >= "2.26", "versión 2.26 o posterior")
     ant = f"Date.now()-8*{D}"
     pg.evaluate(f"()=>{{localStorage.removeItem('bib.ultima-copia');localStorage.removeItem('bib.copia-carp');avisoCopia(12,{ant})}}")
     t = pg.evaluate(AVISO)

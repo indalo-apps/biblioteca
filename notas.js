@@ -60,7 +60,7 @@ async function cambioExtra(e,ctx){
 function datosTarjeta(m,meta){
   return {texto:m.texto,nota:(m.nota||"").trim(),color:m.color,titulo:meta.titulo,autor:meta.autor||"",pag:pagDeMeta(meta,m.cap,m.ini),lugar:etiquetaDe(meta,m.cap,m.ini),portada:meta.portada||null};
 }
-const citaMeta=(m,meta)=>`«${m.texto}»\n— ${meta.titulo}${meta.autor?", "+meta.autor:""}, pág. ${pagDeMeta(meta,m.cap,m.ini)} (${etiquetaDe(meta,m.cap,m.ini)})${(m.nota||"").trim()?"\nNota: "+m.nota.trim():""}`;
+const citaMeta=(m,meta)=>citaTexto(m,meta,pagDeMeta(meta,m.cap,m.ini),etiquetaDe(meta,m.cap,m.ini));   // 2.28
 
 /* ---------- Notas de todos los libros ---------- */
 const NG={acc:!!store.get("bib.ng-mas",0),q:"",color:"",etiq:"",libro:"",conNota:false,fijadas:false,orden:store.get("bib.ng-orden","libro"),abierto:null,max:150};

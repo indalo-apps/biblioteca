@@ -229,7 +229,7 @@ async function selQuitar(){
     if(k==="aqui"){for(const m of conArch){await quitarArchivo(m.id);portadas.delete(m.id)}cerrarHoja(true);SEL.ids.clear();await renderBiblio();selPinta();toast(`${conArch.length} libro${conArch.length===1?"":"s"} quitado${conArch.length===1?"":"s"} de este dispositivo; siguen en tu biblioteca`);return}
     const todo=k==="todo",q=store.get("bib.quitados",{});
     for(const m of l){const r=await DB.get("libros",m.id);if(!r)continue;
-      if(todo)delete q[m.id];else q[m.id]={titulo:r.titulo,pos:r.pos,prog:r.prog,resumen:r.resumen,marcadores:r.marcadores||[],colecciones:r.colecciones||[],paraLeer:!!r.paraLeer,terminado:r.terminado||0,estT:r.estT||0,fecha:Date.now(),quitado:1};
+      if(todo)delete q[m.id];else q[m.id]={titulo:r.titulo,pos:r.pos,prog:r.prog,resumen:r.resumen,marcadores:r.marcadores||[],colecciones:r.colecciones||[],paraLeer:!!r.paraLeer,terminado:r.terminado||0,estT:r.estT||0,cua:r.cua||null,fecha:Date.now(),quitado:1};
       store.set("bib.quitados",q);ponFuera(m.id);await DB.borrarLibro(m.id,todo);portadas.delete(m.id);
       if(todo&&PREF.lector.fsLibro[m.id]){delete PREF.lector.fsLibro[m.id];guardaPref()}}
     cerrarHoja(true);SEL.ids.clear();await renderBiblio();selPinta();toast(`${l.length} libro${l.length===1?"":"s"} quitado${l.length===1?"":"s"}${!todo&&n?"; sus subrayados quedan guardados":""}`)});

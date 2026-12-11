@@ -43,13 +43,16 @@ function modelo(libro,marcas,o){
   // índice al principio: las cabeceras de las secciones con cuántas citas entran en cada una
   const indice=o.indice&&porCap?secciones.flatMap(s=>{const n=s.items.filter(it=>it.incl||o.todos).length;return s.cabeceras.map((h,j)=>({texto:h.texto,nivel:h.nivel,n:j===s.cabeceras.length-1?n:null}))}):null;
   secciones.forEach((s,i)=>{s.salto=!!(o.saltos&&porCap&&i>0&&s.cabeceras.length&&s.cabeceras[0].nivel===0)});
-  return {titulo:o.titulo||libro.titulo,autor:libro.autor||"",fecha:fechaLarga(),intro:(o.intro||"").trim(),secciones,total:ms.length,etiquetas,agrupar:o.agrupar,notas:o.notas,indice};
+  return {titulo:o.titulo||libro.titulo,autor:libro.autor||"",fecha:fechaLarga(),intro:(o.intro||"").trim(),ficha:o.ficha||null,secciones,total:ms.length,etiquetas,agrupar:o.agrupar,notas:o.notas,indice};
 }
 
+/* 2.28: valoración y fecha de fin de la ficha del libro (las notas del libro van aparte, con su título) */
+const fichaLineas=f=>{const l=[];if(f.v)l.push(["Valoración:","★".repeat(f.v)+"☆".repeat(5-f.v)+" ("+f.v+" de 5)"]);if(f.fin)l.push(["Terminado el",f.fin]);return l};
 /* ---------- Markdown y texto ---------- */
 function aMd(M){
   const L=[];L.push("# "+M.titulo);if(M.autor)L.push("*"+M.autor+"*");L.push("*Resumen de subrayados · "+M.fecha+"*","");
   if(M.intro)L.push(M.intro,"");
+  if(M.ficha){const f=fichaLineas(M.ficha);if(f.length)L.push(f.map(x=>"**"+x[0]+"** "+x[1]).join("  \n"),"");if(M.ficha.n)L.push("## Notas del libro","",M.ficha.n.replace(/\n/g,"  \n"),"")}
   if(M.indice&&M.indice.length){L.push("## Índice","");M.indice.forEach(x=>L.push("  ".repeat(x.nivel)+"- "+x.texto+(x.n?" ("+x.n+")":"")));L.push("")}
   M.secciones.forEach(s=>{
     if(s.salto)L.push("---","");
@@ -66,6 +69,7 @@ function aMd(M){
 function aTexto(M){
   const L=[M.titulo.toUpperCase()];if(M.autor)L.push(M.autor);L.push("Resumen de subrayados · "+M.fecha,"");
   if(M.intro)L.push(M.intro,"");
+  if(M.ficha){fichaLineas(M.ficha).forEach(x=>L.push(x[0]+" "+x[1]));if(M.ficha.n)L.push("","NOTAS DEL LIBRO",M.ficha.n);L.push("")}
   if(M.indice&&M.indice.length){L.push("ÍNDICE");M.indice.forEach(x=>L.push("  ".repeat(x.nivel)+x.texto+(x.n?" ("+x.n+")":"")));L.push("")}
   M.secciones.forEach(s=>{
     s.cabeceras.forEach(h=>L.push((h.nivel===0?h.texto.toUpperCase():h.texto)));if(s.cabeceras.length)L.push("");
@@ -81,6 +85,7 @@ function aHtml(M){
   let h=`<h1 class="rd-t">${he(M.titulo)}</h1>`;if(M.autor)h+=`<p class="rd-a">${he(M.autor)}</p>`;
   h+=`<p class="rd-f">Resumen de subrayados · ${he(M.fecha)}</p>`;
   if(M.intro)h+=`<div class="rd-i">${he(M.intro).replace(/\n/g,"<br>")}</div>`;
+  if(M.ficha){const f=fichaLineas(M.ficha);if(f.length)h+=`<p class="rd-fi">${f.map(x=>`<b>${he(x[0])}</b> ${he(x[1])}`).join("<br>")}</p>`;if(M.ficha.n)h+=`<h2 class="rd-h">Notas del libro</h2><div class="rd-i">${he(M.ficha.n).replace(/\n/g,"<br>")}</div>`}
   if(!M.secciones.length)h+=`<p class="rd-vacio">Todavía no hay subrayados que mostrar.</p>`;
   if(M.indice&&M.indice.length)h+=`<h2 class="rd-h">Índice</h2><ul class="rd-idx">${M.indice.map(x=>`<li class="n${x.nivel}">${he(x.texto)}${x.n?`<span>${x.n}</span>`:""}</li>`).join("")}</ul>`;
   M.secciones.forEach(s=>{
@@ -109,6 +114,7 @@ function docxDocumento(M){
   if(M.autor)P.push(par("Subtitle",run(M.autor)));
   P.push(par("Fecha",run((M.sub||"Resumen de subrayados")+" · "+M.fecha)));
   if(M.intro)M.intro.split(/\n{2,}/).forEach(b=>P.push(par("Normal",run(b.trim()))));
+  if(M.ficha){fichaLineas(M.ficha).forEach(x=>P.push(par("Normal",run(x[0]+" ",{b:1})+run(x[1]))));if(M.ficha.n){P.push(par("Heading1",run("Notas del libro")));M.ficha.n.split(/\n{2,}/).forEach(b=>P.push(par("Normal",run(b.trim()))))}}
   if(M.indice&&M.indice.length){P.push(par("Heading1",run("Índice")));M.indice.forEach(x=>P.push(par("Indice",run(x.texto)+(x.n?run("\t"+x.n,{color:"666666"}):""),`<w:ind w:left="${x.nivel*360}"/>`)))}
   M.secciones.forEach(s=>{
     s.cabeceras.forEach((h,j)=>P.push(par("Heading"+(Math.min(h.nivel,2)+1),run(h.texto),s.salto&&!j?"<w:pageBreakBefore/>":"")));

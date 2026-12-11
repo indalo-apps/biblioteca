@@ -39,6 +39,7 @@ const L=[
  {g:"Lectura",k:"prog",t:"Lo leído",tipo:"n",asc:false,v:m=>m.terminado?100:(m.prog||0),d:m=>m.terminado?"":(m.prog||0)+" % leído"},
  {g:"Lectura",k:"queda",t:"Tiempo que queda",tipo:"n",asc:true,v:m=>m.terminado?null:restoLibro(m),d:m=>m.terminado?"":"Quedan "+duracion(restoLibro(m))},
  {g:"Lectura",k:"largo",t:"Longitud",tipo:"n",asc:true,v:m=>m.total||null,d:m=>m.total?"≈ "+nf(Math.max(1,Math.ceil(m.total/(m.cpp||1500))))+" páginas":""},
+ {g:"Lectura",k:"valor",t:"Mi valoración",tipo:"n",asc:false,v:m=>(m.cua&&m.cua.v)||null,d:m=>m.cua&&m.cua.v?"★".repeat(m.cua.v)+"☆".repeat(5-m.cua.v)+" · "+m.cua.v+" de 5":""},
  {g:"Lectura",k:"fin",t:"Fecha en que lo terminé",tipo:"f",asc:false,v:m=>m.terminado||null,d:m=>m.terminado?"Terminado el "+fecha(m.terminado):""},
  {g:"Lectura",k:"aband",t:"Abandonados",tipo:"f",asc:true,v:m=>empezado(m)?(m.ultimo||m.anadido||1):null,d:m=>empezado(m)&&m.ultimo?"Sin abrir "+hace(m.ultimo):""},
  {g:"Lo que has hecho",k:"marcas",t:"Subrayados y notas",tipo:"n",asc:false,v:m=>NMARC.get(m.id)||null,d:m=>{const n=NMARC.get(m.id)||0,o=NNOTA.get(m.id)||0;return n?`${n} subrayado${n===1?"":"s"}${o?` · ${o} nota${o===1?"":"s"}`:""}`:""}},
