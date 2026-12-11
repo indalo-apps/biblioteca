@@ -133,7 +133,9 @@ class Lector{
     const mx=[16,28,44][this.pref.margen]||28;
     // Abajo, al leer, el texto llega hasta justo encima del número de página. En el modo Subrayar (barra de colores a la vista)
     // la página se acorta para que la barra no tape nunca texto que se pueda subrayar (2.8.1).
-    const top=Math.max(s.t,10)+34,bot=Math.max(s.b,6)+(this.barra?112:42);
+    // Desde la 2.21.1 se mide la barra de verdad (creció en la 2.17 y tapaba la última línea en el iPhone).
+    const pie=this.barra?document.getElementById("lt-bot"):null,altoBarra=pie?pie.offsetHeight:0;
+    const top=Math.max(s.t,10)+34,bot=this.barra?Math.max(Math.max(s.b,6)+112,altoBarra+6):Math.max(s.b,6)+42;
     const disp=Math.floor(r.width-2*mx-s.l-s.r);
     // dos páginas, como en Libros del Mac o del iPad en horizontal
     const dos=!this.pref.continuo&&!!this.pref.dos&&disp>=900&&r.width>r.height*1.05;

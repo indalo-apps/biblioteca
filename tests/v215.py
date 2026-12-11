@@ -61,7 +61,7 @@ with sync_playwright() as p:
         pg.evaluate("()=>{location.hash='#leer/'+LIBROS[0].id}"); pg.wait_for_selector("#lector:not([hidden])"); pg.wait_for_timeout(700)
         # Aa
         pg.evaluate("()=>abrirTexto()"); pg.wait_for_timeout(300)
-        ok(pg.locator("#sheet details.aa-sec").count() == 2 and pg.locator("#sheet details.aa-sec[open]").count() == 0, "Aa: «Personalizar texto» y «Subrayado» empiezan cerrados")
+        ok(pg.locator("#sheet details.aa-sec").count() == 3 and pg.locator("#sheet details.aa-sec[open]").count() == 0, "Aa: «Personalizar texto», «Pantalla» (2.21) y «Subrayado» empiezan cerrados")
         ok(pg.locator("#sheet .sheet-pie").count() == 0, "Aa: sin botón «Listo» abajo, solo el aspa")
         axe(pg, "Aa")
         pg.click("#sheet details[data-sec=sub] summary"); pg.wait_for_timeout(300)

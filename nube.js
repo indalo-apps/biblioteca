@@ -13,7 +13,7 @@
 "use strict";
 const NUBE_SERVIDOR="https://biblioteca-nube.carlos-bd9.workers.dev";
 const NUBE_MAX_LIBRO=95*1024*1024;   // el servidor guarda los libros grandes en partes; Cloudflare admite peticiones de hasta 100 MB
-const NUBE={conf:store.get("bib.nube",null),corre:null,sucio:false,t:null,fusionando:false,estado:""};
+const NUBE={conf:store.get("bib.nube",null),corre:null,sucio:false,t:null,fusionando:false,estado:"",fallos:0};
 // conf = {url, token, v}  (token: SHA-256 de la clave; v: versión del servidor con la que está al día este dispositivo)
 
 function nubeConectada(){return !!(NUBE.conf&&NUBE.conf.token&&NUBE.conf.url)}
@@ -53,16 +53,19 @@ function nubeSincronizar(manual){
   if(!nubeConectada())return Promise.resolve(null);
   if(NUBE.corre)return NUBE.corre;
   clearTimeout(NUBE.t);
-  NUBE.corre=nubeVuelta(manual).finally(()=>{NUBE.corre=null;if(NUBE.sucio&&nubeConectada()){clearTimeout(NUBE.t);NUBE.t=setTimeout(()=>nubeSincronizar(),15000)}});
+  // si ha fallado, se reintenta cada vez más despacio (15 s, 30 s, 1 min… hasta 5 min) para no gastar batería sin cobertura
+  NUBE.corre=nubeVuelta(manual).finally(()=>{NUBE.corre=null;if(NUBE.sucio&&nubeConectada()){clearTimeout(NUBE.t);NUBE.t=setTimeout(()=>nubeSincronizar(),Math.min(300000,15000*Math.pow(2,NUBE.fallos)))}});
   return NUBE.corre;
 }
 async function nubeVuelta(manual){
-  const conf=NUBE.conf,cuenta={fichas:0,nuevas:0,cambiadas:0,quitar:0,fuera:0};let cambioAqui=false;
+  const conf=NUBE.conf,cuenta={fichas:0,nuevas:0,cambiadas:0,quitar:0,fuera:0};let cambioAqui=false,pend=false;
   if(!navigator.onLine){nubeAviso("Sin conexión: se sincronizará cuando vuelva.");if(manual)toast("Sin conexión");return null}
   try{
     for(let intento=0;intento<4;intento++){
       const sucio=NUBE.sucio||!!store.get("bib.nube-sucio",0)||!conf.v;
-      NUBE.sucio=false;store.set("bib.nube-sucio",0);
+      /* 2.21.1: «hay cambios sin subir» solo se apaga cuando la subida ha ido bien. Antes se apagaba aquí y, si fallaba la red
+         antes de subir, el cambio se quedaba sin subir hasta el siguiente cambio. En memoria sí se apaga, para ver si llega otro mientras tanto. */
+      pend=pend||sucio;NUBE.sucio=false;
       nubeAviso("Sincronizando…");
       let r=await nubePide("/info");if(!r.ok)throw await nubeError(r);
       const info=await r.json(),enServidor=new Set(info.libros.map(l=>l.id));
@@ -91,6 +94,7 @@ async function nubeVuelta(manual){
         if(!r.ok){NUBE.sucio=true;store.set("bib.nube-sucio",1);throw await nubeError(r)}
         v=(await r.json()).v;
       }
+      pend=false;if(!NUBE.sucio)store.set("bib.nube-sucio",0);NUBE.fallos=0;nubeFallo(null);
       conf.v=v;nubeGuarda();store.set("bib.nube-ultima",Date.now());
       nubeAviso(nubeTextoEstado());
       if(cambioAqui){await renderBiblio();if(typeof carpCambio==="function")carpCambio()}
@@ -109,10 +113,34 @@ async function nubeVuelta(manual){
     const t=e.codigo==="clave"?"La clave no es correcta: vuelve a conectar este dispositivo en Ajustes.":e.name==="AbortError"?"El servidor no responde. Se reintentará más tarde.":(e.message||"No se ha podido sincronizar.");
     nubeAviso(t);if(manual)toast(t);
     if(e.codigo==="clave"){NUBE.conf=null;nubeGuarda()}
+    if(pend){NUBE.sucio=true;store.set("bib.nube-sucio",1)}
     NUBE.sucio=NUBE.sucio||!!store.get("bib.nube-sucio",0);
+    NUBE.fallos=Math.min(NUBE.fallos+1,6);nubeFallo(e.codigo==="clave"?"clave":e.codigo==="grande"?"grande":"red",t);
     return null;
   }
 }
+/* ---------- Aviso en la biblioteca cuando la sincronización lleva tiempo fallando (2.21.1) ----------
+   Antes el fallo solo se veía en Ajustes. «bib.nube-fallo» = {t: desde cuándo falla, tipo: clave | grande | red, m: mensaje}. */
+function nubeFallo(tipo,m){
+  if(!tipo){if(store.get("bib.nube-fallo",null)){store.set("bib.nube-fallo",null);nubeAvisoBiblio()}return}
+  const f=store.get("bib.nube-fallo",null);
+  store.set("bib.nube-fallo",{t:f&&f.t?f.t:Date.now(),tipo,m:String(m||"").slice(0,200)});nubeAvisoBiblio();
+}
+function nubeAvisoBiblio(){
+  const c=document.getElementById("aviso-nube");if(!c)return;
+  const f=store.get("bib.nube-fallo",null),D=864e5;
+  // un fallo de red suelto no se avisa (se reintenta solo); la clave o el tamaño no se arreglan solos y se avisan en seguida
+  if(!f||(f.tipo==="red"&&(!nubeConectada()||Date.now()-f.t<D))){c.innerHTML="";return}
+  const dias=Math.floor((Date.now()-f.t)/D),desde=dias<=1?"desde ayer":"desde hace "+dias+" días";
+  const html=f.tipo==="clave"?[`⚠ Este dispositivo ha dejado de sincronizarse: su clave ya no vale.`,`Lo que subrayas aquí se guarda aquí, pero no llega a tus otros dispositivos. Vuelve a conectarlo en Ajustes.`,`<button class="btn" data-nb="ajustes">Abrir Ajustes</button>`]
+    :f.tipo==="grande"?[`⚠ No se puede sincronizar: tus subrayados y notas ocupan más de lo que admite tu servidor.`,`Siguen guardados en este dispositivo, pero no llegan a los demás. Guarda una copia de seguridad en Ajustes.`,`<button class="btn" data-nb="ajustes">Abrir Ajustes</button>`]
+    :[`⚠ Sin sincronizar ${desde}.`,`${esc(f.m||"No se llega a tu servidor.")} Lo que subrayas se guarda en este dispositivo y se subirá cuando vuelva a funcionar.`,`<button class="btn" data-nb="ya">Reintentar</button>`];
+  c.innerHTML=`<div class="aviso" role="note"><div><b>${html[0]}</b><br>${html[1]}</div>${html[2]}<button class="x" data-nb="x" aria-label="Ocultar este aviso">×</button></div>`;
+}
+document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-nb]");if(!b)return;
+  if(b.dataset.nb==="ajustes")abrirAjustes();
+  else if(b.dataset.nb==="ya"){b.disabled=true;await nubeSincronizar(true);nubeAvisoBiblio()}
+  else{const f=store.get("bib.nube-fallo",null);if(f&&f.tipo==="red"){f.t=Date.now();store.set("bib.nube-fallo",f)}else store.set("bib.nube-fallo",null);nubeAvisoBiblio()}});
 function nubeTextoEstado(){
   const u=store.get("bib.nube-ultima",0);if(!u)return "Conectado. Aún no se ha sincronizado.";
   const d=new Date(u),hoy=new Date().toDateString()===d.toDateString();
@@ -198,7 +226,7 @@ async function nubeAjustesAccion(x,h){
   if(x==="n-libros"){nubeVerLibros();return}
   if(x==="n-ya"){await nubeSincronizar(true);est(NUBE.estado||nubeTextoEstado());return}
   if(x==="n-salir"){
-    NUBE.conf=null;nubeGuarda();store.set("bib.nube-ultima",0);NUBE.estado="";
+    NUBE.conf=null;nubeGuarda();store.set("bib.nube-ultima",0);NUBE.estado="";nubeFallo(null);
     cerrarHoja(true);abrirAjustes();toast("Desconectado. Lo que hay en este dispositivo se queda aquí.");return}
   if(x==="n-conectar"||x==="n-nueva"){
     const clave=h.querySelector("#n-clave").value,url=h.querySelector("#n-url").value.trim();
@@ -212,7 +240,7 @@ async function nubeAjustesAccion(x,h){
       if(!r.ok){const e=await nubeError(r);
         if(e.codigo==="sin-clave"){est("Es el primer dispositivo que conectas: esta clave quedará como la de tu biblioteca. Si es la que quieres, pulsa el botón otra vez.");b.dataset.x="n-nueva";b.textContent="Sí, usar esta clave para mi biblioteca";return}
         throw e}
-      store.set("bib.nube-url",url);NUBE.conf=conf;nubeGuarda();NUBE.sucio=true;
+      store.set("bib.nube-url",url);NUBE.conf=conf;nubeGuarda();NUBE.sucio=true;NUBE.fallos=0;nubeFallo(null);
       cerrarHoja(true);abrirAjustes();await nubeSincronizar(true);
       const e2=document.getElementById("n-est");if(e2)e2.textContent=NUBE.estado;
     }catch(e){est(e.codigo==="clave"?"Esa clave no es la de tu biblioteca. Usa la misma que pusiste en tu primer dispositivo.":e.name==="AbortError"||e instanceof TypeError?"No se llega al servidor. Comprueba la conexión y la dirección.":e.message)}
@@ -222,6 +250,7 @@ async function nubeAjustesAccion(x,h){
 
 /* ---------- Cuándo se sincroniza ---------- */
 if(nubeConectada())setTimeout(()=>nubeSincronizar(),1500);
+nubeAvisoBiblio();
 document.addEventListener("visibilitychange",()=>{
   if(!nubeConectada())return;
   if(document.visibilityState==="visible"){if(Date.now()-store.get("bib.nube-ultima",0)>20000)nubeSincronizar()}

@@ -1,0 +1,32 @@
+# Pasa todas las pruebas en cada PR y en cada cambio de main (2.21.1).
+name: Pruebas
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      # Las pruebas miden si los textos caben: se usa Inter (parecida a la letra del iPhone) como letra del sistema, igual que al probar en local
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-inter
+          mkdir -p ~/.config/fontconfig
+          printf '%s\n' '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig>' '<alias binding="strong"><family>system-ui</family><prefer><family>Inter</family></prefer></alias>' '<alias binding="strong"><family>sans-serif</family><prefer><family>Inter</family></prefer></alias>' '</fontconfig>' > ~/.config/fontconfig/fonts.conf
+          fc-cache -f && fc-match system-ui
+      - run: pip install playwright pillow && python -m playwright install --with-deps chromium
+      - run: npm install --no-save --prefix /tmp/axe axe-core
+      - run: npm ci
+        working-directory: servidor
+      - run: AXE=/tmp/axe/node_modules/axe-core/axe.min.js bash tests/todas.sh
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: registros, path: /tmp/prueba_*.log }
