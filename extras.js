@@ -199,7 +199,12 @@ async function migraLetra(r){
     const P=PREF.lector;if(P.fuente===r.id){P.fuente=id;P.fuenteN=c.familia;P.fuenteT=Date.now();guardaPref()}}
   return n;
 }
+// 2.25: Literata va dentro de la app; se cargan sus cuatro caras antes de maquetar si es la elegida, y si se elige luego,
+// se vuelve a maquetar en cuanto llegan (para que las páginas se cuenten con su medida y no con la de Georgia)
+const LITERATA=Promise.all(["400 16px","italic 400 16px","700 16px","italic 700 16px"].map(f=>document.fonts.load(f+' "Literata App"'))).catch(()=>[]);
+LITERATA.then(()=>{if(PREF.lector.fuente==="literata"&&L&&lector)aplicaPrefLector(true)});
 LETRAS.listas=(async()=>{
+  if(PREF.lector.fuente==="literata")await LITERATA;
   const l=[];for(const r of await LETRAS.todas())l.push(await migraLetra(r));
   const porId=new Map();for(const r of l){const y=porId.get(r.id);if(y){for(const c of r.caras)if(!y.caras.some(x=>x.peso===c.peso&&x.estilo===c.estilo))y.caras.push(c)}else porId.set(r.id,r)}
   for(const r of porId.values()){try{await cargaLetra(r)}catch(e){}}
