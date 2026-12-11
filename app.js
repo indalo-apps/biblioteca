@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.30.1",["🖍 El subrayado sale al momento al soltar el dedo, sin esperar a que se guarde.","🔎 Registro de parones: si la app se queda parada unos segundos, se apunta cuánto y qué estaba haciendo. Está en Ajustes › Acerca de y versión, con un botón para copiarlo. Solo se guarda en este dispositivo."]],
   ["2.30",["🖍 El subrayado ya no se queda con la coma, el punto y coma ni los dos puntos del final: si arrastras hasta «…de la tarde,», se subraya «…de la tarde». El punto, la interrogación y la exclamación se quedan, porque cierran la frase. Los subrayados que ya tenías no cambian."]],
   ["2.29",["⏩ Saltar de capítulo: mientras lees, a los lados del número de página hay dos flechas. » va al capítulo siguiente; « vuelve al principio del capítulo en el que estás y, si ya estás al principio, al anterior. Después de saltar sale «Volver a donde estaba».","Si prefieres la página sin nada, quítalas en Aa › Pantalla › «Flechas para saltar de capítulo»."]],
   ["2.28",["📓 Notas del libro y valoración: en la hoja de cada libro (y en el lector, en Resaltados y notas › «···») puedes apuntar lo que quieras del libro entero, sin atarlo a un subrayado, y ponerle de 1 a 5 estrellas. Van en el resumen, en la copia y en tus otros dispositivos.","🏁 Ficha de cierre: al terminar un libro, el aviso trae un botón para valorarlo, escribir la idea general, cambiar la fecha en que lo terminaste y dejar tus notas. En «Ordenar y ver» hay un orden nuevo: «Mi valoración».","❝ Copiar cita con su referencia: en Ajustes › «Al copiar una cita» eliges entre referencia corta (título, autor y página), completa (autor por apellido, título, editorial, año, capítulo y página) o solo el texto. El botón de cada subrayado ahora es «Copiar cita»."]],
@@ -1028,8 +1029,10 @@ async function aplicarMarca(cap,ini,fin,color,o={}){
   const vieja=(MARC.get(cap)||[]).map(m=>({...m}));
   if(color&&lector.cap===cap)fin=lector.sinPuntFinal(ini,fin);   // 2.30: sin coma, punto y coma ni dos puntos al final
   const nueva=fusionar(vieja,L.id,cap,ini,fin,color,(a,b)=>lector.sacar(a,b),(a,b)=>lector.recortar(a,b));
-  try{await fijarMarcas(cap,nueva)}catch(e){toast("No se ha podido guardar el subrayado");return null}
+  // 2.30.1: se pinta al momento, sin esperar a la base de datos (en Safari puede tardar si está ocupada); si no se guarda, se quita
+  const guarda=fijarMarcas(cap,nueva);
   if(lector.cap===cap)lector.setMarcas(nueva);
+  try{await guarda}catch(e){MARC.set(cap,vieja);pintaMapa();if(lector.cap===cap)lector.setMarcas(vieja);toast("No se ha podido guardar el subrayado");return null}
   const parte={cap,vieja};
   if(o.silencio)return parte;
   const todas=[...(o.antes||[]),parte];
@@ -1312,10 +1315,12 @@ function abrirAjustes(){
     <h3>Aviso</h3>
     <p class="hint">Esta app es una ayuda de lectura y puede contener errores. Si vas a citar un texto, comprueba la cita en el libro original. Solo abre EPUB sin protección (sin DRM).</p>
     <h3>Versión</h3>
-    <div class="fila"><button class="btn" data-x="buscar"><span data-i="actualizar"></span>Buscar actualizaciones</button><button class="btn" data-x="novedades">Ver novedades</button></div><p class="hint" id="a-act" role="status">Se actualiza sola cuando hay una versión nueva.</p>`),
+    <div class="fila"><button class="btn" data-x="buscar"><span data-i="actualizar"></span>Buscar actualizaciones</button><button class="btn" data-x="novedades">Ver novedades</button></div><p class="hint" id="a-act" role="status">Se actualiza sola cuando hay una versión nueva.</p>
+    ${typeof diagAjustesHTML==="function"?diagAjustesHTML():""}`),
     `<button class="btn primario block" data-cerrar="1">Cerrar</button>`);
   if(typeof alAbrirEnlaza==="function")alAbrirEnlaza(h);
   citaEnlaza(h);
+  if(typeof diagEnlaza==="function")diagEnlaza(h);
   h.addEventListener("click",async e=>{
     const b=e.target.closest("button,label");if(!b||b.dataset.alabrir)return;
     if(b.dataset.tema){PREF.tema=b.dataset.tema;guardaPref();aplicaTema();h.querySelectorAll("[data-tema]").forEach(x=>x.setAttribute("aria-pressed",x===b));return}
