@@ -42,4 +42,23 @@ ok(gb.length===g.length&&gb[20*1024*1024]===g[20*1024*1024]&&gb[45*1024*1024]===
 r=await fetch(B+"/libro/abcdef0123456789abcdef01",{method:"DELETE",headers:H(tk)});r=await fetch(B+"/libro/abcdef0123456789abcdef01",{headers:H(tk)});ok(r.status===404,"borra el libro grande");
 r=await fetch(B+"/libro/abcdef0123456789abcdef01",{method:"PUT",headers:H(tk,{"Content-Length":String(96*1024*1024)}),body:new Uint8Array(10)}).catch(()=>({status:413}));ok(r.status===413||r.status===400,"más de 95 MB: no");
 r=await fetch(B+"/info",{method:"OPTIONS",headers:{Origin:"https://indalo-apps.github.io","Access-Control-Request-Method":"GET"}});ok(r.status===204&&/X-Nueva/.test(r.headers.get("access-control-allow-headers")),"preflight");
+// 2.22: límite de intentos por IP y cambio de clave
+{const ipA={"CF-Connecting-IP":"203.0.113.7"},ipB={"CF-Connecting-IP":"203.0.113.8"};
+ for(let i=0;i<10;i++){r=await fetch(B+"/info",{headers:H(mala,ipA)});await r.text()}
+ ok(r.status===401,"diez claves equivocadas seguidas: 401 cada una");
+ r=await fetch(B+"/info",{headers:H(mala,ipA)});j=await r.json();ok(r.status===429&&j.error==="demasiados"&&+r.headers.get("retry-after")>0,"la undécima: 429, sin mirar la clave, con Retry-After");
+ r=await fetch(B+"/info",{headers:H(tk,ipA)});ok(r.status===429,"bloqueada, esa IP no entra ni con la clave buena (no se puede saber si acierta)");
+ r=await fetch(B+"/info",{headers:H(tk,ipB)});ok(r.status===200,"otra IP con la clave buena entra");
+ for(let i=0;i<5;i++){r=await fetch(B+"/info",{headers:H(mala,ipB)});await r.text()}
+ r=await fetch(B+"/info",{headers:H(tk,ipB)});ok(r.status===200,"tras unos fallos, la clave buena entra");
+ for(let i=0;i<9;i++){r=await fetch(B+"/info",{headers:H(mala,ipB)});await r.text()}
+ r=await fetch(B+"/info",{headers:H(tk,ipB)});ok(r.status===200,"y la cuenta vuelve a cero (otros nueve fallos no la bloquean)");
+ const tk2=await sha("biblioteca·una frase bastante larga");
+ r=await fetch(B+"/clave",{method:"PUT",headers:H(mala,ipB),body:JSON.stringify({nuevo:tk2})});ok(r.status===401,"cambiar la clave pide la de ahora");
+ r=await fetch(B+"/clave",{method:"PUT",headers:H(tk),body:JSON.stringify({nuevo:"corta"})});ok(r.status===400,"la clave nueva tiene que ser una huella válida");
+ r=await fetch(B+"/clave",{method:"PUT",headers:H(tk),body:JSON.stringify({nuevo:tk2})});ok(r.status===200,"cambia la clave");
+ r=await fetch(B+"/info",{headers:H(tk)});ok(r.status===401&&(await r.json()).error==="clave","la clave vieja ya no entra");
+ r=await fetch(B+"/estado",{headers:H(tk2)});ok(r.headers.get("x-version")==="40","la nueva entra y el estado sigue ahí");
+ r=await fetch(B+"/clave",{method:"PUT",headers:H(tk2),body:JSON.stringify({nuevo:tk})});ok(r.status===200,"se vuelve a la de antes");
+ r=await fetch(B+"/info",{method:"OPTIONS",headers:{Origin:"http://localhost:8123","Access-Control-Request-Method":"PUT"}});ok(/PUT/.test(r.headers.get("access-control-allow-methods")),"preflight de PUT");}
 console.log(f?`FALLAN ${f} de ${n}`:`Todo bien (${n})`);process.exit(f?1:0);

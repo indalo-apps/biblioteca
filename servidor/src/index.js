@@ -13,6 +13,10 @@
 //
 // La clave nunca llega tal cual: la app envía SHA-256 de la clave y aquí se guarda SHA-256 de eso.
 // El primer dispositivo que se conecta (con «X-Nueva: 1») deja puesta la clave de la biblioteca.
+//
+// Intentos (2.23): la dirección del servidor es pública, así que se cuentan las claves equivocadas por dirección IP.
+// Tras MAX_FALLOS seguidos en VENTANA, esa IP no puede probar más durante BLOQUEO (429), sin mirar siquiera si la
+// clave vale. Una clave buena borra la cuenta de esa IP. Cambiar la clave: PUT /clave con la clave vieja y {nuevo}.
 
 const ORIGENES = ["https://indalo-apps.github.io"];
 const MAX_ESTADO = 1_900_000;          // D1 admite filas de hasta 2 MB
@@ -20,12 +24,14 @@ const PARTE = 20 * 1024 * 1024;        // KV admite valores de hasta 25 MiB: los
 const MAX_LIBRO = 95 * 1024 * 1024;    // Cloudflare (plan gratuito) admite peticiones de hasta 100 MB
 const HIST_ULTIMAS = 30, HIST_DIAS = 60, DIA = 86_400_000, HORA_ES = 3_600_000;   // los días se cuentan en hora de España (invierno)
 const ID_LIBRO = /^([0-9a-f]{24}|f[0-9a-f]{2,30})$/;
+const MAX_FALLOS = 10, VENTANA = 15 * 60_000, BLOQUEO = 15 * 60_000;
 
 const TABLAS = [
   "CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS estado (id INTEGER PRIMARY KEY CHECK (id = 1), v INTEGER NOT NULL, datos BLOB NOT NULL, fecha INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS historial (v INTEGER PRIMARY KEY, datos BLOB NOT NULL, fecha INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS libros (id TEXT PRIMARY KEY, tam INTEGER NOT NULL, fecha INTEGER NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS intentos (ip TEXT PRIMARY KEY, n INTEGER NOT NULL, desde INTEGER NOT NULL)",
 ];
 let preparado = false;
 async function prepara(env) {
@@ -65,6 +71,12 @@ function iguales(a, b) {
 async function compruebaClave(req, env) {
   const t = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   if (!/^[0-9a-f]{64}$/.test(t)) return error(401, "clave", "Falta la clave.");
+  const ip = req.headers.get("CF-Connecting-IP") || "local", ahora = Date.now();
+  const cuenta = await env.DB.prepare("SELECT n, desde FROM intentos WHERE ip = ?").bind(ip).first();
+  if (cuenta && cuenta.n >= MAX_FALLOS && ahora - cuenta.desde < BLOQUEO) {
+    const min = Math.max(1, Math.ceil((BLOQUEO - (ahora - cuenta.desde)) / 60_000));
+    return json({ error: "demasiados", texto: `Demasiados intentos con una clave equivocada. Espera ${min} minuto${min === 1 ? "" : "s"} y vuelve a probar.` }, 429, { "Retry-After": String(min * 60) });
+  }
   const h = await sha256("biblioteca-servidor:" + t);
   let fila = await env.DB.prepare("SELECT v FROM config WHERE k = 'clave'").first();
   if (!fila) {
@@ -72,7 +84,17 @@ async function compruebaClave(req, env) {
     await env.DB.prepare("INSERT OR IGNORE INTO config (k, v) VALUES ('clave', ?)").bind(h).run();
     fila = await env.DB.prepare("SELECT v FROM config WHERE k = 'clave'").first();
   }
-  return iguales(fila.v, h) ? null : error(401, "clave", "La clave no es correcta.");
+  if (iguales(fila.v, h)) {
+    if (cuenta) await env.DB.prepare("DELETE FROM intentos WHERE ip = ?").bind(ip).run();
+    return null;
+  }
+  // clave equivocada: se apunta (la cuenta empieza de nuevo si la anterior es vieja) y se limpian las cuentas de hace más de un día
+  const nueva = cuenta && ahora - cuenta.desde < VENTANA;
+  await env.DB.batch([
+    env.DB.prepare("INSERT OR REPLACE INTO intentos (ip, n, desde) VALUES (?, ?, ?)").bind(ip, nueva ? cuenta.n + 1 : 1, nueva ? cuenta.desde : ahora),
+    env.DB.prepare("DELETE FROM intentos WHERE desde < ?").bind(ahora - DIA),
+  ]);
+  return error(401, "clave", "La clave no es correcta.");
 }
 
 async function atiende(req, env) {
@@ -118,6 +140,15 @@ async function atiende(req, env) {
         AND v NOT IN (SELECT MAX(v) FROM historial WHERE fecha > ? GROUP BY (fecha + ${HORA_ES}) / ${DIA})`).bind(ahora - HIST_DIAS * DIA),
     ]);
     return json({ v: v + 1, fecha: ahora });
+  }
+
+  // Cambiar la clave (2.23): con la clave de ahora se pone otra; los demás dispositivos tendrán que volver a conectarse
+  if (ruta === "/clave" && req.method === "PUT") {
+    let j = null;
+    try { j = await req.json(); } catch (e) {}
+    if (!j || !/^[0-9a-f]{64}$/.test(j.nuevo || "")) return error(400, "nuevo", "Falta la clave nueva.");
+    await env.DB.prepare("UPDATE config SET v = ? WHERE k = 'clave'").bind(await sha256("biblioteca-servidor:" + j.nuevo)).run();
+    return json({ ok: true });
   }
 
   // Historial: lista de versiones guardadas (la más nueva primero) y cada una entera
