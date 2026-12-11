@@ -127,6 +127,8 @@ async function carpEscribir(){
       hechos[l.id]={f:base,k:firma,t:Date.now()};n++;
     }
     store.set("bib.carp-sub",hechos);store.set("bib.carp-ultima",Date.now());
+    // 2.26: cuenta como copia de seguridad, también en los otros dispositivos (va en la sincronización; se apunta como mucho cada 6 horas para no subir sin necesidad)
+    if(Date.now()-store.get("bib.copia-carp",0)>6*36e5){store.set("bib.copia-carp",Date.now());if(typeof renderBiblio==="function")renderBiblio();if(typeof nubeCambio==="function")nubeCambio()}
     return n;
   })().catch(()=>0).finally(()=>{CARP.escribiendo=null});
   return CARP.escribiendo;
