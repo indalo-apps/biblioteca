@@ -10,6 +10,7 @@
   if(!(+P.atenua>=0&&+P.atenua<=.8))P.atenua=0;     // más oscuro que el brillo mínimo (0 = nada)
   if(P.calido===undefined)P.calido=false;          // tono cálido en esa capa
   if(P.hora===undefined)P.hora=false;              // hora discreta con las barras escondidas
+  if(P.flechasCap===undefined)P.flechasCap=true;   // 2.29: flechas « » para saltar de capítulo, junto al número de página
   if(!PREF.alAbrir)PREF.alAbrir="biblioteca";      // al abrir la app: «biblioteca» o «libro» (el último)
 })();
 
@@ -290,7 +291,9 @@ function pantallaAaHTML(){
     <div class="aa-int"><span class="hint" aria-hidden="true">Nada</span><input type="range" id="aa-aten" min="0" max="70" step="5" value="${v}" aria-labelledby="aa-at" aria-valuetext="${v?v+" % más oscuro":"Sin oscurecer"}"><span class="hint" aria-hidden="true">Mucho</span></div>
     <label class="cita-f aa-neg"><input type="checkbox" id="aa-cal" ${P.calido?"checked":""}> Tono cálido (menos luz azul)</label>
     <label class="cita-f aa-neg"><input type="checkbox" id="aa-hora" ${P.hora?"checked":""} aria-describedby="aa-hora-h"> Ver la hora</label>
-    <p class="hint" id="aa-hora-h">Pequeña, en una esquina, solo mientras las barras están escondidas.</p>`;
+    <p class="hint" id="aa-hora-h">Pequeña, en una esquina, solo mientras las barras están escondidas.</p>
+    <label class="cita-f aa-neg"><input type="checkbox" id="aa-capnav" ${P.flechasCap!==false?"checked":""} aria-describedby="aa-capnav-h"> Flechas para saltar de capítulo</label>
+    <p class="hint" id="aa-capnav-h">« y » a los lados del número de página. « vuelve al principio del capítulo y, si ya estás ahí, al anterior.</p>`;
 }
 function pantallaAaEnlaza(h){
   const P=PREF.lector,g=()=>{guardaPref();pintaPantalla()};
@@ -298,6 +301,7 @@ function pantallaAaEnlaza(h){
   const r=h.querySelector("#aa-aten");if(r)r.addEventListener("input",()=>{P.atenua=+r.value/100;r.setAttribute("aria-valuetext",+r.value?r.value+" % más oscuro":"Sin oscurecer");g()});
   const c=h.querySelector("#aa-cal");if(c)c.addEventListener("change",()=>{P.calido=c.checked;g()});
   const o=h.querySelector("#aa-hora");if(o)o.addEventListener("change",()=>{P.hora=o.checked;g()});
+  const cn=h.querySelector("#aa-capnav");if(cn)cn.addEventListener("change",()=>{P.flechasCap=cn.checked;guardaPref();pintaCapNav()});
 }
 
 /* ---------- abrir directamente donde ibas ---------- */
