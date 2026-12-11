@@ -62,6 +62,8 @@ with sync_playwright() as p:
         pg.evaluate("()=>{const c=capitulosNav()[2];return irA(c.cap,c.off,true)}"); pg.wait_for_timeout(500); pg.evaluate("async()=>{await lector.sig()}"); pg.wait_for_timeout(700)
         cab = pg.evaluate("()=>{const t=document.querySelector('#lt-run-bot');return [t.scrollWidth,t.clientWidth,t.textContent]}")
         ok(cab[0] <= cab[1] + 1, f"el texto de abajo cabe sin cortarse con las flechas ({cab})")
+        orden = pg.evaluate("()=>{const t=[...document.querySelectorAll('#lector button,#lector input')];return [t.indexOf(document.querySelector('#lt-capant')),t.indexOf(document.querySelector('#lt-top button'))]}")
+        ok(orden[0] > orden[1], f"las flechas van detrás de las barras al tabular ({orden})")
         if os.path.exists(AXE):
             pg.add_script_tag(path=AXE); v = pg.evaluate(AXEJS); ok(not v, f"axe sin avisos en el lector {v}")
         # ajuste en Aa

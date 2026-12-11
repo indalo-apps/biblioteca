@@ -2,7 +2,7 @@
 // Service worker de Biblioteca: permite usarla sin conexión.
 // CACHE y PRECACHE los escribe «node herramientas/sellar.js» a partir del contenido de los archivos:
 // al cambiar algo cambia el nombre de la caché y se borra la anterior.
-const CACHE = "biblioteca-2.29-ca943472";
+const CACHE = "biblioteca-2.29-35b99320";
 const PRECACHE = ["./","index.html","app.css?r=9be2766c","jszip.min.js?r=9be2766c","epub.js?r=9be2766c","lector.js?r=9be2766c","resumen.js?r=9be2766c","orden.js?r=9be2766c","seguridad.js?r=9be2766c","organizar.js?r=9be2766c","explorar.js?r=9be2766c","datos.js?r=9be2766c","cuaderno.js?r=9be2766c","saltocap.js?r=9be2766c","app.js?r=9be2766c","tarjeta.js?r=9be2766c","notas.js?r=9be2766c","paneles.js?r=9be2766c","extras.js?r=9be2766c","ajustes.js?r=9be2766c","inicio.js?r=9be2766c","vocab.js?r=9be2766c","nube.js?r=9be2766c","carpeta.js?r=9be2766c","manifest.webmanifest","apple-touch-icon.png","icon-192.png","icon-512.png","icon-152.png","icon-167.png","icon-maskable-512.png","favicon-32.png","letras/Literata-Regular.woff2","letras/Literata-Italic.woff2","letras/Literata-Bold.woff2","letras/Literata-BoldItalic.woff2"];
 const CRITICOS = n => n === "./" || n === "index.html" || /\?r=/.test(n);
 
