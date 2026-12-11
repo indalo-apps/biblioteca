@@ -10,7 +10,7 @@ set -u
 cd "$(dirname "$0")/.."
 export AXE="${AXE:-node_modules/axe-core/axe.min.js}"
 SIN="prueba v219 v220 v221 v2211 v222 v223 organizar fusion orden recuperar v214 v215 subrayado continuo estilo safari paginas tamano ubicacion portadas margen guiones alineacion carpeta"
-CON="nube seguridad sinarchivo limpieza"
+CON="nube seguridad sinarchivo limpieza v224"
 elige(){ local f="" t; for t in $1; do [[ "$PEDIDAS" == *" $t "* ]] && f="$f $t"; done; echo "$f"; }
 if [ $# -gt 0 ]; then PEDIDAS=" $* "; SIN=$(elige "$SIN"); CON=$(elige "$CON"); fi
 # v222 (letras con varias caras) necesita archivos de letra que no van en el repositorio: solo se pasa con LETRAS=carpeta
@@ -32,9 +32,14 @@ una(){ timeout 420 python3 "tests/$1.py" > "/tmp/prueba_$1.log" 2>&1; }
 pasa(){ echo "=== $1"; if una "$1" || { echo "    falla a la primera; se repite"; cp "/tmp/prueba_$1.log" "/tmp/prueba_$1.primera.log"; una "$1"; }; then echo "    bien ($(grep -c '✓' /tmp/prueba_$1.log) comprobaciones)"; else echo "    FALLA"; grep '✗' "/tmp/prueba_$1.log" | head -8; tail -4 "/tmp/prueba_$1.log"; FALLAN="$FALLAN $1"; fi; }
 for t in $SIN; do pasa "$t"; done
 if [ -n "$CON" ] && curl -s -m 2 http://127.0.0.1:8787/ >/dev/null; then echo "Ya hay un servidor en el puerto 8787: páralo antes (las pruebas necesitan uno vacío)."; exit 1; fi
+# con servidor: cada pasada (también la repetición) con un servidor local vacío
 for t in $CON; do
-  if arranca "$(mktemp -d)" "$t"; then pasa "$t"; else FALLAN="$FALLAN $t"; fi
-  para
+  echo "=== $t"; bien=""
+  for vez in 1 2; do
+    if arranca "$(mktemp -d)" "$t" && una "$t"; then bien=1; para; break; fi
+    para; [ $vez = 1 ] && { echo "    falla a la primera; se repite con otro servidor vacío"; cp "/tmp/prueba_$t.log" "/tmp/prueba_$t.primera.log"; }
+  done
+  if [ -n "$bien" ]; then echo "    bien ($(grep -c '✓' /tmp/prueba_$t.log) comprobaciones)"; else echo "    FALLA"; grep '✗' "/tmp/prueba_$t.log" | head -8; tail -4 "/tmp/prueba_$t.log"; FALLAN="$FALLAN $t"; fi
 done
 if [ -n "$CON" ]; then
   arranca "$(mktemp -d)" srv

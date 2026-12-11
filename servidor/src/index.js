@@ -11,6 +11,21 @@
 //     guarda en partes de 20 MiB: «id» (primera parte, con {partes, tam} en los metadatos), «id#1», «id#2»…
 // La fusión la hace la app (la misma de «Recuperar o fusionar una copia»); el servidor solo guarda.
 //
+// Partes (2.24): el estado de un solo documento tenía un tope (1,9 MB comprimido, el máximo de una fila de D1) y se subía entero
+// en cada cambio. Ahora la app lo parte en unos 30 paquetes fijos: «base» (ajustes, colecciones, borrados…), «vocab», «d:xx»
+// (fichas y subrayados de los libros que caen en ese paquete según su id) e «i:x» (índices de los libros). Cada paquete va
+// comprimido por la app y aquí se guarda tal cual, sin abrirlo (el plan gratuito de Cloudflare da muy poco tiempo de cálculo
+// y unas 50 consultas por petición). Solo se suben los paquetes que han cambiado.
+//   · tabla «versiones»: cada versión del estado partido (v, fecha); se quedan las 30 últimas y la última de cada día durante
+//     60 días (como el historial de antes). La más alta es la de ahora.
+//   · tabla «partes»: cada paquete con la versión en que se escribió (k, pv, datos; datos NULL = paquete quitado). El valor
+//     de un paquete en la versión N es su fila con el mayor pv ≤ N. Se borran las filas que ya no hacen falta para ninguna
+//     versión que se conserva.
+//   · config «partes»: existe desde que el primer dispositivo con la 2.24 pasó el estado de antes a partes. Desde entonces,
+//     PUT /estado (dispositivos sin actualizar) responde 410: tienen que actualizar la app. El estado y el historial de antes
+//     se quedan como estaban (se pueden seguir viendo en «Recuperar lo perdido»).
+// Paquetes en una petición o respuesta: 4 bytes (longitud de la cabecera) + cabecera JSON + los paquetes seguidos.
+//
 // La clave nunca llega tal cual: la app envía SHA-256 de la clave y aquí se guarda SHA-256 de eso.
 // El primer dispositivo que se conecta (con «X-Nueva: 1») deja puesta la clave de la biblioteca.
 //
@@ -25,6 +40,8 @@ const MAX_LIBRO = 95 * 1024 * 1024;    // Cloudflare (plan gratuito) admite peti
 const HIST_ULTIMAS = 30, HIST_DIAS = 60, DIA = 86_400_000, HORA_ES = 3_600_000;   // los días se cuentan en hora de España (invierno)
 const ID_LIBRO = /^([0-9a-f]{24}|f[0-9a-f]{2,30})$/;
 const MAX_FALLOS = 10, VENTANA = 15 * 60_000, BLOQUEO = 15 * 60_000;
+const MAX_PARTE = 1_900_000, MAX_PARTES = 32;      // cada paquete cabe en una fila de D1; como mucho 32 en una petición
+const CLAVE_PARTE = /^(base|vocab|[di]:[0-9a-f]{1,2})$/;
 
 const TABLAS = [
   "CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT NOT NULL)",
@@ -32,6 +49,8 @@ const TABLAS = [
   "CREATE TABLE IF NOT EXISTS historial (v INTEGER PRIMARY KEY, datos BLOB NOT NULL, fecha INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS libros (id TEXT PRIMARY KEY, tam INTEGER NOT NULL, fecha INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS intentos (ip TEXT PRIMARY KEY, n INTEGER NOT NULL, desde INTEGER NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS versiones (v INTEGER PRIMARY KEY, fecha INTEGER NOT NULL, t TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS partes (k TEXT NOT NULL, pv INTEGER NOT NULL, datos BLOB, PRIMARY KEY (k, pv))",
 ];
 let preparado = false;
 async function prepara(env) {
@@ -48,7 +67,7 @@ function cabecerasCors(req) {
     "Access-Control-Allow-Origin": o,
     "Access-Control-Allow-Methods": "GET, PUT, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Nueva",
-    "Access-Control-Expose-Headers": "X-Version",
+    "Access-Control-Expose-Headers": "X-Version, X-Formato",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin",
   };
@@ -56,6 +75,38 @@ function cabecerasCors(req) {
 const json = (obj, estado = 200, extra = {}) =>
   new Response(JSON.stringify(obj), { status: estado, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...extra } });
 const error = (estado, codigo, texto) => json({ error: codigo, texto }, estado);
+
+// paquetes: [4 bytes: largo de la cabecera][cabecera JSON][paquete 1][paquete 2]…
+function empaqueta(cab, trozos) {
+  const c = new TextEncoder().encode(JSON.stringify(cab)), total = 4 + c.length + trozos.reduce((s, t) => s + t.byteLength, 0);
+  const o = new Uint8Array(total), dv = new DataView(o.buffer);
+  dv.setUint32(0, c.length); o.set(c, 4);
+  let p = 4 + c.length; for (const t of trozos) { o.set(t, p); p += t.byteLength; }
+  return o;
+}
+function desempaqueta(buf) {
+  const u = new Uint8Array(buf);
+  if (u.length < 4) return null;
+  const n = new DataView(u.buffer, u.byteOffset).getUint32(0);
+  if (n > 200_000 || 4 + n > u.length) return null;
+  let cab; try { cab = JSON.parse(new TextDecoder().decode(u.subarray(4, 4 + n))); } catch (e) { return null; }
+  return { cab, cuerpo: u.subarray(4 + n) };
+}
+const bytes = d => d instanceof ArrayBuffer ? new Uint8Array(d) : d instanceof Uint8Array ? d : new Uint8Array(d);
+// filas de los paquetes como estaban en la versión «hasta» (con pv > «desde»; con los quitados si se pide)
+async function partesEn(env, hasta, desde, conQuitados) {
+  const { results } = await env.DB.prepare(
+    `SELECT k, pv, datos FROM partes p WHERE pv = (SELECT MAX(pv) FROM partes q WHERE q.k = p.k AND q.pv <= ?1) AND pv > ?2 ${conQuitados ? "" : "AND datos IS NOT NULL"} ORDER BY k`)
+    .bind(hasta, desde).all();
+  return results;
+}
+function respuestaPartes(v, completo, filas) {
+  const trozos = [], partes = [];
+  for (const f of filas) { if (f.datos === null) partes.push({ k: f.k, n: -1 }); else { const b = bytes(f.datos); partes.push({ k: f.k, n: b.byteLength }); trozos.push(b); } }
+  return new Response(empaqueta({ v, completo, partes }, trozos), {
+    headers: { "Content-Type": "application/octet-stream", "X-Version": String(v), "X-Formato": "partes", "Cache-Control": "no-store" },
+  });
+}
 
 async function sha256(texto) {
   const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(texto));
@@ -105,9 +156,82 @@ async function atiende(req, env) {
   if (mal) return mal;
 
   if (ruta === "/info" && req.method === "GET") {
-    const e = await env.DB.prepare("SELECT v, fecha FROM estado WHERE id = 1").first();
+    const e = await env.DB.prepare(`SELECT (SELECT v FROM estado WHERE id = 1) AS v, (SELECT fecha FROM estado WHERE id = 1) AS fecha,
+      (SELECT MAX(v) FROM versiones) AS pv, (SELECT v FROM config WHERE k = 'partes') AS partes`).first();
     const { results } = await env.DB.prepare("SELECT id, tam FROM libros ORDER BY fecha").all();
-    return json({ v: e ? e.v : 0, fecha: e ? e.fecha : 0, libros: results });
+    // v y fecha: el estado de un solo documento (dispositivos de antes de la 2.24); pv: la versión del estado partido
+    return json({ v: e.v || 0, fecha: e.fecha || 0, libros: results, partes: e.partes !== null, pv: e.pv || 0 });
+  }
+
+  // Estado partido (2.24): los paquetes que han cambiado desde la versión «desde» (todos si desde=0 o es muy vieja)
+  if (ruta === "/partes" && req.method === "GET") {
+    const e = await env.DB.prepare(`SELECT (SELECT MAX(v) FROM versiones) AS cv, (SELECT MIN(v) FROM versiones) AS minv,
+      (SELECT v FROM config WHERE k = 'partes') AS partes`).first();
+    if (e.partes === null) return error(404, "sin-partes", "El servidor aún no tiene el estado partido.");
+    const desde = Number(url.searchParams.get("desde")) || 0, cv = e.cv || 0;
+    const completo = !(desde > 0 && desde >= (e.minv || 0) && desde <= cv);
+    if (!completo && desde === cv) return respuestaPartes(cv, false, []);
+    return respuestaPartes(cv, completo, await partesEn(env, cv, completo ? 0 : desde, !completo));
+  }
+
+  if (ruta === "/partes" && req.method === "PUT") {
+    const v = Number(url.searchParams.get("v")), legado = url.searchParams.get("legado");
+    if (!Number.isInteger(v) || v < 0) return error(400, "version", "Falta la versión.");
+    const p = desempaqueta(await req.arrayBuffer());
+    if (!p || !Array.isArray(p.cab.poner) || !Array.isArray(p.cab.quitar)) return error(400, "formato", "Los paquetes no se entienden.");
+    const { poner, quitar } = p.cab;
+    if (!poner.length && !quitar.length) return error(400, "vacio", "No llega nada.");
+    if (poner.length + quitar.length > MAX_PARTES) return error(400, "muchas", "Demasiados paquetes de una vez.");
+    const claves = new Set();
+    for (const x of poner) {
+      if (!x || !CLAVE_PARTE.test(x.k) || !Number.isInteger(x.n) || x.n <= 0 || claves.has(x.k)) return error(400, "formato", "Un paquete no es válido.");
+      if (x.n > MAX_PARTE) return error(413, "grande", "Un paquete de tus subrayados y notas ocupa demasiado para guardarlo.");
+      claves.add(x.k);
+    }
+    for (const k of quitar) if (!CLAVE_PARTE.test(k) || claves.has(k)) return error(400, "formato", "Un paquete no es válido.");
+    if (poner.reduce((s, x) => s + x.n, 0) !== p.cuerpo.byteLength) return error(400, "formato", "Los paquetes no ocupan lo que dicen.");
+    const ahora = Date.now(), t = crypto.randomUUID();
+    let nv, primero;
+    if (legado !== null) {
+      // el primer dispositivo con la 2.24 pasa el estado de antes a partes: solo si nadie lo ha hecho ya y el estado de antes sigue en la versión que leyó
+      const l = Number(legado);
+      if (!Number.isInteger(l) || l < 0 || v !== 0) return error(400, "version", "Versión de antes no válida.");
+      nv = l + 1;
+      primero = [
+        env.DB.prepare(`INSERT INTO versiones (v, fecha, t) SELECT ?1, ?2, ?3 WHERE NOT EXISTS (SELECT 1 FROM config WHERE k = 'partes')
+          AND COALESCE((SELECT v FROM estado WHERE id = 1), 0) = ?4 AND NOT EXISTS (SELECT 1 FROM versiones)`).bind(nv, ahora, t, l),
+        env.DB.prepare(`INSERT INTO config (k, v) SELECT 'partes', ?1 WHERE EXISTS (SELECT 1 FROM versiones WHERE v = ?2 AND t = ?3)`).bind(String(l), nv, t),
+      ];
+    } else {
+      nv = v + 1;
+      primero = [env.DB.prepare(`INSERT INTO versiones (v, fecha, t) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM config WHERE k = 'partes')
+        AND (SELECT MAX(v) FROM versiones) = ?4`).bind(nv, ahora, t, v)];
+    }
+    const es = "EXISTS (SELECT 1 FROM versiones WHERE v = ?2 AND t = ?3)";
+    const resto = [];
+    let o = 0;
+    for (const x of poner) {
+      resto.push(env.DB.prepare(`INSERT INTO partes (k, pv, datos) SELECT ?1, ?2, ?4 WHERE ${es}`).bind(x.k, nv, t, p.cuerpo.slice(o, o + x.n).buffer));
+      o += x.n;
+    }
+    if (quitar.length) resto.push(env.DB.prepare(`INSERT INTO partes (k, pv, datos) SELECT j.value, ?2, NULL FROM json_each(?1) j WHERE ${es}`).bind(JSON.stringify(quitar), nv, t));
+    const r = await env.DB.batch([...primero, ...resto]);
+    if (!r[0].meta.changes) return error(409, "cambiado", "Otro dispositivo ha guardado antes.");
+    // limpieza de vez en cuando (pocas consultas por petición en el plan gratuito)
+    if (nv % 10 === 0 && poner.length <= 20) {
+      await env.DB.batch([
+        env.DB.prepare(`DELETE FROM versiones WHERE v NOT IN (SELECT v FROM versiones ORDER BY v DESC LIMIT ${HIST_ULTIMAS})
+          AND v NOT IN (SELECT MAX(v) FROM versiones WHERE fecha > ? GROUP BY (fecha + ${HORA_ES}) / ${DIA})`).bind(ahora - HIST_DIAS * DIA),
+        // filas que no son el paquete de ninguna versión que se conserva (ni el de ahora)
+        env.DB.prepare(`DELETE FROM partes WHERE rowid IN (SELECT p.rowid FROM partes p
+          WHERE p.pv < (SELECT MAX(pv) FROM partes q WHERE q.k = p.k)
+          AND NOT EXISTS (SELECT 1 FROM versiones n WHERE n.v >= p.pv AND NOT EXISTS (SELECT 1 FROM partes q WHERE q.k = p.k AND q.pv > p.pv AND q.pv <= n.v)))`),
+        // paquetes quitados antes de la versión más vieja que se conserva: ya no hacen falta
+        env.DB.prepare(`DELETE FROM partes WHERE datos IS NULL AND pv <= (SELECT MIN(v) FROM versiones)
+          AND pv = (SELECT MAX(pv) FROM partes q WHERE q.k = partes.k)`),
+      ]);
+    }
+    return json({ v: nv, fecha: ahora });
   }
 
   if (ruta === "/estado" && req.method === "GET") {
@@ -119,6 +243,9 @@ async function atiende(req, env) {
   }
 
   if (ruta === "/estado" && req.method === "PUT") {
+    // desde que el estado está partido (2.24), un dispositivo sin actualizar no puede guardar con la forma de antes
+    if (await env.DB.prepare("SELECT 1 AS x FROM config WHERE k = 'partes'").first())
+      return error(410, "actualiza", "Hay que actualizar Biblioteca en este dispositivo: ciérrala del todo y vuelve a abrirla.");
     const v = Number(url.searchParams.get("v"));
     if (!Number.isInteger(v) || v < 0) return error(400, "version", "Falta la versión.");
     const datos = await req.arrayBuffer();
@@ -153,10 +280,14 @@ async function atiende(req, env) {
 
   // Historial: lista de versiones guardadas (la más nueva primero) y cada una entera
   if (ruta === "/historial" && req.method === "GET") {
-    const { results } = await env.DB.prepare("SELECT v, fecha, length(datos) AS tam FROM historial ORDER BY v DESC").all();
+    // las versiones del estado partido (2.24) y, después, las del estado de antes
+    const { results } = await env.DB.prepare(`SELECT v, fecha, NULL AS tam, 1 AS partes FROM versiones
+      UNION ALL SELECT v, fecha, length(datos) AS tam, 0 AS partes FROM historial ORDER BY v DESC`).all();
     return json({ versiones: results });
   }
   const mh = ruta.match(/^\/historial\/(\d+)$/);
+  if (mh && req.method === "GET" && await env.DB.prepare("SELECT 1 AS x FROM versiones WHERE v = ?").bind(Number(mh[1])).first())
+    return respuestaPartes(Number(mh[1]), true, await partesEn(env, Number(mh[1]), 0, false));
   if (mh && req.method === "GET") {
     const e = await env.DB.prepare("SELECT v, datos FROM historial WHERE v = ?").bind(Number(mh[1])).first();
     if (!e) return error(404, "no-esta", "Esa versión ya no está en el historial.");

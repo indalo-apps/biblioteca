@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.24",["🔄 Sincronizar ya no tiene tope: tus subrayados y notas viajan en paquetes, y solo se sube y se baja el de lo que ha cambiado (por ejemplo, el del libro que estás leyendo). Antes se subía todo en cada cambio y, con muchísimos subrayados, podía dejar de caber.","📱 Para que todo siga sincronizando, actualiza Biblioteca en todos tus dispositivos (basta con cerrarla del todo y volver a abrirla). Uno sin actualizar avisa de que tiene que hacerlo y no pierde nada: lo suyo se sube en cuanto se actualiza."]],
   ["2.23",["⚡ Más ligera con muchos libros: las portadas se guardan aparte y en pequeño, así que volver a la biblioteca, pasar página, sincronizar y hacer la copia automática ya no cargan con todas las portadas. Los libros que ya tenías se pasan solos la primera vez.","🔍 «Dentro de los libros» busca mucho más deprisa: cada libro se prepara una sola vez y la búsqueda solo compara.","🔑 Tu servidor de sincronización ya no deja probar claves sin freno: tras diez claves equivocadas seguidas desde un mismo sitio, espera 15 minutos. La clave de una biblioteca nueva tiene que tener 12 caracteres o más, y en Ajustes › Sincronizar puedes cambiar la tuya."]],
   ["2.22",["🅰️ Tus letras con cursiva y negrita de verdad: en Aa › Personalizar texto › «Añadir letra…» puedes elegir a la vez varios archivos de la misma letra (por ejemplo Literata-Regular, Italic, Bold y BoldItalic, o sus dos «VariableFont»). Se juntan en una sola letra y el libro usa su cursiva y su negrita en vez de imitarlas.","Si ya habías añadido una letra, sigue ahí con su nombre corto (Literata en vez de Literata-Regular): solo tienes que añadirle sus otros archivos."]],
   ["2.21.1",["🔄 Arreglado: si la sincronización fallaba justo al subir (sin cobertura, o al cerrar la app), lo último que habías subrayado o leído no llegaba a tus otros dispositivos hasta que hacías otro cambio. Ahora se queda pendiente y se sube en cuanto se puede.","🖍 Arreglado: en el iPhone, la barra de colores de Subrayar tapaba la última línea de la página.","⚠ Si la sincronización lleva más de un día fallando, o este dispositivo se ha desconectado, sale un aviso en la biblioteca (antes solo se veía en Ajustes)."]],
@@ -1364,7 +1365,7 @@ async function exportarCopia(completa){
   if(ok){store.set("bib.ultima-copia",Date.now());store.set("bib.copia-pospuesta",0)}
 }
 /* FUSIÓN de una copia (archivo) o del estado del servidor de sincronización con lo de este dispositivo. Devuelve qué ha cambiado. */
-const meta0=m=>({r:m.resumen,p:m.pos,g:m.prog,u:m.ultimo,k:m.marcadores,c:m.colecciones,l:!!m.paraLeer,t:m.terminado||0,e:m.estT||0,a:!!m.abierto,s:m.tiempo||0,d:(m.ed&&m.ed.t)||0,w:[m.ubic||"",!!m.ubicA,m.ubicT||0]});
+const meta0=m=>({r:m.resumen,p:m.pos,g:m.prog,u:m.ultimo,k:m.marcadores,c:m.colecciones,l:!!m.paraLeer,t:m.terminado||0,e:m.estT||0,a:!!m.abierto,s:m.tiempo||0,d:(m.ed&&m.ed.t)||0,w:[m.ubic||"",!!m.ubicA,m.ubicT||0],n:m.anadido||0});
 async function fusionarDatos(j){
   /* FUSIÓN: cada subrayado se queda en su versión más reciente (campo «mod»; en copias antiguas, su fecha);
      un subrayado borrado en un sitio después de su última edición en el otro se borra también. Nada se pisa a ciegas. */
@@ -1383,6 +1384,8 @@ async function fusionarDatos(j){
   if(j.colAlta&&typeof j.colAlta==="object")store.set("bib.col-alta",unePorFecha(store.get("bib.col-alta",{}),j.colAlta));
   uneVistas(j.vistas);
   for(const l of j.libros||[]){const m=await DB.get("libros",l.id);if(!m)continue;const antes=JSON.stringify(meta0(m));
+    // cuándo se añadió (2.24): la primera vez en cualquier dispositivo. Así todos tienen la misma ficha y no se pisan su paquete al sincronizar
+    if(+l.anadido>0&&!(+m.anadido>0&&+m.anadido<=+l.anadido))m.anadido=+l.anadido;
     const rl=m.resumen||{},rc=l.resumen||{};   // el resumen: gana el cambiado más tarde («mod»); en copias sin fecha, como antes
     if(rl.mod||rc.mod){if((rc.mod||0)>(rl.mod||0))m.resumen=rc}else m.resumen=Object.assign({},rc,rl.intro?rl:{});
     if(l.pos&&(l.ultimo||0)>(m.ultimo||0)){   // la posición de lectura más reciente

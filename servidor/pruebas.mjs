@@ -61,4 +61,36 @@ r=await fetch(B+"/info",{method:"OPTIONS",headers:{Origin:"https://indalo-apps.g
  r=await fetch(B+"/estado",{headers:H(tk2)});ok(r.headers.get("x-version")==="40","la nueva entra y el estado sigue ahí");
  r=await fetch(B+"/clave",{method:"PUT",headers:H(tk2),body:JSON.stringify({nuevo:tk})});ok(r.status===200,"se vuelve a la de antes");
  r=await fetch(B+"/info",{method:"OPTIONS",headers:{Origin:"http://localhost:8123","Access-Control-Request-Method":"PUT"}});ok(/PUT/.test(r.headers.get("access-control-allow-methods")),"preflight de PUT");}
+// 2.24: estado partido en paquetes
+{const te=new TextEncoder(),td=new TextDecoder();
+ const empaqueta=(cab,trozos)=>{const c=te.encode(JSON.stringify(cab)),tot=4+c.length+trozos.reduce((s,t)=>s+t.length,0),o=new Uint8Array(tot);new DataView(o.buffer).setUint32(0,c.length);o.set(c,4);let p=4+c.length;for(const t of trozos){o.set(t,p);p+=t.length}return o};
+ const lee=async r=>{const u=new Uint8Array(await r.arrayBuffer()),n=new DataView(u.buffer).getUint32(0),cab=JSON.parse(td.decode(u.subarray(4,4+n)));let p=4+n;const m={};for(const x of cab.partes){if(x.n<0)m[x.k]=null;else{m[x.k]=td.decode(u.subarray(p,p+x.n));p+=x.n}}return {cab,m}};
+ const pon=(v,ponr,quit=[],extra="")=>{const tr=Object.entries(ponr).map(([k,t])=>te.encode(t));return fetch(B+"/partes?v="+v+extra,{method:"PUT",headers:H(tk),body:empaqueta({poner:Object.keys(ponr).map((k,i)=>({k,n:tr[i].length})),quitar:quit},tr)})};
+ r=await fetch(B+"/info",{headers:H(tk)});j=await r.json();ok(j.partes===false&&j.pv===0&&j.v===40,"antes de partir: partes=false, pv=0 y el estado de antes (v40)");
+ r=await fetch(B+"/partes?desde=0",{headers:H(tk)});ok(r.status===404,"sin partir: GET /partes da 404");
+ r=await pon(0,{base:'{"a":1}'},[],"&legado=39");ok(r.status===409,"partir con una versión de antes que no es la de ahora: 409");
+ r=await pon(0,{base:'{"a":1}',"d:00":'{"libros":{}}',"i:0":'{"x":1}'},[],"&legado=40");j=await r.json();ok(r.status===200&&j.v===41,"el primer dispositivo con la 2.24 parte el estado: versión 41 (sigue a la 40)");
+ r=await pon(0,{base:'{"a":2}'},[],"&legado=40");ok(r.status===409,"un segundo intento de partir: 409");
+ r=await fetch(B+"/info",{headers:H(tk)});j=await r.json();ok(j.partes===true&&j.pv===41&&j.v===40,"/info: partes=true, pv=41; el estado de antes se queda en v40");
+ r=await fetch(B+"/estado?v=40",{method:"PUT",headers:H(tk),body:new TextEncoder().encode('{"a":9}')});j=await r.json();ok(r.status===410&&j.error==="actualiza","un dispositivo sin actualizar no puede guardar con la forma de antes (410, actualiza)");
+ r=await fetch(B+"/partes?desde=0",{headers:H(tk)});let x=await lee(r);ok(x.cab.v===41&&x.cab.completo&&x.m.base==='{"a":1}'&&x.m["d:00"]&&x.m["i:0"]&&r.headers.get("x-formato")==="partes","GET /partes?desde=0: todos los paquetes");
+ r=await pon(41,{base:'{"a":3}'},["i:0"]);j=await r.json();ok(j.v===42,"sube solo «base» y quita «i:0»: v42");
+ r=await pon(41,{base:'{"a":4}'});ok(r.status===409,"con la versión vieja: 409");
+ r=await fetch(B+"/partes?desde=41",{headers:H(tk)});x=await lee(r);ok(!x.cab.completo&&x.cab.v===42&&Object.keys(x.m).sort().join()==="base,i:0"&&x.m.base==='{"a":3}'&&x.m["i:0"]===null,"GET desde=41: solo lo cambiado (base) y lo quitado (i:0 = null)");
+ r=await fetch(B+"/partes?desde=42",{headers:H(tk)});x=await lee(r);ok(!x.cab.completo&&Object.keys(x.m).length===0,"GET desde la versión de ahora: nada");
+ r=await fetch(B+"/partes?desde=0",{headers:H(tk)});x=await lee(r);ok(Object.keys(x.m).sort().join()==="base,d:00","completo: sin los quitados");
+ r=await pon(42,{"x:1":"{}"});ok(r.status===400,"un nombre de paquete no válido: 400");
+ r=await fetch(B+"/partes?v=42",{method:"PUT",headers:H(tk),body:empaqueta({poner:[{k:"base",n:99}],quitar:[]},[te.encode("{}")])});ok(r.status===400,"un paquete que no ocupa lo que dice: 400");
+ r=await pon(42,{base:"x".repeat(1_900_001)});ok(r.status===413,"un paquete de más de 1,9 MB: 413");
+ r=await fetch(B+"/historial",{headers:H(tk)});j=await r.json();ok(j.versiones[0].v===42&&j.versiones[0].partes===1&&j.versiones.some(v=>v.v===40&&v.partes===0),"el historial tiene las versiones partidas (42, 41) y las de antes (40…)");
+ r=await fetch(B+"/historial/41",{headers:H(tk)});x=await lee(r);ok(r.headers.get("x-formato")==="partes"&&x.m.base==='{"a":1}'&&x.m["i:0"]==='{"x":1}',"la versión 41 del historial, entera y como era");
+ r=await fetch(B+"/historial/40",{headers:H(tk)});ok(!r.headers.get("x-formato")&&(await r.text())==='{"a":40}',"la versión 40 (de antes) sigue como estaba");
+ // muchas versiones: limpieza; las que se conservan se pueden rehacer enteras
+ let v=42;for(let i=0;i<40;i++){r=await pon(v,{base:'{"a":'+(100+i)+'}',...(i%7===0?{"d:01":'{"n":'+i+'}'}:{})});v=(await r.json()).v}
+ r=await fetch(B+"/historial",{headers:H(tk)});j=await r.json();const vp=j.versiones.filter(x=>x.partes===1);
+ ok(vp.length>=30&&vp.length<42&&vp[0].v===82,`tras 40 versiones más se conservan ${vp.length} partidas (las 30 últimas y la última del día)`);
+ let bien=true;for(const q of vp){r=await fetch(B+"/historial/"+q.v,{headers:H(tk)});x=await lee(r);const i=q.v-43;if(x.m.base!==(q.v===42?'{"a":3}':'{"a":'+(100+i)+'}')||!x.m["d:00"]||(q.v>=43&&x.m["d:01"]!=='{"n":'+(Math.floor(i/7)*7)+'}'))bien=false}
+ ok(bien,"cada versión que se conserva se rehace entera y como era (también los paquetes que no cambiaban)");
+ r=await fetch(B+"/partes?desde=50",{headers:H(tk)});x=await lee(r);ok(x.cab.completo,"desde una versión que ya no se conserva: completo");
+ r=await fetch(B+"/partes?desde=0",{headers:H(tk)});x=await lee(r);ok(x.cab.v===82&&x.m.base==='{"a":139}'&&x.m["d:01"]==='{"n":35}'&&x.m["d:00"]==='{"libros":{}}',"el estado de ahora sigue entero");}
 console.log(f?`FALLAN ${f} de ${n}`:`Todo bien (${n})`);process.exit(f?1:0);
