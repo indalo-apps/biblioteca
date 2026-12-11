@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.26",["💾 Si tienes la carpeta de tus libros conectada en el ordenador, lo que se guarda en «_subrayados» ya cuenta como copia de seguridad: el aviso de «Hacer copia» deja de salir, también en el iPhone y el iPad si sincronizas.","✏️ El aviso ya no dice «Ahora solo están en este móvil» cuando tus subrayados están también en tu servidor de sincronización."]],
   ["2.25",["🅰️ Literata ya viene dentro de la app: elígela en Aa › Personalizar texto, en todos tus dispositivos (también en Windows), con su cursiva y su negrita de verdad. Es la letra que hizo Google para leer libros en pantalla.","Si la habías añadido tú como letra propia, ya no te hace falta: puedes quitarla en «Tus letras»."]],
   ["2.24",["🔄 Sincronizar ya no tiene tope: tus subrayados y notas viajan en paquetes, y solo se sube y se baja el de lo que ha cambiado (por ejemplo, el del libro que estás leyendo). Antes se subía todo en cada cambio y, con muchísimos subrayados, podía dejar de caber.","📱 Para que todo siga sincronizando, actualiza Biblioteca en todos tus dispositivos (basta con cerrarla del todo y volver a abrirla). Uno sin actualizar avisa de que tiene que hacerlo y no pierde nada: lo suyo se sube en cuanto se actualiza."]],
   ["2.23",["⚡ Más ligera con muchos libros: las portadas se guardan aparte y en pequeño, así que volver a la biblioteca, pasar página, sincronizar y hacer la copia automática ya no cargan con todas las portadas. Los libros que ya tenías se pasan solos la primera vez.","🔍 «Dentro de los libros» busca mucho más deprisa: cada libro se prepara una sola vez y la búsqueda solo compara.","🔑 Tu servidor de sincronización ya no deja probar claves sin freno: tras diez claves equivocadas seguidas desde un mismo sitio, espera 15 minutos. La clave de una biblioteca nueva tiene que tener 12 caracteres o más, y en Ajustes › Sincronizar puedes cambiar la tuya."]],
@@ -560,10 +561,10 @@ $("#inicio").addEventListener("click",e=>{
 });
 /* Recordatorio de copia de seguridad: si hay subrayados y la última copia es vieja (o no hay ninguna y ya hay bastante que perder) */
 function avisoCopia(n,ant){
-  const c=$("#aviso-copia"),u=store.get("bib.ultima-copia",0),pos=store.get("bib.copia-pospuesta",0),D=864e5,ahora=Date.now();
+  const c=$("#aviso-copia"),um=store.get("bib.ultima-copia",0),uc=store.get("bib.copia-carp",0),u=Math.max(um,uc),pos=store.get("bib.copia-pospuesta",0),D=864e5,ahora=Date.now();
   const toca=n>0&&ahora>pos&&(u?ahora-u>30*D:(n>=10||ahora-ant>7*D));
   if(!toca){c.innerHTML="";return}
-  c.innerHTML=`<div class="aviso" role="note"><div><b>💾 ${u?`Tu última copia de seguridad es de hace ${Math.floor((ahora-u)/D)} días.`:"Aún no has guardado ninguna copia de tus subrayados."}</b><br>Ahora solo están en este móvil.</div><button class="btn" data-x="copia">Hacer copia</button><button class="x" data-x="luego" aria-label="Recordármelo más adelante">×</button></div>`;
+  c.innerHTML=`<div class="aviso" role="note"><div><b>💾 ${!u?"Aún no has guardado ninguna copia de tus subrayados.":uc>um?`Tu carpeta «_subrayados» no se pone al día desde hace ${Math.floor((ahora-u)/D)} días.`:`Tu última copia de seguridad es de hace ${Math.floor((ahora-u)/D)} días.`}</b><br>${nubeConectada()?"Están en este dispositivo y en tu servidor de sincronización, pero no en un archivo tuyo.":"Ahora solo están en este dispositivo."}${uc>um?" Abre Biblioteca en el ordenador con la carpeta conectada, o haz una copia aquí.":""}</div><button class="btn" data-x="copia">Hacer copia</button><button class="x" data-x="luego" aria-label="Recordármelo más adelante">×</button></div>`;
 }
 function avisoSinArchivo(){
   const c=$("#aviso-arch");if(!c)return;const s=LIBROS.filter(m=>m.sinArchivo).length;
@@ -1307,7 +1308,7 @@ function abrirAjustes(){
     ${nubeAjustesHTML()}
     ${carpAjustesHTML()}
     <h3>Copia de seguridad</h3>
-    <p class="hint">${nubeConectada()?"Los libros y los subrayados se guardan en este dispositivo y en tu servidor de sincronización.":"Los libros y los subrayados se guardan solo en este móvil."} ${(()=>{const u=store.get("bib.ultima-copia",0);return u?"Última copia: "+new Date(u).toLocaleDateString("es-ES",{day:"numeric",month:"long",year:"numeric"})+".":"Aún no has hecho ninguna copia."})()}</p>
+    <p class="hint">${nubeConectada()?"Los libros y los subrayados se guardan en este dispositivo y en tu servidor de sincronización.":"Los libros y los subrayados se guardan solo en este móvil."} ${(()=>{const fd=t=>new Date(t).toLocaleDateString("es-ES",{day:"numeric",month:"long",year:"numeric"}),u=store.get("bib.ultima-copia",0),c=store.get("bib.copia-carp",0);return (u?"Última copia: "+fd(u)+".":c?"":"Aún no has hecho ninguna copia.")+(c?(u?" ":"")+"La carpeta «_subrayados» se puso al día por última vez el "+fd(c)+".":"")})()}</p>
     <div class="lista-b"><button class="btn block" data-x="exportar">Guardar copia de subrayados y notas (.json)</button>
     <button class="btn block" data-x="exportar-todo">Guardar copia completa, con los libros (.zip)</button>
     <button class="btn block" data-x="perdido">🛟 Recuperar lo perdido (copias automáticas)</button>
@@ -1350,7 +1351,7 @@ async function datosCopia(){
     pos:m.pos,prog:m.prog,resumen:m.resumen,ultimo:m.ultimo,marcadores:m.marcadores||[],colecciones:m.colecciones||[],paraLeer:!!m.paraLeer,terminado:m.terminado||0,estT:m.estT||0,abierto:!!m.abierto,anadido:m.anadido||0,tiempo:m.tiempo||0,posD:m.posD||"",posN:m.posN||"",...ubicDe(m),ed:m.ed||null}));
   return {app:"biblioteca",version:5,fecha:new Date().toISOString(),libros,marcas:await DB.todos("marcas"),borradas:store.get("bib.borradas",{}),quitados:store.get("bib.quitados",{}),fuera:store.get("bib.fuera",{}),
     colecciones:store.get("bib.colecciones",[]),colFuera:store.get("bib.col-fuera",{}),colAlta:store.get("bib.col-alta",{}),vistas:vistasTodas(),lectura:store.get("bib.lectura",{}),objetivo:store.get("bib.objetivo",null),ritmo:store.get("bib.ritmo",null),subrayado:PREF.lector.sub,
-    vocab:store.get("bib.vocab",[]),vocabBorr:store.get("bib.vocab-borr",{}),letra:typeof letraParaCopia==="function"?letraParaCopia():null};
+    vocab:store.get("bib.vocab",[]),vocabBorr:store.get("bib.vocab-borr",{}),letra:typeof letraParaCopia==="function"?letraParaCopia():null,copiaCarp:store.get("bib.copia-carp",0)};
 }
 async function exportarCopia(completa){
   const j=await datosCopia(),f=new Date().toISOString().slice(0,10);let ok=false;
@@ -1418,6 +1419,7 @@ async function fusionarDatos(j){
   if(j.subrayado&&typeof j.subrayado==="object"&&(+j.subrayado.t||0)>(PREF.lector.sub.t||0)){PREF.lector.sub=normSub(j.subrayado);guardaPref();subColores(PREF.lector.sub);if(lector)lector.setSub(PREF.lector.sub);if(typeof pintaColores==="function"&&lector)pintaColores()}
   if(typeof letraFusiona==="function")letraFusiona(j.letra);   // 2.21: la letra elegida
   if(typeof vocFusiona==="function")vocFusiona(j.vocab,j.vocabBorr);   // 2.21: vocabulario
+  if(+j.copiaCarp>store.get("bib.copia-carp",0))store.set("bib.copia-carp",+j.copiaCarp);   // 2.26: «_subrayados» puesta al día en otro dispositivo
   if(j.quitados&&typeof j.quitados==="object")store.set("bib.quitados",Object.assign({},j.quitados,store.get("bib.quitados",{})));
   /* Libros de la copia que no están aquí (2.9): entran en la biblioteca como libros sin archivo, con su página, marcadores,
      colecciones y resumen; al elegir el archivo se leen donde se dejaron. Los quitados a propósito (bib.fuera) no entran:
