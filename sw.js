@@ -2,8 +2,8 @@
 // Service worker de Biblioteca: permite usarla sin conexión.
 // CACHE y PRECACHE los escribe «node herramientas/sellar.js» a partir del contenido de los archivos:
 // al cambiar algo cambia el nombre de la caché y se borra la anterior.
-const CACHE = "biblioteca-2.31-1c683d8c";
-const PRECACHE = ["./","index.html","app.css?r=eb89b060","jszip.min.js?r=eb89b060","epub.js?r=eb89b060","lector.js?r=eb89b060","resumen.js?r=eb89b060","orden.js?r=eb89b060","seguridad.js?r=eb89b060","organizar.js?r=eb89b060","explorar.js?r=eb89b060","datos.js?r=eb89b060","cuaderno.js?r=eb89b060","saltocap.js?r=eb89b060","app.js?r=eb89b060","tarjeta.js?r=eb89b060","notas.js?r=eb89b060","paneles.js?r=eb89b060","extras.js?r=eb89b060","ajustes.js?r=eb89b060","inicio.js?r=eb89b060","vocab.js?r=eb89b060","nube.js?r=eb89b060","carpeta.js?r=eb89b060","diag.js?r=eb89b060","manifest.webmanifest","apple-touch-icon.png","icon-192.png","icon-512.png","icon-152.png","icon-167.png","icon-maskable-512.png","favicon-32.png","letras/Literata-Regular.woff2","letras/Literata-Italic.woff2","letras/Literata-Bold.woff2","letras/Literata-BoldItalic.woff2"];
+const CACHE = "biblioteca-2.32-307b0e40";
+const PRECACHE = ["./","index.html","app.css?r=d7c89817","jszip.min.js?r=d7c89817","epub.js?r=d7c89817","lector.js?r=d7c89817","resumen.js?r=d7c89817","orden.js?r=d7c89817","seguridad.js?r=d7c89817","organizar.js?r=d7c89817","explorar.js?r=d7c89817","datos.js?r=d7c89817","cuaderno.js?r=d7c89817","saltocap.js?r=d7c89817","app.js?r=d7c89817","tarjeta.js?r=d7c89817","notas.js?r=d7c89817","paneles.js?r=d7c89817","extras.js?r=d7c89817","ajustes.js?r=d7c89817","inicio.js?r=d7c89817","vocab.js?r=d7c89817","nube.js?r=d7c89817","carpeta.js?r=d7c89817","diag.js?r=d7c89817","manifest.webmanifest","apple-touch-icon.png","icon-192.png","icon-512.png","icon-152.png","icon-167.png","icon-maskable-512.png","favicon-32.png","letras/Literata-Regular.woff2","letras/Literata-Italic.woff2","letras/Literata-Bold.woff2","letras/Literata-BoldItalic.woff2"];
 const CRITICOS = n => n === "./" || n === "index.html" || /\?r=/.test(n);
 
 self.addEventListener("install", e => {

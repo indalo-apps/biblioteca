@@ -176,6 +176,21 @@ svg.ic{width:1.35em;height:1.35em;fill:none;stroke:currentColor;stroke-width:1.9
 .toast.act{padding-right:.4rem}
 .en-lector .toast.on{transform:translate(-50%,0)}
 .toast-act{background:none;border:0;color:#ffd54a;font-weight:700;min-height:44px;padding:0 .8rem;cursor:pointer}
+/* 2.32: cuadraditos de color dentro del aviso de subrayado */
+.toast.con-col{white-space:normal;flex-wrap:wrap;justify-content:center;gap:0 .5rem;max-width:min(94vw,36rem)}
+.toast-cols{display:flex}
+.toast-col{background:none;border:0;padding:0;min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:10px}
+.toast-col i{display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:7px;position:relative;font-style:normal;font-size:.8rem;font-weight:800;color:#222;line-height:1}
+.toast-col i b{font:inherit}
+.toast-col i.linea{background:transparent;border-bottom:4px solid var(--c-linea,#d9534f);border-radius:0;height:22px}
+.toast-col[aria-checked=true] i{box-shadow:0 0 0 2px #222,0 0 0 4px #fff}
+.toast-col[aria-checked=true] i.linea{box-shadow:none;outline:2px solid #fff;outline-offset:3px}
+.toast-col[aria-checked=true] i b{visibility:hidden}
+.toast-col[aria-checked=true] i:after{content:"✓";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:.95rem;font-weight:800;color:#222}
+.toast-col[aria-checked=true] i.linea:after{color:#fff}
+.toast-col:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+[data-t=oscuro] .toast-col[aria-checked=true] i{box-shadow:0 0 0 2px #3a3a40,0 0 0 4px #fff}
+@media(max-width:599px){.toast.con-col{width:min(94vw,19rem);justify-content:space-between;padding:.2rem .4rem .3rem 1rem}.toast.con-col .toast-cols{order:3;flex-basis:100%;justify-content:space-between;margin-left:-.6rem}}
 .nov h3{text-transform:none;letter-spacing:0;font-size:1rem;color:var(--fg)}
 .nov ul{margin:.2rem 0 .6rem;padding-left:1.2rem}
 textarea,input[type=text],input[type=password]{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:.6rem .8rem;resize:vertical;min-height:44px}
