@@ -39,6 +39,7 @@ with tempfile.TemporaryDirectory() as d:
             print(f"== {ancho}×{alto} ==")
             ctx = b.new_context(bypass_csp=True, viewport={"width": ancho, "height": alto}); pg = ctx.new_page()
             ctx.route("https://openlibrary.org/**", ruta); ctx.route("https://covers.openlibrary.org/**", ruta)
+            ctx.route("https://itunes.apple.com/**", lambda r: r.abort())   # 2.33: Apple Books no entra en esta prueba
             pg.on("pageerror", lambda e: ok(False, "error de página: " + str(e)))
             pg.goto(URL); pg.wait_for_timeout(700)
             pg.set_input_files("#f-libro", r); pg.wait_for_function("()=>DB.todos('libros').then(l=>l.length===1)", timeout=30000); pg.wait_for_timeout(500)
