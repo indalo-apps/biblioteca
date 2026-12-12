@@ -1,6 +1,6 @@
-/* Biblioteca · editar los datos del libro (2.20). © 2026 Carlos Moreno Otto. Todos los derechos reservados.
+/* Biblioteca · editar los datos del libro (2.20; Apple Books para las portadas, 2.33). © 2026 Carlos Moreno Otto. Todos los derechos reservados.
    Cambiar a mano el título, el autor, la serie, el año, la editorial, el idioma o la portada, o traerlos de Open Library
-   (por ISBN, o por título y autor). Lo cambiado va en «ed» dentro de la ficha del libro:
+   (por ISBN, o por título y autor). Si a Open Library le falta la portada, se puede coger la de Apple Books. Lo cambiado va en «ed» dentro de la ficha del libro:
      ed = { t: cuándo se cambió, f: {campo: valor} lo cambiado, o: {campo: valor} lo que traía el archivo,
             p: portada propia en data:URL (JPEG pequeño) o "" para «sin portada»; sin p, la del archivo }
    «ed» viaja con la copia y la sincronización (gana el cambio más reciente) y se vuelve a poner cuando algo
@@ -65,6 +65,25 @@ async function portadaOL(id){
   const b=await r.blob();if(b.size<1200)throw new Error("sin portada");return imagenPequena(b);
 }
 
+/* ---------- Apple Books (2.33): solo para la portada, cuando Open Library no la tiene ----------
+   Se busca por título y autor en la tienda del país del idioma del libro (no admite ISBN). No hace falta clave. */
+const AB_PAIS={es:"es",ca:"es",gl:"es",eu:"es",en:"us",fr:"fr",it:"it",pt:"pt",de:"de"};
+const esPortadaAB=u=>/^https:\/\/[a-z0-9-]+\.mzstatic\.com\/[^"'<>\s]+$/.test(String(u||""));
+async function buscaAB(q){
+  const term=[String(q.titulo||"").slice(0,90),String(q.autor||"").slice(0,60)].filter(Boolean).join(" ");if(!term.trim())return [];
+  const url=`https://itunes.apple.com/search?term=${encodeURIComponent(term)}&entity=ebook&country=${AB_PAIS[String(q.idioma||"").slice(0,2)]||"es"}&limit=6`;
+  const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),12000);
+  try{const r=await fetch(url,{signal:ctl.signal});if(!r.ok)throw new Error("http "+r.status);const j=await r.json();
+    return (j.results||[]).filter(d=>d&&d.trackName&&esPortadaAB(d.artworkUrl100)).map(d=>({fuente:"ab",titulo:String(d.trackName).slice(0,300),
+      autor:String(d.artistName||"").split(/\s+&\s+/).slice(0,3).join("; ").slice(0,300),anio:+String(d.releaseDate||"").slice(0,4)||0,mini:d.artworkUrl100}))}
+  finally{clearTimeout(t)}
+}
+async function portadaAB(mini){
+  const u=String(mini).replace(/\/\d+x\d+[a-z]*\.(jpg|jpeg|png|webp)$/i,"/600x600bb.jpg");if(!esPortadaAB(u))throw new Error("portada");
+  const r=await fetch(u);if(!r.ok)throw new Error("portada");
+  const b=await r.blob();if(b.size<1200)throw new Error("sin portada");return imagenPequena(b);
+}
+
 /* ---------- la hoja «Datos del libro» ---------- */
 async function editarDatos(id,btn){
   const m=await DB.get("libros",id);if(!m)return;
@@ -89,8 +108,8 @@ async function editarDatos(id,btn){
     <div class="ed-2">${campo("serie","Serie")}${campo("serieN","Nº en la serie",` inputmode="decimal"`)}</div>
     <div class="ed-2">${campo("anio","Año",` inputmode="numeric" maxlength="4"`)}${campo("editorial","Editorial")}</div>
     <label class="lab" for="ed-idioma">Idioma</label><select id="ed-idioma">${idis.map(l=>`<option value="${l}"${l===String(v.idioma).slice(0,2)?" selected":""}>${esc(nombreIdioma(l))}</option>`).join("")}</select>
-    <h3 class="ed-h">Buscar en Open Library</h3>
-    <p class="hint">Escribe el ISBN (está en la página de créditos del libro) o deja el hueco vacío para buscar por el título y el autor de arriba. Se envía solo eso a openlibrary.org.</p>
+    <h3 class="ed-h">Buscar los datos y la portada</h3>
+    <p class="hint">Escribe el ISBN (está en la página de créditos del libro) o deja el hueco vacío para buscar por el título y el autor de arriba. Se busca en Open Library (datos y portada) y en Apple Books (solo la portada, por título y autor). Se envía solo eso a openlibrary.org y a itunes.apple.com.</p>
     <div class="busca-f"><input type="text" id="ed-isbn" inputmode="numeric" placeholder="ISBN (opcional)" aria-label="ISBN" value="${esc(arch&&arch.isbn||"")}" autocomplete="off" enterkeyhint="search"><button class="btn" data-e="ol">Buscar</button></div>
     <p class="hint" id="ed-ole" role="status"></p><ul class="lista-m" id="ed-olr"></ul>`,
     `<button class="btn primario block" data-e="guardar">Guardar</button>
@@ -109,14 +128,23 @@ async function editarDatos(id,btn){
     const est=h.querySelector("#ed-ole"),ul=h.querySelector("#ed-olr"),isbn=h.querySelector("#ed-isbn").value.trim(),titulo=h.querySelector("#ed-titulo").value.trim();
     if(isbn&&!esIsbn(isbn)){est.textContent="Ese ISBN no parece válido: debe tener 10 o 13 cifras.";return}
     if(!isbn&&!titulo){est.textContent="Escribe el ISBN o el título.";return}
-    est.textContent="Buscando en Open Library…";ul.innerHTML="";
-    try{res=await buscaOL({isbn,titulo,autor:h.querySelector("#ed-autor").value.split(";")[0].trim()})}
-    catch(e){est.textContent=navigator.onLine===false?"Sin conexión: no se puede buscar ahora.":"Open Library no ha respondido. Prueba otra vez más tarde.";return}
+    est.textContent="Buscando en Open Library y en Apple Books…";ul.innerHTML="";res=[];
+    const autor=h.querySelector("#ed-autor").value.split(";")[0].trim();
+    const [a,b]=await Promise.allSettled([buscaOL({isbn,titulo,autor}),buscaAB({titulo,autor,idioma:h.querySelector("#ed-idioma").value})]);
     if(!h.isConnected)return;
-    est.textContent=res.length?(res.length===1?"1 resultado. Tócalo para usar sus datos.":res.length+" resultados. Toca uno para usar sus datos."):"Open Library no tiene ese libro. Prueba con otro dato (o sin el autor).";
-    ul.innerHTML=res.map((r,k)=>`<li><button class="fila-m ed-r" data-olk="${k}">${r.cover?`<img src="https://covers.openlibrary.org/b/id/${r.cover}-S.jpg" alt="" loading="lazy">`:`<span class="ed-sin" aria-hidden="true"></span>`}<span class="bq-t"><b>${esc(r.titulo)}</b><small>${esc([r.autor,r.anio||"",r.editorial].filter(Boolean).join(" · "))}</small></span></button></li>`).join("");
+    const ol=a.status==="fulfilled"?a.value:[],ab=b.status==="fulfilled"?b.value:[];
+    if(a.status!=="fulfilled"&&b.status!=="fulfilled"){est.textContent=navigator.onLine===false?"Sin conexión: no se puede buscar ahora.":"Ni Open Library ni Apple Books han respondido. Prueba otra vez más tarde.";return}
+    res=[...ol,...ab];
+    const cuantos=res.length===1?"1 resultado. Tócalo para usarlo.":res.length+" resultados. Toca uno para usarlo.";
+    est.textContent=(res.length?cuantos+(ab.length?" Los de Apple Books traen solo la portada.":""):"No sale ese libro. Prueba con otro dato (o sin el autor).")
+      +(a.status!=="fulfilled"?" Open Library no ha respondido.":b.status!=="fulfilled"?" Apple Books no ha respondido.":"");
+    ul.innerHTML=res.map((r,k)=>{const ap=r.fuente==="ab";
+      return `<li><button class="fila-m ed-r" data-olk="${k}">${ap?`<img src="${esc(r.mini)}" alt="" loading="lazy">`:r.cover?`<img src="https://covers.openlibrary.org/b/id/${r.cover}-S.jpg" alt="" loading="lazy">`:`<span class="ed-sin" aria-hidden="true"></span>`}<span class="bq-t"><b>${esc(r.titulo)}</b><small>${esc([r.autor,r.anio||"",ap?"":r.editorial].filter(Boolean).join(" · "))}</small><small class="ed-f">${ap?"Apple Books · solo la portada":r.cover?"Open Library · datos y portada":"Open Library · datos, sin portada"}</small></span></button></li>`}).join("");
   };
   const usa=async r=>{
+    if(r.fuente==="ab"){h.querySelector("#ed-pt").textContent="Trayendo la portada…";   // de Apple Books, solo la portada: los datos no se tocan
+      try{p=await portadaAB(r.mini);pintaPor();toast("Portada puesta. Revísala y toca Guardar.")}catch(_){pintaPor();toast("No se ha podido traer esa portada")}
+      return}
     const pon=(k,x)=>{if(x!==""&&x!=null&&x!==0)h.querySelector("#"+ids(k)).value=x};
     pon("titulo",r.titulo);pon("autor",r.autor);pon("anio",r.anio);pon("editorial",r.editorial);pon("serie",r.serie);
     if(r.idioma){const s=h.querySelector("#ed-idioma");if(![...s.options].some(o=>o.value===r.idioma))s.add(new Option(nombreIdioma(r.idioma),r.idioma));s.value=r.idioma}
@@ -124,6 +152,7 @@ async function editarDatos(id,btn){
     toast("Datos puestos. Revísalos y toca Guardar.");
     if(r.cover){h.querySelector("#ed-pt").textContent="Trayendo la portada…";
       try{p=await portadaOL(r.cover);pintaPor()}catch(_){pintaPor();toast("No se ha podido traer la portada; los demás datos sí")}}
+    else if(res.some(x=>x.fuente==="ab"))toast("Datos puestos. Open Library no tiene la portada: elige una de Apple Books, más abajo.");
   };
   const guardar=async()=>{
     const x=await DB.get("libros",id);if(!x)return;
