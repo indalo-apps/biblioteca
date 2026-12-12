@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.32",["🎨 Al subrayar, junto a «Subrayado guardado · Deshacer» salen los cuadraditos de tus colores: toca uno y el subrayado que acabas de hacer cambia de color al momento, sin abrir nada. Cada cuadradito lleva su forma (★ ◆ ? #) y el elegido queda marcado con ✓ y un aro."]],
   ["2.31",["🖍 Dos subrayados seguidos ya no se funden en una sola franja: entre uno y otro queda un hueco, y cada uno empieza y acaba con su esquina. Así se ve dónde acaba una frase subrayada y empieza la siguiente, aunque sean del mismo color."]],
   ["2.30.1",["🖍 El subrayado sale al momento al soltar el dedo, sin esperar a que se guarde.","🔎 Registro de parones: si la app se queda parada unos segundos, se apunta cuánto y qué estaba haciendo. Está en Ajustes › Acerca de y versión, con un botón para copiarlo. Solo se guarda en este dispositivo."]],
   ["2.30",["🖍 El subrayado ya no se queda con la coma, el punto y coma ni los dos puntos del final: si arrastras hasta «…de la tarde,», se subraya «…de la tarde». El punto, la interrogación y la exclamación se quedan, porque cierran la frase. Los subrayados que ya tenías no cambian."]],
@@ -95,9 +96,12 @@ function plano(s){s=String(s||"");
   let o="";for(let i=0;i<n;i+=8192)o+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return o}
 function iconos(raiz){(raiz||document).querySelectorAll("[data-i]").forEach(e=>{if(!e.firstChild)e.innerHTML=`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[e.dataset.i]||""}</svg>`})}
 const icono=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
-function toast(msg,act){const t=$("#toast");t.textContent=msg;t.classList.remove("act");
+// extra (2.32): una pieza más dentro del aviso, antes del botón (los cuadraditos de color al subrayar)
+function toast(msg,act,extra){const t=$("#toast");t.textContent=msg;t.classList.remove("act","con-col");
+  if(extra){t.append(extra);t.classList.add("con-col")}
   if(act){const b=document.createElement("button");b.className="toast-act";b.textContent=act.label;b.addEventListener("click",()=>{t.classList.remove("on");act.fn()});t.append(b);t.classList.add("act")}
-  t.classList.add("on");toast._h=location.hash;clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove("on"),act?4500:2600)}
+  t.classList.add("on");toast._h=location.hash;toast.dura(act?(extra?6500:4500):2600)}
+toast.dura=ms=>{clearTimeout(toast._t);toast._t=setTimeout(()=>$("#toast").classList.remove("on"),ms)};
 // 2.15: el aviso no sigue encima al cambiar de pantalla (lector, resumen, biblioteca)
 addEventListener("hashchange",()=>{if(toast._h!==location.hash)$("#toast").classList.remove("on")});
 const anuncia=m=>{const a=$("#anuncio");if(a)a.textContent=m};
@@ -966,7 +970,7 @@ function crearLector(){
     safe:()=>{const cs=getComputedStyle($("#lt-safe"));return {t:(parseFloat(cs.paddingTop)||0),r:parseFloat(cs.paddingRight)||0,b:parseFloat(cs.paddingBottom)||0,l:parseFloat(cs.paddingLeft)||0}},
     cb:{pagina:alPagina,marcasDe:cap=>MARC.get(cap)||[],aplicar:aplicarMarca,toqueMarca:editarMarca,centro:()=>{if(!$("#lector").classList.contains("fija"))$("#lector").classList.toggle("chrome")},
       enlace:seguirEnlace,imagen:im=>typeof tocaImagen==="function"&&tocaImagen(im),fin:()=>toast("Has llegado al final del libro"),
-      aviso:(partes,borrar)=>toast(borrar?"Subrayado borrado":"Subrayado guardado",{label:"Deshacer",fn:()=>restaurar(partes)})}});
+      aviso:(partes,borrar)=>borrar?toast("Subrayado borrado",{label:"Deshacer",fn:()=>restaurar(partes)}):avisoSub("Subrayado guardado",partes)}});
   lector.setSub(PREF.lector.sub);pintaColores();
   $("#lt-view").addEventListener("pointerdown",()=>{actLect=Date.now()});
 }
@@ -1038,9 +1042,37 @@ async function aplicarMarca(cap,ini,fin,color,o={}){
   if(o.silencio)return parte;
   const todas=[...(o.antes||[]),parte];
   let msg=color?"Subrayado guardado":"Subrayado borrado";
-  if(o.largo&&color&&!store.get("bib.visto-largo",0)){store.set("bib.visto-largo",1);msg=`Subrayado como «${colorInfo(color).nombre}». Para otro color, toca el centro y luego Subrayar.`}
-  toast(msg,{label:"Deshacer",fn:()=>restaurar(todas)});
+  if(o.largo&&color&&!store.get("bib.visto-largo",0)){store.set("bib.visto-largo",1);msg=`Subrayado como «${colorInfo(color).nombre}». Toca otro color para cambiarlo.`}
+  if(color)avisoSub(msg,todas);else toast(msg,{label:"Deshacer",fn:()=>restaurar(todas)});
   return parte;
+}
+/* 2.32: el aviso «Subrayado guardado · Deshacer» trae los cuadraditos de los colores para cambiar al momento el subrayado recién hecho.
+   Lo recién hecho = lo que es nuevo o ha crecido respecto a como estaba antes del gesto (los trozos de otros subrayados que el gesto ha recortado no cuentan). */
+function recienSub(partes){
+  const base=new Map(),out=[];
+  for(const p of partes)if(!base.has(p.cap))base.set(p.cap,p.vieja);
+  for(const [cap,vieja] of base){const ant=new Map(vieja.map(m=>[m.id,m]));
+    for(const m of MARC.get(cap)||[]){if(!m.color)continue;const a=ant.get(m.id);
+      const es=a?(JSON.stringify(a)!==JSON.stringify(m)&&m.ini<=a.ini&&m.fin>=a.fin):!vieja.some(v=>v.color===m.color&&v.ini<=m.ini&&v.fin>=m.fin);
+      if(es)out.push({cap,id:m.id,color:m.color})}}
+  return out;
+}
+async function colorRecien(obj,color){
+  const caps=[...new Set(obj.map(o=>o.cap))];
+  for(const cap of caps){const ids=new Set(obj.filter(o=>o.cap===cap).map(o=>o.id));
+    const lista=(MARC.get(cap)||[]).map(m=>ids.has(m.id)?{...m,color}:{...m});
+    await fijarMarcas(cap,lista);if(lector&&lector.cap===cap)lector.setMarcas(lista)}
+}
+function avisoSub(msg,partes){
+  const des={label:"Deshacer",fn:()=>restaurar(partes)},obj=recienSub(partes);
+  if(!obj.length){toast(msg,des);return}
+  const caja=document.createElement("div");caja.className="toast-cols";caja.setAttribute("role","radiogroup");caja.setAttribute("aria-label","Color del subrayado");
+  caja.innerHTML=COLORES.map(c=>`<button class="toast-col" role="radio" aria-checked="${c.id===obj[0].color}" data-tc="${c.id}" aria-label="${esc(c.nombre)}" title="${esc(c.nombre)}">${muestraCol(c)}</button>`).join("");
+  caja.addEventListener("click",async e=>{const b=e.target.closest("[data-tc]");if(!b)return;
+    toast.dura(5000);   // sigue a la vista por si se quiere probar otro color
+    caja.querySelectorAll("[data-tc]").forEach(x=>x.setAttribute("aria-checked",x===b));
+    try{await colorRecien(obj,b.dataset.tc);anuncia(`Subrayado como «${colorInfo(b.dataset.tc).nombre}»`)}catch(_){toast("No se ha podido cambiar el color")}});
+  toast(msg,des,caja);
 }
 async function restaurar(partes){
   for(const p of [...partes].reverse()){await fijarMarcas(p.cap,p.vieja);if(lector&&lector.cap===p.cap)lector.setMarcas(p.vieja)}
