@@ -2,8 +2,8 @@
 // Service worker de Biblioteca: permite usarla sin conexión.
 // CACHE y PRECACHE los escribe «node herramientas/sellar.js» a partir del contenido de los archivos:
 // al cambiar algo cambia el nombre de la caché y se borra la anterior.
-const CACHE = "biblioteca-2.33-f6eb5e50";
-const PRECACHE = ["./","index.html","app.css?r=5bdd25a3","jszip.min.js?r=5bdd25a3","epub.js?r=5bdd25a3","lector.js?r=5bdd25a3","resumen.js?r=5bdd25a3","orden.js?r=5bdd25a3","seguridad.js?r=5bdd25a3","organizar.js?r=5bdd25a3","explorar.js?r=5bdd25a3","datos.js?r=5bdd25a3","cuaderno.js?r=5bdd25a3","saltocap.js?r=5bdd25a3","app.js?r=5bdd25a3","tarjeta.js?r=5bdd25a3","notas.js?r=5bdd25a3","paneles.js?r=5bdd25a3","extras.js?r=5bdd25a3","ajustes.js?r=5bdd25a3","inicio.js?r=5bdd25a3","vocab.js?r=5bdd25a3","nube.js?r=5bdd25a3","carpeta.js?r=5bdd25a3","diag.js?r=5bdd25a3","manifest.webmanifest","apple-touch-icon.png","icon-192.png","icon-512.png","icon-152.png","icon-167.png","icon-maskable-512.png","favicon-32.png","letras/Literata-Regular.woff2","letras/Literata-Italic.woff2","letras/Literata-Bold.woff2","letras/Literata-BoldItalic.woff2"];
+const CACHE = "biblioteca-2.34-4d1263c9";
+const PRECACHE = ["./","index.html","app.css?r=fc92d1d8","jszip.min.js?r=fc92d1d8","epub.js?r=fc92d1d8","lector.js?r=fc92d1d8","resumen.js?r=fc92d1d8","orden.js?r=fc92d1d8","seguridad.js?r=fc92d1d8","organizar.js?r=fc92d1d8","explorar.js?r=fc92d1d8","datos.js?r=fc92d1d8","cuaderno.js?r=fc92d1d8","saltocap.js?r=fc92d1d8","app.js?r=fc92d1d8","tarjeta.js?r=fc92d1d8","notas.js?r=fc92d1d8","paneles.js?r=fc92d1d8","extras.js?r=fc92d1d8","ajustes.js?r=fc92d1d8","inicio.js?r=fc92d1d8","vocab.js?r=fc92d1d8","nube.js?r=fc92d1d8","carpeta.js?r=fc92d1d8","apple.js?r=fc92d1d8","diag.js?r=fc92d1d8","manifest.webmanifest","apple-touch-icon.png","icon-192.png","icon-512.png","icon-152.png","icon-167.png","icon-maskable-512.png","favicon-32.png","letras/Literata-Regular.woff2","letras/Literata-Italic.woff2","letras/Literata-Bold.woff2","letras/Literata-BoldItalic.woff2"];
 const CRITICOS = n => n === "./" || n === "index.html" || /\?r=/.test(n);
 
 self.addEventListener("install", e => {
