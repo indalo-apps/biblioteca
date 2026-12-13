@@ -781,7 +781,7 @@ function fichaDe(l,bl){
   bl=bl||{};
   return aplicaEd({ed:normEd(l.ed)||undefined,id:l.id,titulo:l.titulo||"Libro sin título",autor:limpiaAutor(l.autor||""),idioma:l.idioma||"",archivo:l.archivo||"",tam:+l.tam||0,...metaOrden(l),
     nCap:+l.nCap||(l.longs||[]).length||0,longs:Array.isArray(l.longs)?l.longs:[],total:+l.total||0,toc:tocCorto(l.toc),pl:[],
-    anadido:l.anadido||Date.now(),alta:+l.alta||0,ultimo:l.ultimo||0,pos:l.pos||{cap:0,off:0},prog:l.prog||0,
+    anadido:l.anadido||Date.now(),...(+l.alta?{alta:+l.alta}:{}),ultimo:l.ultimo||0,pos:l.pos||{cap:0,off:0},prog:l.prog||0,
     resumen:l.resumen||{intro:"",agrupar:"capitulos",notas:true},
     marcadores:(l.marcadores||[]).filter(x=>x&&!(bl[x.id]&&bl[x.id]>=(x.mod||x.fecha||0))),colecciones:l.colecciones||[],
     paraLeer:!!l.paraLeer,terminado:l.terminado||0,estT:+l.estT||0,abierto:!!l.abierto,tiempo:+l.tiempo||0,...ubicDe(l),cua:normCua(l.cua)||undefined,sinArchivo:true});
@@ -1410,7 +1410,7 @@ function abrirAjustes(){
 async function datosCopia(){
   const libros=(await DB.todos("libros")).map(m=>({id:m.id,titulo:m.titulo,autor:m.autor,idioma:m.idioma||"",archivo:m.archivo||"",
     tam:m.tam||0,nCap:m.nCap||0,longs:m.longs||[],total:m.total||0,toc:tocCorto(m.toc),autorOrden:m.autorOrden||"",editorial:m.editorial||"",anio:m.anio||0,serie:m.serie||"",serieN:m.serieN||0,
-    pos:m.pos,prog:m.prog,resumen:m.resumen,ultimo:m.ultimo,alta:m.alta||0,marcadores:m.marcadores||[],colecciones:m.colecciones||[],paraLeer:!!m.paraLeer,terminado:m.terminado||0,estT:m.estT||0,abierto:!!m.abierto,anadido:m.anadido||0,tiempo:m.tiempo||0,posD:m.posD||"",posN:m.posN||"",...ubicDe(m),ed:m.ed||null,cua:m.cua||null}));
+    pos:m.pos,prog:m.prog,resumen:m.resumen,ultimo:m.ultimo,...(m.alta?{alta:m.alta}:{}),marcadores:m.marcadores||[],colecciones:m.colecciones||[],paraLeer:!!m.paraLeer,terminado:m.terminado||0,estT:m.estT||0,abierto:!!m.abierto,anadido:m.anadido||0,tiempo:m.tiempo||0,posD:m.posD||"",posN:m.posN||"",...ubicDe(m),ed:m.ed||null,cua:m.cua||null}));
   return {app:"biblioteca",version:5,fecha:new Date().toISOString(),libros,marcas:await DB.todos("marcas"),borradas:store.get("bib.borradas",{}),quitados:store.get("bib.quitados",{}),fuera:store.get("bib.fuera",{}),
     colecciones:store.get("bib.colecciones",[]),colFuera:store.get("bib.col-fuera",{}),colAlta:store.get("bib.col-alta",{}),vistas:vistasTodas(),lectura:store.get("bib.lectura",{}),objetivo:store.get("bib.objetivo",null),ritmo:store.get("bib.ritmo",null),subrayado:PREF.lector.sub,
     vocab:store.get("bib.vocab",[]),vocabBorr:store.get("bib.vocab-borr",{}),cita:store.get("bib.cita",null),letra:typeof letraParaCopia==="function"?letraParaCopia():null,copiaCarp:store.get("bib.copia-carp",0)};
@@ -1429,7 +1429,7 @@ async function exportarCopia(completa){
   if(ok){store.set("bib.ultima-copia",Date.now());store.set("bib.copia-pospuesta",0)}
 }
 /* FUSIÓN de una copia (archivo) o del estado del servidor de sincronización con lo de este dispositivo. Devuelve qué ha cambiado. */
-const meta0=m=>({r:m.resumen,p:m.pos,g:m.prog,u:m.ultimo,k:m.marcadores,c:m.colecciones,l:!!m.paraLeer,t:m.terminado||0,e:m.estT||0,a:!!m.abierto,s:m.tiempo||0,d:(m.ed&&m.ed.t)||0,q:(m.cua&&m.cua.t)||0,w:[m.ubic||"",!!m.ubicA,m.ubicT||0],n:m.anadido||0});
+const meta0=m=>({r:m.resumen,p:m.pos,g:m.prog,u:m.ultimo,k:m.marcadores,c:m.colecciones,l:!!m.paraLeer,t:m.terminado||0,e:m.estT||0,a:!!m.abierto,s:m.tiempo||0,d:(m.ed&&m.ed.t)||0,q:(m.cua&&m.cua.t)||0,w:[m.ubic||"",!!m.ubicA,m.ubicT||0],n:m.anadido||0,h:m.alta||0});
 async function fusionarDatos(j){
   /* FUSIÓN: cada subrayado se queda en su versión más reciente (campo «mod»; en copias antiguas, su fecha);
      un subrayado borrado en un sitio después de su última edición en el otro se borra también. Nada se pisa a ciegas. */
@@ -1450,6 +1450,7 @@ async function fusionarDatos(j){
   for(const l of j.libros||[]){const m=await DB.get("libros",l.id);if(!m)continue;const antes=JSON.stringify(meta0(m));
     // cuándo se añadió (2.24): la primera vez en cualquier dispositivo. Así todos tienen la misma ficha y no se pisan su paquete al sincronizar
     if(+l.anadido>0&&!(+m.anadido>0&&+m.anadido<=+l.anadido))m.anadido=+l.anadido;
+    if(+l.alta>(+m.alta||0))m.alta=+l.alta;   // 2.36.1: la entrada más reciente (para los quitados en otro dispositivo)
     const rl=m.resumen||{},rc=l.resumen||{};   // el resumen: gana el cambiado más tarde («mod»); en copias sin fecha, como antes
     if(rl.mod||rc.mod){if((rc.mod||0)>(rl.mod||0))m.resumen=rc}else m.resumen=Object.assign({},rc,rl.intro?rl:{});
     if(l.pos&&(l.ultimo||0)>(m.ultimo||0)){   // la posición de lectura más reciente
@@ -1492,7 +1493,7 @@ async function fusionarDatos(j){
   {const ya=new Set((await DB.todos("libros")).map(x=>x.id)),q=store.get("bib.quitados",{}),flm=Object.assign({},store.get("bib.fuera",{}));let c=false;
     for(const [id,ts] of Object.entries(j.fuera&&typeof j.fuera==="object"?j.fuera:{}))if(+ts>(flm[id]||0))flm[id]=+ts;
     for(const l of j.libros||[]){if(!l||!l.id||ya.has(l.id))continue;
-      if(!(flm[l.id]&&flm[l.id]>=(l.anadido||0))){
+      if(!(flm[l.id]&&!entroDespues(l,flm[l.id]))){
         const f=fichaDe(l,bl),prev=q[l.id];
         if(prev){const ids=new Set(f.marcadores.map(x=>x.id));f.marcadores.push(...(prev.marcadores||[]).filter(x=>x&&!ids.has(x.id)&&!(bl[x.id]&&bl[x.id]>=(x.mod||x.fecha||0))));
           if((prev.fecha||0)>(f.ultimo||0)&&prev.pos){f.pos=prev.pos;f.prog=prev.prog||0}delete q[l.id];c=true}
