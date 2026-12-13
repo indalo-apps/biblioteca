@@ -34,7 +34,7 @@ subs = [
 ]
 libro = {"idApple": "AP1", "titulo": "El método de ver", "autor": "Ana Prueba", "archivoBiblioteca": "Libros/- de Apple Books -/prueba.epub", "emparejado": "empaquetado",
          "anadido": "2021-03-05T10:00:00Z", "ultimaVez": "2022-01-02T10:00:00Z", "terminado": True, "terminadoEl": "2021-04-01T10:00:00Z", "progreso": .5,
-         "coleccionAnio": "Leídos en 2021", "posicion": "epubcfi(/6/8[c3]!/4/2/4/1:0)", "marcadores": [{"cfi": "epubcfi(/6/6[c2]!/4/6/1:0)", "creado": "2021-03-07T11:00:00Z"}], "subrayados": subs}
+         "coleccionAnio": "Leídos en 2021", "colecciones": ["Thinking", "— READING —", "Ciencias/Física"], "paraLeer": True, "posicion": "epubcfi(/6/8[c3]!/4/2/4/1:0)", "marcadores": [{"cfi": "epubcfi(/6/6[c2]!/4/6/1:0)", "creado": "2021-03-07T11:00:00Z"}], "subrayados": subs}
 otro = {"idApple": "AP2", "titulo": "Otro libro", "autor": "X", "archivoBiblioteca": "prueba.epub", "emparejado": "nombre", "anadido": "2020-01-01T00:00:00Z",
         "subrayados": [S("epubcfi(/6/4[c1]!/4/4/1,:0,:20)", "Frase inventada número %d que no sale en el libro" % i, "amarillo", "2020-01-01T00:00:00Z", "O-%d" % i) for i in range(6)]}
 dudoso = {"idApple": "AP3", "titulo": "Dudoso", "archivoBiblioteca": "prueba.epub", "emparejado": "dudoso", "subrayados": [S("x", "y", "amarillo", "", "D-1")]}
@@ -109,6 +109,9 @@ with sync_playwright() as p:
         ok(m["anadido"] == 1614938400000, "fecha de adición: la del primer subrayado")
         ok(m["ultimo"] == 1641117600000 and m["terminado"] == 1617271200000, "última vez abierto y terminado, con la fecha de Libros")
         ok("Leídos en 2021" in m["col"] and "Leídos en 2021" in pg.evaluate("()=>store.get('bib.colecciones',[])"), "en la colección «Leídos en 2021»")
+        cs = pg.evaluate("()=>store.get('bib.colecciones',[])")
+        ok(all(x in m["col"] and x in cs for x in ["Thinking", "— READING —", "Ciencias Física"]), f"en sus colecciones de Libros, con el mismo nombre ({m['col']})")
+        ok(pg.evaluate("id=>DB.get('libros',id).then(m=>!!m.paraLeer)", ID) is False, "terminado: no se marca «Para leer» aunque lo estuviera en Libros")
         ok(len(m["mk"]) == 1 and m["mk"][0]["cap"] == 2 and m["mk"][0]["off"] == C["ini"] - 4, f"el marcador, en su sitio ({m['mk']})")
         ok(m["pos"]["cap"] == 3 and m["prog"] > 0, f"la página por la que ibas ({m['pos']}, {m['prog']} %)")
         ok("no he encontrado" in m["n"] and "«Este texto no está en ningún sitio del libro de prueba»" in m["n"], "lo que no aparece, en las notas del libro")
