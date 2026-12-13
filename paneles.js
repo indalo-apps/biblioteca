@@ -228,7 +228,7 @@ const AA_ABRE=Object.assign({texto:false,sub:false,pantalla:false},store.get("bi
 // 2.12: explica qué tamaño se está cambiando
 function textoFsl(){return fsPropio()?`Este libro tiene su propio tamaño. Los demás usan ${PREF.lector.fs} px.`:"El tamaño se cambia en todos los libros que no tengan uno propio."}
 function abrirTexto(ancla){
-  const P=PREF.lector,ld=()=>lectorOscuro()?"oscuro":"claro",ancho=innerWidth>=900,anchoL=innerWidth>=700;
+  const P=PREF.lector,ld=()=>lectorOscuro()?"oscuro":"claro",ancho=innerWidth>=900,anchoL=innerWidth>=700&&!(innerWidth>innerHeight&&innerHeight<=520);
   const h=abrirHoja("Temas y ajustes",`
     <div class="aa-tam"><button class="btn" data-fs="-1" aria-label="Letra más pequeña"><span class="aa-p" aria-hidden="true">A</span></button><span id="v-fs" class="sr" aria-live="polite">${fsActual()} px</span><button class="btn" data-fs="1" aria-label="Letra más grande"><span class="aa-g" aria-hidden="true">A</span></button></div>
     ${L?`<label class="cita-f aa-neg"><input type="checkbox" id="aa-fsl" ${fsPropio()?"checked":""} aria-describedby="aa-fsl-h"> Solo en este libro</label><div class="hint" id="aa-fsl-h">${textoFsl()}</div>`:""}

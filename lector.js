@@ -155,7 +155,9 @@ class Lector{
     let W=dos?Math.floor((disp-gap)/2):disp;
     // 2.36: el ancho se mide en letras de la letra que se está usando: Cómoda ≈ 66 por línea (también con dos páginas),
     // Media ≈ 80 y Ancha ≈ 120, para pantallas grandes
-    const maxW=Math.max(420,Math.round(this.anchoLetra()*(dos?66:([66,120,80][this.pref.ancho]||66))));if(W>maxW)W=maxW;
+    // 2.37: en un móvil en horizontal (pantalla baja) no se pone tope: caben pocas líneas y el texto usa todo el ancho
+    const movilH=r.width>r.height&&r.height<=520;
+    const maxW=Math.max(420,Math.round(this.anchoLetra()*(dos?66:([66,120,80][this.pref.ancho]||66))));if(W>maxW&&!movilH)W=maxW;
     const VW=dos?2*W+gap:W,izq=mx+s.l+Math.floor((disp-VW)/2);
     const H=Math.floor(r.height-top-bot);
     this.dos=dos;this.W=Math.max(120,W);this.H=Math.max(160,H);this.gap=gap;this.VW=dos?2*this.W+gap:this.W;
