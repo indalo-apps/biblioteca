@@ -40,6 +40,12 @@ with sync_playwright() as p:
     ok(r[1] == "Juan 2020", "lo escrito a mano en «Datos del libro» no se toca")
     ok(r[2] == 1, "la limpieza se hace una sola vez")
     ok(pg.evaluate("()=>fichaDe({id:'z',autor:'María Ruiz 2018'},{}).autor") == "María Ruiz", "las fichas que llegan de otro dispositivo también se limpian")
+    # 2.36.1: un libro quitado antes y vuelto a traer (importado con fecha de adición antigua) no se vuelve a quitar al sincronizar
+    r = pg.evaluate("""async()=>{const l=(await DB.todos('libros'))[0],t=Date.now();
+        await DB.put('libros',{...l,id:'q1',anadido:1e12,alta:t});await DB.put('libros',{...l,id:'q2',anadido:1e12,alta:0});
+        await fusionarDatos({app:'biblioteca',version:5,libros:[],marcas:[],borradas:{},quitados:{},fuera:{q1:t-5000,q2:t-5000}});
+        return [!!(await DB.get('libros','q1')),!!(await DB.get('libros','q2'))]}""")
+    ok(r == [True, False], f"un libro que volvió a entrar después de quitarlo se queda; uno que no, se quita ({r})")
     pg.context.close()
 
     for nombre, vp, tema in (("iPhone claro", {"width": 393, "height": 852}, "light"), ("iPhone oscuro", {"width": 393, "height": 852}, "dark")):
