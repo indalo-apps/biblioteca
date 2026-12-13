@@ -78,7 +78,8 @@ svg.ic{width:1.35em;height:1.35em;fill:none;stroke:currentColor;stroke-width:1.9
 .lib-t{display:none}
 .lib-i{display:flex;align-items:center;gap:.4rem;margin-top:.45rem;min-height:30px}
 .lib-e{font-size:.8rem;color:var(--mut);font-weight:600;white-space:nowrap}
-.n-sub{font-size:.78rem;color:var(--mut);font-weight:600;margin-right:auto}
+.n-sub{font-size:.78rem;color:var(--mut);font-weight:600;margin-right:auto;display:inline-flex;align-items:center;gap:.25em;cursor:default}
+.n-sub svg.ic{width:1.25em;height:1.25em;stroke-width:1.8}
 .nuevo{display:inline-block;background:var(--nuevo);color:var(--nuevof);font-size:.68rem;font-weight:800;letter-spacing:.05em;padding:.2em .65em;border-radius:20px}
 .btn.mas{flex:none;min-height:44px;min-width:44px;margin:-8px -10px -8px auto;border:0;background:none;font-size:1.15rem;letter-spacing:.06em;color:var(--mut);padding:0}
 #estante.lista{grid-template-columns:1fr;gap:0}
