@@ -93,6 +93,14 @@ function filtraCSS(texto){
   return out;
 }
 
+/* 2.36: autores con el año pegado («Pankaj Garg 2019», «Ana Pérez (2019)», «Garg, 2019»): se quita el año del final de cada autor
+   y se descartan los «autores» que solo son un año. Lo que se escribe a mano en «Datos del libro» no se toca. */
+function limpiaAutor(a){
+  const s=String(a||"");if(!/\d{4}/.test(s))return s;
+  const re=/[\s,(\[–—-]*\b(?:1[4-9]\d\d|20\d\d)\b(?:\s*[-–]\s*(?:1[4-9]\d\d|20\d\d))?[)\]]?\s*$/;
+  return s.split(/(\s*;\s*|\s*&\s*|\s+y\s+|\s+and\s+)/).map((x,i)=>i%2?x:x.split(/(\s*,\s*)/).map((y,j)=>j%2?y:y.replace(re,"")).join(""))
+    .join("").replace(/\s*,\s*(?=,|;|$)/g,"").replace(/^[\s,;]+|[\s,;]+$/g,"").replace(/\s{2,}/g," ").trim();
+}
 /* Datos del libro sacados del índice (OPF): título, autor, idioma y, desde la 2.6, lo que sirve para ordenar:
    autor «para ordenar» (file-as), editorial, año, serie y número dentro de la serie. */
 function leerMeta(opf){
@@ -103,7 +111,7 @@ function leerMeta(opf){
   const fechas=hijos(opf,"date").map(txt).map(f=>(f.match(/\b(1[4-9]|20)\d\d\b/)||[""])[0]).filter(Boolean);
   let serie=nom("calibre:series"),serieN=parseFloat(nom("calibre:series_index"))||0;
   if(!serie){const c=metas.find(m=>at(m,"property")==="belongs-to-collection");if(c){serie=txt(c);serieN=parseFloat(porRef(at(c,"id"),"group-position"))||0}}
-  return {titulo:txt(hijos(opf,"title")[0])||"Sin título",autor:cr.map(txt).filter(Boolean).join(", "),idioma:(txt(hijos(opf,"language")[0])||"es").toLowerCase(),
+  return {titulo:txt(hijos(opf,"title")[0])||"Sin título",autor:limpiaAutor(cr.map(txt).map(limpiaAutor).filter(Boolean).join(", ")),idioma:(txt(hijos(opf,"language")[0])||"es").toLowerCase(),
     autorOrden:fileAs,isbn:(hijos(opf,"identifier").map(x=>txt(x).toUpperCase().replace(/^URN:ISBN:/,"").replace(/[^0-9X]/g,"")).find(x=>/^97[89]\d{10}$/.test(x)||/^\d{9}[\dX]$/.test(x))||""),editorial:txt(hijos(opf,"publisher")[0]),anio:fechas.length?Math.min(...fechas.map(Number)):0,serie,serieN};
 }
 // Solo los datos del libro, sin leer los capítulos (para completar libros añadidos antes de la 2.6)
@@ -282,5 +290,6 @@ async function importar(datos,alProgreso){
   return {libro,meta:libro.meta,longs,pl:pl.length>=5?pl:[],toc:libro.toc.map(({label,cap,off,nivel})=>({label,cap,off:off||0,nivel})),limpieza:LIMPIEZA};
 }
 
-return {abrir,soloMeta,capitulo,portada,textoNodos,posicionDeId,importar,paginasImpresas,LIMPIEZA};
+return {abrir,soloMeta,capitulo,portada,textoNodos,posicionDeId,importar,paginasImpresas,LIMPIEZA,limpiaAutor};
 })();
+const limpiaAutor=EPUB.limpiaAutor;   // 2.36: también para las fichas que llegan de otros dispositivos

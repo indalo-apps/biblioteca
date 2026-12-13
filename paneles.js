@@ -228,7 +228,7 @@ const AA_ABRE=Object.assign({texto:false,sub:false,pantalla:false},store.get("bi
 // 2.12: explica qué tamaño se está cambiando
 function textoFsl(){return fsPropio()?`Este libro tiene su propio tamaño. Los demás usan ${PREF.lector.fs} px.`:"El tamaño se cambia en todos los libros que no tengan uno propio."}
 function abrirTexto(ancla){
-  const P=PREF.lector,ld=()=>lectorOscuro()?"oscuro":"claro",ancho=innerWidth>=900;
+  const P=PREF.lector,ld=()=>lectorOscuro()?"oscuro":"claro",ancho=innerWidth>=900,anchoL=innerWidth>=700;
   const h=abrirHoja("Temas y ajustes",`
     <div class="aa-tam"><button class="btn" data-fs="-1" aria-label="Letra más pequeña"><span class="aa-p" aria-hidden="true">A</span></button><span id="v-fs" class="sr" aria-live="polite">${fsActual()} px</span><button class="btn" data-fs="1" aria-label="Letra más grande"><span class="aa-g" aria-hidden="true">A</span></button></div>
     ${L?`<label class="cita-f aa-neg"><input type="checkbox" id="aa-fsl" ${fsPropio()?"checked":""} aria-describedby="aa-fsl-h"> Solo en este libro</label><div class="hint" id="aa-fsl-h">${textoFsl()}</div>`:""}
@@ -244,8 +244,8 @@ function abrirTexto(ancla){
     <div class="hint" id="aa-gu">Guiones</div><div class="seg" role="group" aria-labelledby="aa-gu"><button data-gu="1" aria-pressed="${P.guiones!==false}">Partir palabras</button><button data-gu="0" aria-pressed="${P.guiones===false}">Sin guiones</button></div>
     <div class="hint" id="aa-cont">Al leer</div><div class="seg" role="group" aria-labelledby="aa-cont"><button data-cont="0" aria-pressed="${!P.continuo}">Pasar páginas</button><button data-cont="1" aria-pressed="${!!P.continuo}">Desplazamiento continuo</button></div>
     <label class="cita-f aa-neg"><input type="checkbox" id="aa-est" ${P.estilo==="app"?"":"checked"}> Respetar el estilo del libro (títulos centrados, sangrías, versalitas…)</label>
-    ${ancho?`<div class="hint" id="aa-anc">Columna (una página)</div><div class="seg" role="group" aria-labelledby="aa-anc"><button data-anc="0" aria-pressed="${!P.ancho}">Normal</button><button data-anc="1" aria-pressed="${!!P.ancho}">Ancha</button></div>
-    <div class="hint" id="aa-dos">Páginas</div><div class="seg" role="group" aria-labelledby="aa-dos"><button data-dos="0" aria-pressed="${P.dos===false}">Una</button><button data-dos="1" aria-pressed="${P.dos!==false}">Dos, en horizontal</button></div>`:""}
+    ${anchoL?`<div class="hint" id="aa-anc">Ancho de la línea</div><div class="seg" role="group" aria-labelledby="aa-anc" aria-describedby="aa-anc-h"><button data-anc="0" aria-pressed="${!P.ancho}">Cómoda</button><button data-anc="2" aria-pressed="${P.ancho===2}">Media</button><button data-anc="1" aria-pressed="${P.ancho===1}">Ancha</button></div><div class="hint" id="aa-anc-h">Cómoda: unas 65 letras por línea, lo más descansado para leer. Con dos páginas se usa siempre la cómoda.</div>`:""}
+    ${ancho?`<div class="hint" id="aa-dos">Páginas</div><div class="seg" role="group" aria-labelledby="aa-dos"><button data-dos="0" aria-pressed="${P.dos===false}">Una</button><button data-dos="1" aria-pressed="${P.dos!==false}">Dos, en horizontal</button></div>`:""}
     </div></details>
     ${typeof pantallaAaHTML==="function"?`<details class="aa-sec" data-sec="pantalla" ${AA_ABRE.pantalla?"open":""}><summary>Pantalla<small>encendida, más oscuro, hora</small></summary><div class="aa-sec-c">${pantallaAaHTML()}</div></details>`:""}
     <details class="aa-sec" data-sec="sub" ${AA_ABRE.sub?"open":""}><summary>Subrayado<small>forma, colores…</small></summary><div class="aa-sec-c">${seccionSub()}</div></details>`,
@@ -262,7 +262,7 @@ function abrirTexto(ancla){
     else if(b.dataset.mg){P.margen=+b.dataset.mg;marca("[data-mg]",P.margen)}
     else if(b.dataset.j!=null){P.justificar=b.dataset.j==="1";marca("[data-j]",b.dataset.j)}
     else if(b.dataset.gu!=null){P.guiones=b.dataset.gu==="1";marca("[data-gu]",b.dataset.gu)}
-    else if(b.dataset.anc!=null){P.ancho=b.dataset.anc==="1"?1:0;marca("[data-anc]",b.dataset.anc)}
+    else if(b.dataset.anc!=null){P.ancho=+b.dataset.anc||0;marca("[data-anc]",b.dataset.anc)}
     else if(b.dataset.dos!=null){P.dos=b.dataset.dos==="1";marca("[data-dos]",b.dataset.dos)}
     else if(b.dataset.cont!=null){P.continuo=b.dataset.cont==="1";marca("[data-cont]",b.dataset.cont)}
     else return;

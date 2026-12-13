@@ -1,6 +1,15 @@
 /* Biblioteca · pantalla Inicio y objetivos de lectura (2.27, antes dentro de app.js). © 2026 Carlos Moreno Otto. Todos los derechos reservados. */
 "use strict";
-let INI_M=[];   // los últimos subrayados que se ven en Inicio
+let INI_M=[],INI_C=[];   // los últimos subrayados y las citas para hoy que se ven en Inicio
+/* 2.36: Citas para hoy. Tres subrayados de hace más de un mes (o de cuando sea, si aún no hay), elegidos por el día:
+   los mismos todo el día y en todos los dispositivos. «Otras tres» cambia la tanda (bib.citas-dia). */
+function citasDeHoy(ms,n){
+  const hoy=hoyK(),d=store.get("bib.citas-dia",{}),vez=d.k===hoy?(+d.n||0):0,mes=Date.now()-30*864e5;
+  const buena=m=>{const t=(m.texto||"").trim();return t.length>=40&&t.length<=480&&/[\p{L}]{3}/u.test(t)};
+  let l=ms.filter(m=>buena(m)&&(m.fecha||0)<mes);if(l.length<n*2)l=ms.filter(buena);
+  const h=s=>{let x=2166136261;for(let i=0;i<s.length;i++){x^=s.charCodeAt(i);x=Math.imul(x,16777619)}return x>>>0};
+  return l.map(m=>[h(hoy+"·"+vez+"·"+m.id),m]).sort((a,b)=>a[0]-b[0]).slice(0,n).map(x=>x[1]);
+}
 function tarjeta(m,grande){
   return `<div class="ini-c${grande?" g":""}"><button class="lib-p${m.sinArchivo?" sin-arch":""}" data-abrir="${esc(m.id)}" aria-label="${esc(etiquetaLibro(m))}">${portadaHtml(m)}</button>
     <div class="ini-m"><div><b>${esc(m.titulo)}</b><small>${esc(m.autor||"")}</small></div><button class="btn mas" data-mas="${esc(m.id)}" aria-label="Más opciones de «${esc(m.titulo)}»">···</button></div>
@@ -29,11 +38,15 @@ function pintaInicio(){
 }
 /* 2.27: lo último que has subrayado y las palabras del vocabulario que toca repasar */
 async function inicioExtras(el){
-  let ms=[];try{const ids=new Set(LIBROS.map(l=>l.id));ms=(await DB.todos("marcas")).filter(m=>ids.has(m.libro)).sort((a,b)=>(b.fecha||0)-(a.fecha||0)).slice(0,3)}catch(e){}
-  INI_M=ms;const ex=el.querySelector("#ini-extra");if(!ex||FILTRO.vista!=="inicio")return;
+  let ms=[],cs=[];try{const ids=new Set(LIBROS.map(l=>l.id)),todas=(await DB.todos("marcas")).filter(m=>ids.has(m.libro));
+    ms=todas.slice().sort((a,b)=>(b.fecha||0)-(a.fecha||0)).slice(0,3);
+    {const ult=new Set(ms.map(m=>m.id));cs=citasDeHoy(todas.filter(m=>!ult.has(m.id)),3)}}catch(e){}
+  INI_M=ms;INI_C=cs;const ex=el.querySelector("#ini-extra");if(!ex||FILTRO.vista!=="inicio")return;
   const pend=typeof vocPend==="function"&&typeof vocTodas==="function"?vocPend(vocTodas()).length:0;
   const lb=id=>LIBROS.find(l=>l.id===id);
-  ex.innerHTML=(pend?`<section class="ini-sec"><div class="ini-h"><h2>Vocabulario</h2></div><button class="btn block" data-ini="repasar"><span data-i="notas"></span>Repasar ${pend} palabra${pend===1?"":"s"} de hoy</button></section>`:"")+
+  const citas=cs.length?`<section class="ini-sec" aria-labelledby="h-cit"><div class="ini-h"><h2 id="h-cit">Citas para hoy</h2><button class="btn" data-ini="citas">Otras tres</button></div><ul class="lista-m ini-cit">${cs.map(m=>{const b=lb(m.libro),c=colorInfo(m.color);
+      return `<li><button class="fila-m ini-cita" style="--c:${c.css}" data-ini-ir="${esc(m.id)}"><span class="cita-x">${esc(corto(m.texto,320))}</span><small>${esc(b.titulo)}${b.autor?" · "+esc(b.autor):""} · ${esc(fechaCorta(m.fecha))}</small></button></li>`}).join("")}</ul></section>`:"";
+  ex.innerHTML=citas+(pend?`<section class="ini-sec"><div class="ini-h"><h2>Vocabulario</h2></div><button class="btn block" data-ini="repasar"><span data-i="notas"></span>Repasar ${pend} palabra${pend===1?"":"s"} de hoy</button></section>`:"")+
     (ms.length?`<section class="ini-sec" aria-labelledby="h-ult"><div class="ini-h"><h2 id="h-ult">Últimos subrayados</h2><button class="btn" data-ini="notas">Ver todos</button></div><ul class="lista-m nt-l ini-ult">${ms.map(m=>{const b=lb(m.libro),c=colorInfo(m.color);
       return `<li class="nt"><button class="fila-m nt-b" data-ini-ir="${esc(m.id)}"><span class="nt-t"><span class="nt-tx"><span class="nt-x${m.color==="linea"?" linea":""}" style="--c:${c.css}">${esc(corto(m.texto,160))}</span></span><small>${esc(b.titulo)} · ${esc(fechaCorta(m.fecha))}</small></span></button></li>`}).join("")}</ul></section>`:"");
   iconos(ex);
