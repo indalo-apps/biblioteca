@@ -2,8 +2,8 @@
 // Service worker de Biblioteca: permite usarla sin conexión.
 // CACHE y PRECACHE los escribe «node herramientas/sellar.js» a partir del contenido de los archivos:
 // al cambiar algo cambia el nombre de la caché y se borra la anterior.
-const CACHE = "biblioteca-2.34.1-2afab412";
-const PRECACHE = ["./","index.html","app.css?r=2ed94502","jszip.min.js?r=2ed94502","epub.js?r=2ed94502","lector.js?r=2ed94502","resumen.js?r=2ed94502","orden.js?r=2ed94502","seguridad.js?r=2ed94502","organizar.js?r=2ed94502","explorar.js?r=2ed94502","datos.js?r=2ed94502","cuaderno.js?r=2ed94502","saltocap.js?r=2ed94502","app.js?r=2ed94502","tarjeta.js?r=2ed94502","notas.js?r=2ed94502","paneles.js?r=2ed94502","extras.js?r=2ed94502","ajustes.js?r=2ed94502","inicio.js?r=2ed94502","vocab.js?r=2ed94502","nube.js?r=2ed94502","carpeta.js?r=2ed94502","apple.js?r=2ed94502","diag.js?r=2ed94502","manifest.webmanifest","apple-touch-icon.png","icon-192.png","icon-512.png","icon-152.png","icon-167.png","icon-maskable-512.png","favicon-32.png","letras/Literata-Regular.woff2","letras/Literata-Italic.woff2","letras/Literata-Bold.woff2","letras/Literata-BoldItalic.woff2"];
+const CACHE = "biblioteca-2.35-05e4b081";
+const PRECACHE = ["./","index.html","app.css?r=8b6a4f5c","jszip.min.js?r=8b6a4f5c","epub.js?r=8b6a4f5c","lector.js?r=8b6a4f5c","resumen.js?r=8b6a4f5c","orden.js?r=8b6a4f5c","seguridad.js?r=8b6a4f5c","organizar.js?r=8b6a4f5c","explorar.js?r=8b6a4f5c","datos.js?r=8b6a4f5c","cuaderno.js?r=8b6a4f5c","saltocap.js?r=8b6a4f5c","app.js?r=8b6a4f5c","tarjeta.js?r=8b6a4f5c","notas.js?r=8b6a4f5c","paneles.js?r=8b6a4f5c","extras.js?r=8b6a4f5c","ajustes.js?r=8b6a4f5c","inicio.js?r=8b6a4f5c","vocab.js?r=8b6a4f5c","nube.js?r=8b6a4f5c","carpeta.js?r=8b6a4f5c","apple.js?r=8b6a4f5c","diag.js?r=8b6a4f5c","manifest.webmanifest","apple-touch-icon.png","icon-192.png","icon-512.png","icon-152.png","icon-167.png","icon-maskable-512.png","favicon-32.png","letras/Literata-Regular.woff2","letras/Literata-Italic.woff2","letras/Literata-Bold.woff2","letras/Literata-BoldItalic.woff2"];
 const CRITICOS = n => n === "./" || n === "index.html" || /\?r=/.test(n);
 
 self.addEventListener("install", e => {

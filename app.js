@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.35",["🖍 En cada libro, la cifra de subrayados lleva ahora un icono de subrayador (antes era un lápiz) y, en el ordenador, al pasar el ratón por encima dice «998 subrayados»."]],
   ["2.34.1",["🗂️ Importar de Libros de Apple trae también tus colecciones de Libros, con el mismo nombre, y marca como «Para leer» los que tenías allí. Si ya has importado, «Repasar también los ya importados» las añade sin duplicar nada."]],
   ["2.34",["🍎 Importar de Libros de Apple (en Ajustes): trae los libros que tenías en Libros del Mac con sus subrayados en su sitio y en su color, los marcadores y la página por la que ibas. Usa el archivo «libros-de-apple.json» y los EPUB de tu carpeta Biblioteca (la carpeta conectada, la carpeta entera o los libros que elijas).","📅 Cada libro importado lleva como fecha de adición la de tu primer subrayado, y entra en la colección de su año («Leídos en 2022»…): así puedes ordenarlos por cuándo los leíste.","🔎 Si un subrayado no está donde decía Libros (otra edición), se busca su texto en el libro; lo que no aparece se guarda en «Notas del libro». Se puede parar y seguir otro día, y volver a importar no duplica nada."]],
   ["2.33",["🖼 Más portadas: «Datos del libro» (en el botón ··· de cada libro) busca ahora también en Apple Books. Si a Open Library le falta la portada de tu libro, toca una de las de Apple Books: trae solo la portada y deja los demás datos como están. La revisas antes de guardar."]],
@@ -86,6 +87,7 @@ const IC={
   sobre:'<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/>',
   candado:'<rect x="5.5" y="10.5" width="13" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
   actualizar:'<path d="M19 8a7.5 7.5 0 0 0-13.2-1.5M5 3.5v3.2h3.2M5 16a7.5 7.5 0 0 0 13.2 1.5M19 20.5v-3.2h-3.2"/>',
+  subrayador:'<path d="M14 4l6 6-7.5 7.5H9L7 15.5V12z"/><path d="M7 15.5L4 19h4.5L10 17.5"/><path d="M11 6.5l6.5 6.5"/>',
   sincro:'<path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3M18 3v4h-4M6 21v-4h4"/>'
 };
 // texto sin tildes ni mayúsculas y con la MISMA longitud (para buscar y luego señalar lo encontrado en el texto original)
@@ -434,7 +436,7 @@ function fichaLibro(m,dt){const n=NMARC.get(m.id)||0,el=SEL.on&&SEL.ids.has(m.id
       :`<button class="lib-p${m.sinArchivo?" sin-arch":""}" data-abrir="${esc(m.id)}" aria-label="${esc(etiquetaLibro(m,dt))}">${portadaHtml(m)}</button>`;
     return `<div class="lib${el?" elegido":""}" data-id="${esc(m.id)}">${boton}
       <div class="lib-t"><b>${esc(m.titulo)}</b><small>${esc(m.autor||"")}</small>${dt?`<small class="lib-o">${esc(dt)}</small>`:""}</div>
-      <div class="lib-i">${estadoHtml(m)}${n?`<span class="sr">, ${n} subrayado${n===1?"":"s"}</span>`:""}<span class="n-sub" aria-hidden="true">${n?n+" ✎":""}</span><button class="btn mas" data-mas="${esc(m.id)}" aria-label="Más opciones de «${esc(m.titulo)}»"${SEL.on?" hidden":""}>···</button></div>${dt?`<div class="lib-od" aria-hidden="true">${esc(dt)}</div>`:""}</div>`;
+      <div class="lib-i">${estadoHtml(m)}${n?`<span class="sr">, ${n} subrayado${n===1?"":"s"}</span>`:""}<span class="n-sub" aria-hidden="true"${n?` title="${n} subrayado${n===1?"":"s"}"`:""}>${n?icono("subrayador")+n:""}</span><button class="btn mas" data-mas="${esc(m.id)}" aria-label="Más opciones de «${esc(m.titulo)}»"${SEL.on?" hidden":""}>···</button></div>${dt?`<div class="lib-od" aria-hidden="true">${esc(dt)}</div>`:""}</div>`;
 }
 /* ---- Inicio: seguir leyendo, objetivos de lectura, para leer y añadidos ---- */
 const hoyK=(d=new Date())=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
