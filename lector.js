@@ -1,5 +1,6 @@
 /* Biblioteca · lector de páginas y subrayado con el dedo. © 2026 Carlos Moreno Otto. Todos los derechos reservados. */
 "use strict";
+let ANCHO_CV=null;   // 2.36: lienzo para medir el ancho de las letras
 /* El texto del capítulo se pinta en columnas CSS dentro de la propia página (sin iframes), así que:
    - cada página es una columna; pasar de página es mover el bloque de columnas;
    - NO se usa la selección de texto del sistema (por eso no sale ningún menú): al subrayar, el dedo arrastra sobre las palabras,
@@ -129,6 +130,16 @@ class Lector{
     if(this.raiz&&this.cap>=0&&(q.estilo||"libro")!==(estiloAntes||"libro")){this.irACap(this.cap,{off});return} // cambiar de estilo vuelve a leer el capítulo
     if(this.raiz){this.maqueta();if(this.continuo){this.scrollAOff(off);this.pag=this.pagScroll()}else{this.pag=this.paginaDe(off);this.mover(false)}this.pintar();this.emitir()}
   }
+  // ancho medio de una letra con la letra y el tamaño del lector (con una frase corriente); mientras la letra no ha cargado, no se guarda
+  anchoLetra(){
+    const css=(FUENTES[this.pref.fuente]||FUENTES.newyork).css,f=(this.pref.negrita?"700 ":"")+this.pref.fs+"px "+css;
+    if(this._al&&this._al.f===f)return this._al.v;
+    let v=this.pref.fs*0.45;
+    try{const c=(ANCHO_CV||(ANCHO_CV=document.createElement("canvas"))).getContext("2d");c.font=f;
+      const t="La lectura es a la mente lo que el ejercicio es al cuerpo, y conviene no olvidarlo nunca.";const m=c.measureText(t).width/t.length;
+      if(m>0)v=m;if(!document.fonts||document.fonts.check(f))this._al={f,v}}catch(e){}
+    return v;
+  }
   medidas(){
     const r=this.stage.getBoundingClientRect(),s=this.safe();
     const mx=[16,28,44][this.pref.margen]||28;
@@ -142,7 +153,9 @@ class Lector{
     const dos=!this.pref.continuo&&!!this.pref.dos&&disp>=900&&r.width>r.height*1.05;
     const gap=dos?Math.max(4*mx,88):Math.max(2*mx,40);
     let W=dos?Math.floor((disp-gap)/2):disp;
-    const maxW=Math.max(420,this.pref.fs*(dos?32:(this.pref.ancho?54:36)));if(W>maxW)W=maxW;
+    // 2.36: el ancho se mide en letras de la letra que se está usando: Cómoda ≈ 66 por línea (también con dos páginas),
+    // Media ≈ 80 y Ancha ≈ 120, para pantallas grandes
+    const maxW=Math.max(420,Math.round(this.anchoLetra()*(dos?66:([66,120,80][this.pref.ancho]||66))));if(W>maxW)W=maxW;
     const VW=dos?2*W+gap:W,izq=mx+s.l+Math.floor((disp-VW)/2);
     const H=Math.floor(r.height-top-bot);
     this.dos=dos;this.W=Math.max(120,W);this.H=Math.max(160,H);this.gap=gap;this.VW=dos?2*this.W+gap:this.W;

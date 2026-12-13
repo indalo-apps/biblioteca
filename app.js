@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.36",["🗑 Papelera: lo que borras (subrayados y notas) se guarda 30 días. Está en Notas, al final de la lista, y en Ajustes: puedes recuperar uno, varios o todos, y vuelven a su sitio en el libro y en tus otros dispositivos.","💬 Citas para hoy, en Inicio: cada día, tres de tus subrayados antiguos para releerlos. Toca una para ir a su página, o «Otras tres» para cambiarlas.","📏 Líneas más cómodas en el iPad y el Mac: la columna se queda en unas 65 letras por línea, lo más cómodo para leer. En Aa › Personalizar texto › «Ancho de la línea» puedes elegir Cómoda, Media (como antes) o Ancha.","✍️ Los autores que venían con el año pegado («Pankaj Garg 2019») salen ahora sin él. Lo que cambiaste a mano en «Datos del libro» no se toca."]],
   ["2.35",["🖍 En cada libro, la cifra de subrayados lleva ahora un icono de subrayador (antes era un lápiz) y, en el ordenador, al pasar el ratón por encima dice «998 subrayados»."]],
   ["2.34.1",["🗂️ Importar de Libros de Apple trae también tus colecciones de Libros, con el mismo nombre, y marca como «Para leer» los que tenías allí. Si ya has importado, «Repasar también los ya importados» las añade sin duplicar nada."]],
   ["2.34",["🍎 Importar de Libros de Apple (en Ajustes): trae los libros que tenías en Libros del Mac con sus subrayados en su sitio y en su color, los marcadores y la página por la que ibas. Usa el archivo «libros-de-apple.json» y los EPUB de tu carpeta Biblioteca (la carpeta conectada, la carpeta entera o los libros que elijas).","📅 Cada libro importado lleva como fecha de adición la de tu primer subrayado, y entra en la colección de su año («Leídos en 2022»…): así puedes ordenarlos por cuándo los leíste.","🔎 Si un subrayado no está donde decía Libros (otra edición), se busca su texto en el libro; lo que no aparece se guarda en «Notas del libro». Se puede parar y seguir otro día, y volver a importar no duplica nada."]],
@@ -87,6 +88,7 @@ const IC={
   sobre:'<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/>',
   candado:'<rect x="5.5" y="10.5" width="13" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
   actualizar:'<path d="M19 8a7.5 7.5 0 0 0-13.2-1.5M5 3.5v3.2h3.2M5 16a7.5 7.5 0 0 0 13.2 1.5M19 20.5v-3.2h-3.2"/>',
+  papelera:'<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>',
   subrayador:'<path d="M14 4l6 6-7.5 7.5H9L7 15.5V12z"/><path d="M7 15.5L4 19h4.5L10 17.5"/><path d="M11 6.5l6.5 6.5"/>',
   sincro:'<path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3M18 3v4h-4M6 21v-4h4"/>'
 };
@@ -225,13 +227,17 @@ const DB=(()=>{
     /* Cada cambio sella la marca con «mod» (cuándo se tocó por última vez) y cada borrado se apunta en «bib.borradas»:
        así, al fusionar copias de dos dispositivos se sabe qué versión es más reciente y qué se borró a propósito.
        «fusion» (la usa importarCopia) guarda las marcas tal cual vienen, sin sellar de nuevo. */
-    async cambiarMarcas(puts,dels,fusion){const d=await abre();const t=d.transaction("marcas","readwrite");const s=t.objectStore("marcas");
-      const ahora=Date.now();
+    /* 2.36: lo borrado a propósito pasa a la Papelera (30 días). «papel»: qué ids de «dels» van a la papelera (de serie, todos);
+       no van los trozos que solo se rehacen al juntar o recortar subrayados. */
+    async cambiarMarcas(puts,dels,fusion,papel){const d=await abre();const t=d.transaction("marcas","readwrite");const s=t.objectStore("marcas");
+      const ahora=Date.now(),viejas=[];
+      if(!fusion&&dels.length&&typeof PAPEL!=="undefined"){const q=new Set(papel||dels);dels.forEach(k=>{if(!q.has(k))return;const r=s.get(k);r.onsuccess=()=>{if(r.result)viejas.push(r.result)}})}
       if(!fusion){puts.forEach(m=>{m.mod=ahora});
         if(dels.length||puts.length){const b=store.get("bib.borradas",{});let c=false;
           dels.forEach(k=>{b[k]=ahora;c=true});puts.forEach(m=>{if(b[m.id]){delete b[m.id];c=true}});
           if(c){for(const k of Object.keys(b))if(ahora-b[k]>730*864e5)delete b[k];store.set("bib.borradas",b)}}}
-      puts.forEach(m=>s.put(m));dels.forEach(k=>s.delete(k));await hecho(t);if(!fusion)avisaCambio()},
+      puts.forEach(m=>s.put(m));dels.forEach(k=>s.delete(k));await hecho(t);if(!fusion)avisaCambio();
+      if(viejas.length)try{await PAPEL.guarda(viejas)}catch(e){}},
     async borrarLibro(id,conMarcas=true){avisaCambio();const d=await abre();const t=d.transaction(["libros","archivos","marcas"],"readwrite");t.objectStore("libros").delete(id);t.objectStore("archivos").delete(id);
       if(!conMarcas)return hecho(t);
       const ix=t.objectStore("marcas").index("libro"),c=ix.openKeyCursor(IDBKeyRange.only(id));
@@ -366,6 +372,18 @@ async function migrarMeta(){
     Object.assign(g,metaOrden(x));aplicaEd(g);if(L&&L.id===g.id){Object.assign(L,metaOrden(x));aplicaEd(L)}   // el libro abierto también, o lo pisaría al guardar
     await DB.put("libros",g);n++}
   if(n)await renderBiblio();
+}
+/* 2.36: quita el año pegado al autor en los libros que ya estaban (salvo si el autor se cambió a mano en «Datos del libro») */
+async function migrarAutores(){
+  if(store.get("bib.autores-v",0)>=1)return;
+  let n=0;
+  for(const r of await DB.crudo("libros")){
+    if(r.ed&&r.ed.f&&r.ed.f.autor!==undefined)continue;
+    const c=limpiaAutor(r.autor||"");if(c===(r.autor||""))continue;
+    const g=await DB.get("libros",r.id);if(!g)continue;g.autor=c;if(L&&L.id===g.id)L.autor=c;
+    await DB.putCallado(g);n++}
+  store.set("bib.autores-v",1);
+  if(n){store.set("bib.nube-sucio",1);avisaCambio();await renderBiblio()}
 }
 /* Saca las portadas de las fichas y las pasa a miniaturas (2.23). También las guardadas como Blob (hasta la 2.4); si el
    Blob está roto, la rehace desde el EPUB. Se hace de una en una, sin avisar a la sincronización (las portadas no viajan).
@@ -543,7 +561,9 @@ $("#inicio").addEventListener("click",e=>{
   if(e.target.closest("[data-ini=objetivo]"))return abrirObjetivos();
   if(e.target.closest("[data-ini=notas]"))return irVista("notas");
   if(e.target.closest("[data-ini=repasar]"))return typeof vocRepasar==="function"&&vocRepasar();
-  const ir=e.target.closest("[data-ini-ir]");if(ir){const m=INI_M.find(x=>x.id===ir.dataset.iniIr);if(m&&typeof ngIr==="function")ngIr(m);return}
+  if(e.target.closest("[data-ini=citas]")){const d=store.get("bib.citas-dia",{}),k=hoyK();store.set("bib.citas-dia",{k,n:(d.k===k?(+d.n||0):0)+1});
+    return inicioExtras($("#inicio")).then(()=>{const b=$("#inicio [data-ini=citas]");if(b)b.focus({preventScroll:true})})}
+  const ir=e.target.closest("[data-ini-ir]");if(ir){const m=INI_M.find(x=>x.id===ir.dataset.iniIr)||(typeof INI_C!=="undefined"?INI_C.find(x=>x.id===ir.dataset.iniIr):null);if(m&&typeof ngIr==="function")ngIr(m);return}
   const a=e.target.closest("[data-abrir]");if(a){abrirLibro(a.dataset.abrir);return}
   const m=e.target.closest("[data-mas]");if(m)opcionesLibro(m.dataset.mas,m);
 });
@@ -758,7 +778,7 @@ const usuarioDe=m=>{const o={};USUARIO.forEach(k=>{if(m[k]!==undefined)o[k]=m[k]
 const tocCorto=t=>(t||[]).slice(0,400).map(x=>({label:String(x.label||"").slice(0,120),cap:+x.cap||0,off:+x.off||0,nivel:+x.nivel||0}));
 function fichaDe(l,bl){
   bl=bl||{};
-  return aplicaEd({ed:normEd(l.ed)||undefined,id:l.id,titulo:l.titulo||"Libro sin título",autor:l.autor||"",idioma:l.idioma||"",archivo:l.archivo||"",tam:+l.tam||0,...metaOrden(l),
+  return aplicaEd({ed:normEd(l.ed)||undefined,id:l.id,titulo:l.titulo||"Libro sin título",autor:limpiaAutor(l.autor||""),idioma:l.idioma||"",archivo:l.archivo||"",tam:+l.tam||0,...metaOrden(l),
     nCap:+l.nCap||(l.longs||[]).length||0,longs:Array.isArray(l.longs)?l.longs:[],total:+l.total||0,toc:tocCorto(l.toc),pl:[],
     anadido:l.anadido||Date.now(),ultimo:l.ultimo||0,pos:l.pos||{cap:0,off:0},prog:l.prog||0,
     resumen:l.resumen||{intro:"",agrupar:"capitulos",notas:true},
@@ -948,7 +968,7 @@ async function seguirEnlace(a){
 // 2.12: el libro abierto puede tener su propio tamaño de letra; si no, el general
 const fsPropio=()=>{const m=PREF.lector.fsLibro;return L&&m&&+m[L.id]?+m[L.id]:0};
 const fsActual=()=>fsPropio()||PREF.lector.fs;
-function prefEfectiva(){const P=PREF.lector,t=temaDe(P.tema);return {guiones:P.guiones!==false,fs:fsActual(),fuente:P.fuente==="tema"?t.fuente:P.fuente,lh:P.lh,margen:P.margen,justificar:P.justificar,negrita:!!(P.negrita||t.negrita),dos:P.dos!==false,estilo:P.estilo==="app"?"app":"libro",ancho:P.ancho?1:0,continuo:!!P.continuo}}
+function prefEfectiva(){const P=PREF.lector,t=temaDe(P.tema);return {guiones:P.guiones!==false,fs:fsActual(),fuente:P.fuente==="tema"?t.fuente:P.fuente,lh:P.lh,margen:P.margen,justificar:P.justificar,negrita:!!(P.negrita||t.negrita),dos:P.dos!==false,estilo:P.estilo==="app"?"app":"libro",ancho:[0,1,2].includes(P.ancho)?P.ancho:0,continuo:!!P.continuo}}
 function aplicaPrefLector(mantener){
   aplicaTema();
   lector.aplicarPref(prefEfectiva(),mantener);
@@ -1032,7 +1052,9 @@ async function fijarMarcas(cap,nueva){
   const vieja=MARC.get(cap)||[],mapa=new Map(vieja.map(m=>[m.id,JSON.stringify(m)]));
   const puts=nueva.filter(m=>mapa.get(m.id)!==JSON.stringify(m)),ids=new Set(nueva.map(m=>m.id)),dels=vieja.filter(m=>!ids.has(m.id)).map(m=>m.id);
   MARC.set(cap,nueva.map(m=>({...m})));pintaMapa();
-  await DB.cambiarMarcas(puts,dels);
+  // a la papelera, lo que desaparece de verdad: no lo que se junta con otro subrayado o se queda recortado (salvo si se pierde su nota)
+  const papel=vieja.filter(m=>dels.includes(m.id)&&!nueva.some(n=>n.ini<m.fin&&n.fin>m.ini&&(!(m.nota||"").trim()||(n.nota||"").includes(m.nota.trim())))).map(m=>m.id);
+  await DB.cambiarMarcas(puts,dels,false,papel);
 }
 // o.silencio: sin aviso (trozo de un subrayado que sigue en otro capítulo); o.antes: trozos anteriores, para deshacerlo todo junto
 async function aplicarMarca(cap,ini,fin,color,o={}){
@@ -1337,6 +1359,7 @@ function abrirAjustes(){
     ${nubeAjustesHTML()}
     ${carpAjustesHTML()}
     ${typeof appleAjustesHTML==="function"?appleAjustesHTML():""}
+    ${typeof papelAjustesHTML==="function"?papelAjustesHTML():""}
     <h3>Copia de seguridad</h3>
     <p class="hint">${nubeConectada()?"Los libros y los subrayados se guardan en este dispositivo y en tu servidor de sincronización.":"Los libros y los subrayados se guardan solo en este móvil."} ${(()=>{const fd=t=>new Date(t).toLocaleDateString("es-ES",{day:"numeric",month:"long",year:"numeric"}),u=store.get("bib.ultima-copia",0),c=store.get("bib.copia-carp",0);return (u?"Última copia: "+fd(u)+".":c?"":"Aún no has hecho ninguna copia.")+(c?(u?" ":"")+"La carpeta «_subrayados» se puso al día por última vez el "+fd(c)+".":"")})()}</p>
     <div class="lista-b"><button class="btn block" data-x="exportar">Guardar copia de subrayados y notas (.json)</button>
@@ -1369,6 +1392,7 @@ function abrirAjustes(){
     if(x==="instalar"){cerrarHoja(true);abrirInstalar()}
     else if(x==="perdido")abrirCopiasAuto();
     else if(x==="apple"){if(typeof abrirImportarApple==="function")abrirImportarApple()}
+    else if(x==="papelera"){if(typeof abrirPapelera==="function")abrirPapelera()}
     else if(x==="exportar")exportarCopia(false);
     else if(x==="exportar-todo")exportarCopia(true);
     else if(x==="huerfanos"){const h2=abrirHoja("¿Borrar esos subrayados?",`<p>Se borrarán para siempre los ${HUERF} subrayados de libros que ya no están en la biblioteca.</p>`,`<button class="btn block peligro" data-hb="1">Sí, borrarlos</button><button class="btn block" data-cerrar="1" style="margin-top:8px">Cancelar</button>`);
@@ -1629,7 +1653,7 @@ addEventListener("focus",()=>buscarVersion());addEventListener("pageshow",()=>bu
   setTimeout(()=>segDiaria(),3000);
   if(typeof alAbrirApp==="function")await alAbrirApp();   // 2.21: ir directamente al último libro
   await ruta();
-  migrarFichas().catch(()=>{}).then(migrarTam).catch(()=>{}).then(()=>carpInicio()).catch(()=>{}).then(migrarPortadas).then(migrarMeta).catch(()=>{});
+  migrarFichas().catch(()=>{}).then(migrarTam).catch(()=>{}).then(()=>carpInicio()).catch(()=>{}).then(migrarPortadas).then(migrarMeta).catch(()=>{}).then(migrarAutores).catch(()=>{});
   if(vista&&verCmp(VERSION,vista)>0)setTimeout(()=>verNovedades(vista),600);
   buscarVersion();
 })();

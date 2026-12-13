@@ -893,3 +893,16 @@ a.btn{color:var(--fg);text-decoration:none}
 #lector.con-capnav #lt-run-bot{padding:0 3.3rem}
 #lector.chrome .lt-capb,#lector.marcando .lt-capb{display:none}
 @media (hover:hover){.lt-capb:hover{color:var(--lfg)}}
+/* 2.36: Citas para hoy (Inicio) */
+.ini-cit{margin:.4rem 0 1rem;display:grid;gap:.6rem}
+.ini-cit li{list-style:none}
+.lista-m button.ini-cita{flex-direction:column;gap:.45rem;padding:.9rem 1rem;border-radius:14px;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--c)}
+.ini-cita .cita-x{font-family:"New York",ui-serif,Georgia,serif;font-size:1.05rem;line-height:1.55;quotes:"«" "»"}
+.ini-cita .cita-x::before{content:open-quote}.ini-cita .cita-x::after{content:close-quote}
+.ini-cita small{color:var(--mut)}
+/* 2.36: Papelera */
+.pp-l .pp-i{display:flex;gap:.7rem;align-items:flex-start;padding:.7rem .2rem;border-bottom:1px solid var(--line)}
+.pp-t{flex:1;display:flex;flex-direction:column;gap:.3rem;min-width:0}
+.pp-t small{color:var(--mut)}
+.pp-i .btn{flex:none;min-height:44px}
+.ng-pp{margin-top:1rem}

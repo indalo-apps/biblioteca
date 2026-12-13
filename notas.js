@@ -100,7 +100,7 @@ function ngPinta(cont){
   cont=cont||$("#estante");
   const foco=document.activeElement&&document.activeElement.id==="ng-q"?document.activeElement.selectionStart:null;
   const pest=typeof pestNotasHTML==="function"?pestNotasHTML():"";
-  if(!NGD.length){cont.innerHTML=pest+`<div class="vacio"><div class="grande" aria-hidden="true"><span data-i="notas"></span></div><h2>Aún no hay notas</h2><p>Cuando subrayes algo en un libro, aparecerá aquí junto con las notas que escribas. Podrás buscar en todos tus libros a la vez.</p></div>`;iconos(cont);return}
+  if(!NGD.length){cont.innerHTML=pest+`<div class="vacio"><div class="grande" aria-hidden="true"><span data-i="notas"></span></div><h2>Aún no hay notas</h2><p>Cuando subrayes algo en un libro, aparecerá aquí junto con las notas que escribas. Podrás buscar en todos tus libros a la vez.</p></div>${typeof PAPEL!=="undefined"&&PAPEL.n?`<button class="btn block ng-pp" data-ngpapel><span data-i="papelera"></span>Papelera · ${PAPEL.n.toLocaleString("es-ES")} borrado${PAPEL.n===1?"":"s"}</button>`:""}`;iconos(cont);return}
   const l=ngVisibles(),todas=NGD;
   const usados=COLORES.filter(k=>todas.some(m=>m.color===k.id)),nNota=todas.filter(m=>(m.nota||"").trim()).length,nFij=todas.filter(m=>m.fija).length,etqs=etqDe(todas);
   const libros=LIBROS.filter(b=>todas.some(m=>m.libro===b.id)).sort((a,b)=>a.titulo.localeCompare(b.titulo,"es"));
@@ -128,7 +128,8 @@ function ngPinta(cont){
       </div>
     </div>
     <p class="hint nt-cuenta" role="status">${l.length===todas.length?`${todas.length} resaltado${todas.length===1?"":"s"} en ${libros.length} libro${libros.length===1?"":"s"}${nNota?` · ${nNota} con nota`:""}`:`${l.length} de ${todas.length} resaltados`}</p>
-    ${l.length?`<ul class="lista-m nt-l">${grupos}</ul>${l.length>vis.length?`<button class="btn block" data-ngmas style="margin-top:.6rem">Mostrar más (${l.length-vis.length} sin ver)</button>`:""}`:`<p class="hint">No hay ningún resaltado${NG.q?` con «${esc(NG.q)}»`:""} con este filtro.</p>`}`;
+    ${l.length?`<ul class="lista-m nt-l">${grupos}</ul>${l.length>vis.length?`<button class="btn block" data-ngmas style="margin-top:.6rem">Mostrar más (${l.length-vis.length} sin ver)</button>`:""}`:`<p class="hint">No hay ningún resaltado${NG.q?` con «${esc(NG.q)}»`:""} con este filtro.</p>`}
+    ${typeof PAPEL!=="undefined"&&PAPEL.n?`<button class="btn block ng-pp" data-ngpapel><span data-i="papelera"></span>Papelera · ${PAPEL.n.toLocaleString("es-ES")} borrado${PAPEL.n===1?"":"s"} en ${PAPEL.DIAS} días</button>`:""}`;
   iconos(cont);
   if(foco!=null){const q=cont.querySelector("#ng-q");q.focus({preventScroll:true});try{q.setSelectionRange(foco,foco)}catch(_){}}
 }
@@ -154,6 +155,7 @@ function ngIr(m){SALTO={libro:m.libro,cap:m.cap,ini:m.ini,fin:m.fin};location.ha
     const et=t.closest("[data-ngt]");if(et){NG.etiq=NG.etiq===et.dataset.ngt?"":et.dataset.ngt;NG.color="";NG.conNota=false;NG.fijadas=false;ngPinta();return}
     const o=t.closest("[data-ngo]");if(o){NG.orden=o.dataset.ngo;store.set("bib.ng-orden",NG.orden);ngPinta();return}
     if(t.closest("[data-ngmas]")){NG.max+=150;ngPinta();return}
+    if(t.closest("[data-ngpapel]")){if(typeof abrirPapelera==="function")abrirPapelera();return}
     if(t.closest("[data-ngacc]")){NG.acc=!(NG.acc||NG.libro);if(!NG.acc)NG.libro="";store.set("bib.ng-mas",NG.acc?1:0);ngPinta();return}
     const mm=t.closest("[data-ngm]");if(mm){NG.abierto=NG.abierto===mm.dataset.ngm?null:mm.dataset.ngm;ngPinta();const ta=est.querySelector("#ng-nota");if(ta){autosize(ta);ta.closest(".nt").scrollIntoView({block:"nearest"})}return}
     if(await clicExtra(e,ctxGlobal))return;
