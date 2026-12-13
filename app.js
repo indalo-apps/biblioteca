@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.34",["🍎 Importar de Libros de Apple (en Ajustes): trae los libros que tenías en Libros del Mac con sus subrayados en su sitio y en su color, los marcadores y la página por la que ibas. Usa el archivo «libros-de-apple.json» y los EPUB de tu carpeta Biblioteca (la carpeta conectada, la carpeta entera o los libros que elijas).","📅 Cada libro importado lleva como fecha de adición la de tu primer subrayado, y entra en la colección de su año («Leídos en 2022»…): así puedes ordenarlos por cuándo los leíste.","🔎 Si un subrayado no está donde decía Libros (otra edición), se busca su texto en el libro; lo que no aparece se guarda en «Notas del libro». Se puede parar y seguir otro día, y volver a importar no duplica nada."]],
   ["2.33",["🖼 Más portadas: «Datos del libro» (en el botón ··· de cada libro) busca ahora también en Apple Books. Si a Open Library le falta la portada de tu libro, toca una de las de Apple Books: trae solo la portada y deja los demás datos como están. La revisas antes de guardar."]],
   ["2.32",["🎨 Al subrayar, junto a «Subrayado guardado · Deshacer» salen los cuadraditos de tus colores: toca uno y el subrayado que acabas de hacer cambia de color al momento, sin abrir nada. Cada cuadradito lleva su forma (★ ◆ ? #) y el elegido queda marcado con ✓ y un aro."]],
   ["2.31",["🖍 Dos subrayados seguidos ya no se funden en una sola franja: entre uno y otro queda un hueco, y cada uno empieza y acaba con su esquina. Así se ve dónde acaba una frase subrayada y empieza la siguiente, aunque sean del mismo color."]],
@@ -144,7 +145,7 @@ mqOscuro.addEventListener("change",aplicaTema);
 
 /* ===================== BASE DE DATOS (en este dispositivo) ===================== */
 // Cada cambio guardado se avisa a la sincronización (nube.js), que lo sube al rato si está conectada
-function avisaCambio(){if(typeof nubeCambio==="function")nubeCambio();if(typeof carpCambio==="function")carpCambio()}
+function avisaCambio(){if(typeof APIMP!=="undefined"&&APIMP.ocupado){APIMP.pend=true;return}if(typeof nubeCambio==="function")nubeCambio();if(typeof carpCambio==="function")carpCambio()}
 /* ---------- Miniaturas de portada (2.23) ----------
    Hasta la 2.21 la portada iba entera dentro de la ficha de cada libro, y la ficha se lee y se guarda a cada momento (cada
    página, cada sincronización, cada copia automática). Ahora va aparte, en la base «biblioteca-portadas», y reducida a una
@@ -1332,6 +1333,7 @@ function abrirAjustes(){
     <button class="btn block" data-x="instalar">${isStandalone()?"✓ Ya la estás usando como app instalada":"<span data-i=\"movil\"></span>Cómo añadirla a la pantalla de inicio"}</button>
     ${nubeAjustesHTML()}
     ${carpAjustesHTML()}
+    ${typeof appleAjustesHTML==="function"?appleAjustesHTML():""}
     <h3>Copia de seguridad</h3>
     <p class="hint">${nubeConectada()?"Los libros y los subrayados se guardan en este dispositivo y en tu servidor de sincronización.":"Los libros y los subrayados se guardan solo en este móvil."} ${(()=>{const fd=t=>new Date(t).toLocaleDateString("es-ES",{day:"numeric",month:"long",year:"numeric"}),u=store.get("bib.ultima-copia",0),c=store.get("bib.copia-carp",0);return (u?"Última copia: "+fd(u)+".":c?"":"Aún no has hecho ninguna copia.")+(c?(u?" ":"")+"La carpeta «_subrayados» se puso al día por última vez el "+fd(c)+".":"")})()}</p>
     <div class="lista-b"><button class="btn block" data-x="exportar">Guardar copia de subrayados y notas (.json)</button>
@@ -1363,6 +1365,7 @@ function abrirAjustes(){
     if(x&&x.startsWith("n-")){nubeAjustesAccion(x,h);return}
     if(x==="instalar"){cerrarHoja(true);abrirInstalar()}
     else if(x==="perdido")abrirCopiasAuto();
+    else if(x==="apple"){if(typeof abrirImportarApple==="function")abrirImportarApple()}
     else if(x==="exportar")exportarCopia(false);
     else if(x==="exportar-todo")exportarCopia(true);
     else if(x==="huerfanos"){const h2=abrirHoja("¿Borrar esos subrayados?",`<p>Se borrarán para siempre los ${HUERF} subrayados de libros que ya no están en la biblioteca.</p>`,`<button class="btn block peligro" data-hb="1">Sí, borrarlos</button><button class="btn block" data-cerrar="1" style="margin-top:8px">Cancelar</button>`);
