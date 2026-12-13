@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.36.2",["🛟 Si al publicar una versión nueva algún archivo llega vacío, la app no se instala a medias: sigue con la versión anterior y vuelve a intentarlo."]],
   ["2.36.1",["🛟 Arreglo: un libro que habías quitado de la biblioteca y luego traías con «Importar de Libros de Apple» se volvía a quitar solo al sincronizar. Ya no pasa. Si te falta alguno, vuelve a añadir su archivo: recupera sus subrayados y sus colecciones."]],
   ["2.36",["🗑 Papelera: lo que borras (subrayados y notas) se guarda 30 días. Está en Notas, al final de la lista, y en Ajustes: puedes recuperar uno, varios o todos, y vuelven a su sitio en el libro y en tus otros dispositivos.","💬 Citas para hoy, en Inicio: cada día, tres de tus subrayados antiguos para releerlos. Toca una para ir a su página, o «Otras tres» para cambiarlas.","📏 Líneas más cómodas en el iPad y el Mac: la columna se queda en unas 65 letras por línea, lo más cómodo para leer. En Aa › Personalizar texto › «Ancho de la línea» puedes elegir Cómoda, Media (como antes) o Ancha.","✍️ Los autores que venían con el año pegado («Pankaj Garg 2019») salen ahora sin él. Lo que cambiaste a mano en «Datos del libro» no se toca."]],
   ["2.35",["🖍 En cada libro, la cifra de subrayados lleva ahora un icono de subrayador (antes era un lápiz) y, en el ordenador, al pasar el ratón por encima dice «998 subrayados»."]],
