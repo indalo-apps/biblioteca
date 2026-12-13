@@ -11,7 +11,7 @@
    · pone el color equivalente (amarillo, verde, azul, rosa; el morado como rosa; el subrayado en línea como línea);
    · añade los marcadores y la página por la que ibas (si en Biblioteca aún no lo habías empezado);
    · pone como fecha de adición la del primer subrayado (si es anterior), la última vez que lo abriste, si lo terminaste,
-     y la colección del año («Leídos en 2022»).
+     la colección del año («Leídos en 2022») y (2.34.1) las colecciones que tenía en Libros y «Para leer».
    Se puede parar y seguir: los subrayados llevan id «ap-<uuid de Libros>», así que volver a importar no duplica nada, y un
    subrayado que borraste después de importarlo no vuelve. Mientras importa, la sincronización y «_subrayados» esperan.
    Se carga después de app.js y carpeta.js; solo define funciones y usa lo de ellos al llamarlas. */
@@ -197,8 +197,12 @@ async function appleImportaLibro(b,file){
     const ad=appleT(b.anadido);if(ad&&(nuevo||!(m.anadido>0)||ad<m.anadido))m.anadido=ad;
     const uv=appleT(b.ultimaVez);if(uv>(m.ultimo||0))m.ultimo=uv;
     if(b.terminado&&!m.terminado){m.terminado=appleT(b.terminadoEl)||uv||Date.now();m.paraLeer=false;m.estT=Date.now()}
-    if(b.coleccionAnio){const col=COL.limpia(b.coleccionAnio);if(col){m.colecciones=[...new Set([...(m.colecciones||[]),col])];
-      const cs=store.get("bib.colecciones",[]);if(!cs.includes(col)){colAlta(col);store.set("bib.colecciones",[...cs,col])}}}
+    // la colección del año y (2.34.1) las colecciones que tenía en Libros, con el mismo nombre
+    const cols=[b.coleccionAnio,...(Array.isArray(b.colecciones)?b.colecciones:[])].map(x=>COL.limpia(x)).filter(Boolean);
+    if(cols.length){m.colecciones=[...new Set([...(m.colecciones||[]),...cols])];
+      const cs=store.get("bib.colecciones",[]),nuevas=cols.filter(x=>!cs.includes(x));
+      if(nuevas.length){nuevas.forEach(colAlta);store.set("bib.colecciones",[...new Set([...cs,...nuevas])])}}
+    if(b.paraLeer&&!m.terminado&&!m.paraLeer){m.paraLeer=true;m.estT=Date.now()}
     const cum=[];let t=0;(m.longs||[]).forEach(x=>{cum.push(t);t+=x});
     const ids=new Set((m.marcadores||[]).map(x=>x.id));
     for(const k of b.marcadores||[]){const mid=appleIdMarcador(k.cfi);if(ids.has(mid)||borr[mid])continue;
@@ -265,7 +269,7 @@ async function appleImportar(j,fuente,alPaso,otraVez){
 function appleAjustesHTML(){
   const h=Object.keys(appleHechos()).length;
   return `<h3>Importar de Libros de Apple</h3>
-    <p class="hint">Trae los libros que tenías en Libros del Mac, con sus subrayados en su sitio y en su color, los marcadores y la página por la que ibas. Necesita el archivo «libros-de-apple.json» y los EPUB en tu carpeta Biblioteca.${h?` Ya has importado ${h} libro${h===1?"":"s"}.`:""}</p>
+    <p class="hint">Trae los libros que tenías en Libros del Mac, con sus subrayados en su sitio y en su color, los marcadores, la página por la que ibas y tus colecciones. Necesita el archivo «libros-de-apple.json» y los EPUB en tu carpeta Biblioteca.${h?` Ya has importado ${h} libro${h===1?"":"s"}.`:""}</p>
     <button class="btn block" data-x="apple"><span data-i="libros"></span>Importar de Libros de Apple…</button>`;
 }
 function abrirImportarApple(){
@@ -313,7 +317,7 @@ function abrirImportarApple(){
       ${res.yaEstaban?`<li>${nf(res.yaEstaban)} ya estaban de antes.</li>`:""}
       ${res.sueltos?`<li>${nf(res.sueltos)} no se han encontrado en el libro: están en «Notas del libro» de cada uno.</li>`:""}</ul>
       ${lista("Libros cuyo archivo no he encontrado",res.faltan)}${lista("Archivos que no parecen el mismo libro (no se han añadido)",res.otros)}${lista("Errores",res.errores)}
-      <p class="hint">${res.parado||res.faltan.length?"Puedes volver a importar cuando quieras: solo se hará lo que falta. ":""}Los libros importados están en las colecciones «Leídos en …» de cada año, y «Ordenar y ver › Añadidos» los ordena por cuándo empezaste a subrayarlos.</p>
+      <p class="hint">${res.parado||res.faltan.length?"Puedes volver a importar cuando quieras: solo se hará lo que falta. ":""}Los libros importados están en tus colecciones de Libros y en las de «Leídos en …» de cada año, y «Ordenar y ver › Añadidos» los ordena por cuándo empezaste a subrayarlos.</p>
       <button class="btn block primario" data-cerrar="1">Hecho</button>`;
   }
 }
