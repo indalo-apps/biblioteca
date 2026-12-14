@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["2.38",["⚡ Más rápida con muchos libros: la biblioteca pone las portadas a medida que bajas, en vez de todas a la vez, y Notas abre y busca varias veces más deprisa aunque tengas miles de subrayados.","🧹 Limpiar la biblioteca (en Ajustes y en «Ordenar y ver»): libros repetidos, libros sin portada (busca las portadas en Open Library y Apple Books y pones solo las que marques), autores escritos de varias maneras para unirlos en una, y libros sin archivo en este dispositivo agrupados por carpeta."]],
   ["2.37",["📱 Con el iPhone en horizontal, el texto ocupa todo el ancho de la pantalla: ya no quedan grandes huecos a los lados y caben más palabras en cada página."]],
   ["2.36.2",["🛟 Si al publicar una versión nueva algún archivo llega vacío, la app no se instala a medias: sigue con la versión anterior y vuelve a intentarlo."]],
   ["2.36.1",["🛟 Arreglo: un libro que habías quitado de la biblioteca y luego traías con «Importar de Libros de Apple» se volvía a quitar solo al sincronizar. Ya no pasa. Si te falta alguno, vuelve a añadir su archivo: recupera sus subrayados y sus colecciones."]],
@@ -91,6 +92,7 @@ const IC={
   sobre:'<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/>',
   candado:'<rect x="5.5" y="10.5" width="13" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
   actualizar:'<path d="M19 8a7.5 7.5 0 0 0-13.2-1.5M5 3.5v3.2h3.2M5 16a7.5 7.5 0 0 0 13.2 1.5M19 20.5v-3.2h-3.2"/>',
+  escoba:'<path d="M14.5 3.5l-4 8M7 12.5l7.5 3.5-2 4.5H4.5zM9.5 13.5l-1.5 7M12 14.7l-1 5.8"/>',
   papelera:'<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>',
   subrayador:'<path d="M14 4l6 6-7.5 7.5H9L7 15.5V12z"/><path d="M7 15.5L4 19h4.5L10 17.5"/><path d="M11 6.5l6.5 6.5"/>',
   sincro:'<path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3M18 3v4h-4M6 21v-4h4"/>'
@@ -353,8 +355,17 @@ function pintaNav(){
 const VACIO=()=>`<div class="vacio"><div class="grande" aria-hidden="true"><span data-i="libros"></span></div><h2>Tu biblioteca está vacía</h2>
   <p>Añade un libro en formato <b>EPUB</b> desde la app Archivos de tu móvil (o arrástralo aquí en el ordenador). Se queda guardado solo en este dispositivo.</p>
   <ol><li>Toca <b>Añadir libro</b>.</li><li>Elige el archivo .epub.</li><li>Ábrelo y, para subrayar, <b>mantén el dedo sobre una palabra y arrastra</b>. Para elegir el color, toca el centro de la página y luego <b>Subrayar</b>.</li></ol></div>`;
-const portadaFalsa=m=>`<div class="falsa" style="background:${colorDe(m.id)}"><b>${esc(m.titulo)}</b><span>${esc(m.autor)}</span></div>`;
-function portadaHtml(m){const u=urlPortada(m);return (u?`<img src="${u}" alt="" data-por="${esc(m.id)}">`:portadaFalsa(m))+(m.sinArchivo?`<span class="nube-b" aria-hidden="true">☁︎</span>`:"")}
+// 2.38: el autor va como contenido de CSS: así lo que se lee en la portada coincide con el nombre del botón («Abrir «título», de autor»)
+const portadaFalsa=m=>`<div class="falsa" aria-hidden="true" style="background:${colorDe(m.id)}"><b>${esc(m.titulo)}</b><span data-a="${esc(m.autor||"")}"></span></div>`;
+/* 2.38: con cientos de libros, crear todas las portadas a la vez tardaba más de medio segundo en el iPhone. En la biblioteca,
+   a partir de la ficha PORT_YA, la portada se pone cuando la ficha se acerca a la pantalla (PORT_OBS) y se pinta sin parar la app. */
+const PORT_YA=24;let fichaN=-1e9;   // fichaN solo cuenta mientras se pinta la biblioteca (fuera, nunca se difiere)
+const PORT_OBS=typeof IntersectionObserver==="function"?new IntersectionObserver(es=>{for(const e of es){if(!e.isIntersecting)continue;const i=e.target;PORT_OBS.unobserve(i);
+  const m=LIBROS.find(x=>x.id===i.dataset.dif);const u=m?urlPortada(m):"";i.removeAttribute("data-dif");if(u)i.src=u;else if(m)i.outerHTML=portadaFalsa(m)}},{rootMargin:"800px 0px"}):null;
+function diferirPortadas(cont){if(!PORT_OBS){cont.querySelectorAll("img[data-dif]").forEach(i=>{const m=LIBROS.find(x=>x.id===i.dataset.dif);i.removeAttribute("data-dif");if(m)i.src=urlPortada(m)});return}
+  cont.querySelectorAll("img[data-dif]").forEach(i=>PORT_OBS.observe(i))}
+function portadaHtml(m,dif){if(dif&&!portadaPropia(m)&&m.portada&&!portadas.has(m.id))return `<img alt="" decoding="async" data-por="${esc(m.id)}" data-dif="${esc(m.id)}">`+(m.sinArchivo?`<span class="nube-b" aria-hidden="true">☁︎</span>`:"");
+  const u=urlPortada(m);return (u?`<img src="${u}" alt="" decoding="async" data-por="${esc(m.id)}">`:portadaFalsa(m))+(m.sinArchivo?`<span class="nube-b" aria-hidden="true">☁︎</span>`:"")}
 /* Si una portada no se puede pintar, se pone la portada de título y autor y se intenta rehacer desde el propio EPUB */
 document.addEventListener("error",e=>{const i=e.target;if(!(i instanceof HTMLImageElement)||!i.dataset.por)return;
   const id=i.dataset.por,m=LIBROS.find(x=>x.id===id);if(m)i.outerHTML=portadaFalsa(m);rehacerPortada(id)},true);
@@ -448,13 +459,13 @@ function pintaEstante(){
   if(!libros.length){
     const vac={"para-leer":"Aún no hay libros en «Para leer». Añádelos desde el botón ··· de cada libro.",terminados:"Aún no has terminado ningún libro. Al llegar a la última página, el libro pasa aquí solo.",col:"Esta colección está vacía. Añade libros desde el botón ··· de cada libro o con «Elegir».",carp:"No hay libros en esta carpeta.",vg:"Ahora mismo ningún libro cumple el filtro de esta vista."}[v];
     cont.innerHTML=`<div class="vacio"><p>${q?`No hay ningún libro que coincida con «${esc(FILTRO.q)}».`:nf&&v!=="vg"&&LIBROS.some(pasaBase)?"Ningún libro cumple el filtro.":esc(vac||"No hay ningún libro.")}</p></div>`;return}
-  cont.innerHTML=libros.map(m=>fichaLibro(m,datoLibro(ord,m))).join("");
+  fichaN=0;cont.innerHTML=libros.map(m=>fichaLibro(m,datoLibro(ord,m))).join("");fichaN=-1e9;diferirPortadas(cont);
   if(SEL.on)selPinta();
 }
 const datoLibro=(ord,m)=>[ORDEN.dato(ord,m),FILTRO.orden2?ORDEN.dato(FILTRO.orden2,m):""].filter(Boolean).join(" · ");
 function fichaLibro(m,dt){const n=NMARC.get(m.id)||0,el=SEL.on&&SEL.ids.has(m.id);
-    const boton=SEL.on?`<button class="lib-p${m.sinArchivo?" sin-arch":""}" data-abrir="${esc(m.id)}" aria-pressed="${el}" aria-label="${esc("Elegir «"+m.titulo+"»"+(m.autor?", de "+m.autor:""))}">${portadaHtml(m)}<span class="chk" aria-hidden="true">✓</span></button>`
-      :`<button class="lib-p${m.sinArchivo?" sin-arch":""}" data-abrir="${esc(m.id)}" aria-label="${esc(etiquetaLibro(m,dt))}">${portadaHtml(m)}</button>`;
+    const boton=SEL.on?`<button class="lib-p${m.sinArchivo?" sin-arch":""}" data-abrir="${esc(m.id)}" aria-pressed="${el}" aria-label="${esc("Elegir «"+m.titulo+"»"+(m.autor?", de "+m.autor:""))}">${portadaHtml(m,fichaN++>=PORT_YA)}<span class="chk" aria-hidden="true">✓</span></button>`
+      :`<button class="lib-p${m.sinArchivo?" sin-arch":""}" data-abrir="${esc(m.id)}" aria-label="${esc(etiquetaLibro(m,dt))}">${portadaHtml(m,fichaN++>=PORT_YA)}</button>`;
     return `<div class="lib${el?" elegido":""}" data-id="${esc(m.id)}">${boton}
       <div class="lib-t"><b>${esc(m.titulo)}</b><small>${esc(m.autor||"")}</small>${dt?`<small class="lib-o">${esc(dt)}</small>`:""}</div>
       <div class="lib-i">${estadoHtml(m)}${n?`<span class="sr">, ${n} subrayado${n===1?"":"s"}</span>`:""}<span class="n-sub" aria-hidden="true"${n?` title="${n} subrayado${n===1?"":"s"}"`:""}>${n?icono("subrayador")+n:""}</span><button class="btn mas" data-mas="${esc(m.id)}" aria-label="Más opciones de «${esc(m.titulo)}»"${SEL.on?" hidden":""}>···</button></div>${dt?`<div class="lib-od" aria-hidden="true">${esc(dt)}</div>`:""}</div>`;
@@ -478,7 +489,7 @@ function menuVista(btn){
   const ops2=()=>`<option value="">Nada más</option>`+grupos.map(gr=>`<optgroup label="${esc(gr)}">${ORDEN.L.filter(o=>o.g===gr&&o.k!==FILTRO.orden).map(o=>`<option value="${o.k}"${o.k===FILTRO.orden2?" selected":""}>${esc(o.t)}</option>`).join("")}</optgroup>`).join("");
   const hijas=enCol?COL.hijas(coleccionesDe(),FILTRO.col).length:0;
   const hayElegir=VISTAS_LIB.includes(FILTRO.vista)&&LIBROS.length>0;
-  const h=abrirHoja("Ordenar y ver",`${hayElegir?`<button class="btn block mv-elegir" data-vx2="elegir"><span data-i="terminado"></span>Elegir varios libros</button>`:""}<div class="hint" id="mv-c">Ver como</div><div class="seg" role="group" aria-labelledby="mv-c"><button data-como="rejilla" aria-pressed="${FILTRO.como!=="lista"}"><span data-i="rejilla"></span> Cuadrícula</button><button data-como="lista" aria-pressed="${FILTRO.como==="lista"}"><span data-i="vlista"></span> Lista</button></div>
+  const h=abrirHoja("Ordenar y ver",`${hayElegir?`<button class="btn block mv-elegir" data-vx2="elegir"><span data-i="terminado"></span>Elegir varios libros</button>`:""}${hayElegir&&typeof abrirLimpieza==="function"?`<button class="btn block mv-elegir" data-vx2="limpiar"><span data-i="escoba"></span>Limpiar la biblioteca</button>`:""}<div class="hint" id="mv-c">Ver como</div><div class="seg" role="group" aria-labelledby="mv-c"><button data-como="rejilla" aria-pressed="${FILTRO.como!=="lista"}"><span data-i="rejilla"></span> Cuadrícula</button><button data-como="lista" aria-pressed="${FILTRO.como==="lista"}"><span data-i="vlista"></span> Lista</button></div>
     <div class="hint" id="mv-t" style="margin-top:.8rem">Tamaño de las portadas</div><div class="seg" role="group" aria-labelledby="mv-t"><button data-tam="s" aria-pressed="${TAM_P()==="s"}">Pequeñas</button><button data-tam="m" aria-pressed="${TAM_P()==="m"}">Medianas</button><button data-tam="g" aria-pressed="${TAM_P()==="g"}">Grandes</button></div>
     <div class="hint" id="mv-s" style="margin-top:.8rem">Sentido</div><div class="seg mini" role="group" aria-labelledby="mv-s" id="mv-sen">${sentido(FILTRO.orden,"asc")}</div>
     <h3 id="mv-o">Ordenar por</h3>
@@ -500,6 +511,7 @@ function menuVista(btn){
     const tp=e.target.closest("[data-tam]");if(tp){store.set("bib.tam",tp.dataset.tam);h.querySelectorAll("[data-tam]").forEach(x=>x.setAttribute("aria-pressed",x===tp));pintaEstante();return}
     const c=e.target.closest("[data-como]");if(c){FILTRO.como=c.dataset.como;store.set("bib.como",FILTRO.como);h.querySelectorAll("[data-como]").forEach(x=>x.setAttribute("aria-pressed",x===c));pintaEstante();return}
     if(e.target.closest("[data-vx2=elegir]")){cerrarHoja(true);selEmpieza();return}
+    if(e.target.closest("[data-vx2=limpiar]")){cerrarHoja(true);abrirLimpieza();return}
     const vx=e.target.closest("[data-vx]");if(vx&&g){
       if(vx.dataset.vx==="filtro"){cerrarHoja(true);return menuFiltro($("#b-filtro"))}
       if(vx.dataset.vx==="borrar"){g.borr=true;guardaVista(g);cerrarHoja(true);irVista("todo");toast("Vista «"+g.n+"» borrada");return}
@@ -562,6 +574,7 @@ $("#b-cols").addEventListener("click",e=>{const b=e.target.closest("[data-col],[
   if(b.dataset.v)irVista(b.dataset.v);else if(b.dataset.carp)irVista("carp",b.dataset.carp);else if(b.dataset.vg)irVista("vg",b.dataset.vg);else if(b.dataset.col)irVista("col",b.dataset.col);else irVista("todo")});
 $("#inicio").addEventListener("click",e=>{
   if(e.target.closest("[data-ini=objetivo]"))return abrirObjetivos();
+  {const v=e.target.closest("[data-ini-ver]");if(v)return iniVerTodos(v.dataset.iniVer)}
   if(e.target.closest("[data-ini=notas]"))return irVista("notas");
   if(e.target.closest("[data-ini=repasar]"))return typeof vocRepasar==="function"&&vocRepasar();
   if(e.target.closest("[data-ini=citas]")){const d=store.get("bib.citas-dia",{}),k=hoyK();store.set("bib.citas-dia",{k,n:(d.k===k?(+d.n||0):0)+1});
@@ -584,10 +597,12 @@ function avisoSinArchivo(){
   c.innerHTML=s>store.get("bib.aviso-arch-oculto",0)?`<div class="aviso" role="note"><div><b>☁︎ ${s===1?"Un libro de tu biblioteca no tiene":s+" libros de tu biblioteca no tienen"} el archivo en este dispositivo.</b><br>Aparecen en gris. Elige sus archivos (puedes elegir varios a la vez) y cada uno se une solo a su libro, con sus subrayados.</div>
     <label class="btn">Elegir archivos<input type="file" accept=".epub,application/epub+zip" multiple id="f-arch" hidden></label><button class="x" data-x="ocultar" aria-label="Ocultar este aviso">×</button></div>`:"";
 }
-$("#aviso-arch").addEventListener("change",async e=>{if(e.target.id!=="f-arch")return;const fs=[...e.target.files];e.target.value="";
+$("#aviso-arch").addEventListener("change",async e=>{if(e.target.id!=="f-arch")return;const fs=[...e.target.files];e.target.value="";await unirVarios(fs)});
+/* varios archivos elegidos a la vez: cada uno se une a su libro sin archivo (o entra como libro nuevo) */
+async function unirVarios(fs){
   const antes=new Set(LIBROS.filter(m=>m.sinArchivo).map(m=>m.id));let unidos=0,otros=0;
   for(const f of fs){const id=await anadirLibro(f,{silencio:true});if(id&&antes.has(id))unidos++;else if(id)otros++}
-  await renderBiblio();toast(unidos||otros?`${unidos?unidos+(unidos===1?" libro unido a su ficha":" libros unidos a sus fichas"):""}${unidos&&otros?" y ":""}${otros?otros+(otros===1?" libro nuevo":" libros nuevos"):""}`:"No se ha añadido ningún libro")});
+  await renderBiblio();toast(unidos||otros?`${unidos?unidos+(unidos===1?" libro unido a su ficha":" libros unidos a sus fichas"):""}${unidos&&otros?" y ":""}${otros?otros+(otros===1?" libro nuevo":" libros nuevos"):""}`:"No se ha añadido ningún libro")}
 $("#aviso-arch").addEventListener("click",e=>{const b=e.target.closest("[data-x=ocultar]");if(!b)return;store.set("bib.aviso-arch-oculto",LIBROS.filter(m=>m.sinArchivo).length);avisoSinArchivo()});
 $("#aviso-copia").addEventListener("click",async e=>{const b=e.target.closest("[data-x]");if(!b)return;
   if(b.dataset.x==="copia")await exportarCopia(false);else store.set("bib.copia-pospuesta",Date.now()+7*864e5);
@@ -630,13 +645,15 @@ async function opcionesLibro(id,btn){
       const h2=abrirHoja("¿Quitar este libro?",`<p>Se quitará <b>«${esc(m.titulo)}»</b> de tu biblioteca${nubeConectada()?", en este dispositivo y en los demás que tengas sincronizados":""}. El archivo original (en iCloud Drive o donde lo tengas) no se toca.</p>${m.sinArchivo?"":`<p class="hint">Si solo quieres liberar sitio aquí, usa mejor «Quitar solo de este dispositivo».</p>`}${n?`<p>Tiene <b>${n}</b> subrayado${n===1?"":"s"}. Si los guardas, volverán solos cuando añadas otra vez este mismo libro.</p>`:""}`,
         (n?`<button class="btn block primario" data-borrar="libro">Quitar y guardar los subrayados</button><button class="btn block peligro" data-borrar="todo" style="margin-top:8px">Quitar el libro y sus subrayados</button>`:`<button class="btn block peligro" data-borrar="todo">Sí, quitar el libro</button>`)+`<button class="btn block" data-cerrar="1" style="margin-top:8px">Cancelar</button>`);
       h2.addEventListener("click",async e2=>{const b=e2.target.closest("[data-borrar]");if(!b)return;const todo=b.dataset.borrar==="todo";
-        const q=store.get("bib.quitados",{});
-        if(todo)delete q[id];else q[id]={titulo:m.titulo,pos:m.pos,prog:m.prog,resumen:m.resumen,marcadores:m.marcadores||[],colecciones:m.colecciones||[],paraLeer:!!m.paraLeer,terminado:m.terminado||0,estT:m.estT||0,cua:m.cua||null,fecha:Date.now(),quitado:1};
-        store.set("bib.quitados",q);ponFuera(id);
-        await DB.borrarLibro(id,todo);portadas.delete(id);if(todo&&PREF.lector.fsLibro[id]){delete PREF.lector.fsLibro[id];guardaPref()}cerrarHoja(true);await renderBiblio();toast(todo||!n?"Libro quitado":"Libro quitado; sus subrayados quedan guardados")});
+        await quitarLibroYa(m,todo);cerrarHoja(true);await renderBiblio();toast(todo||!n?"Libro quitado":"Libro quitado; sus subrayados quedan guardados")});
     }
   });
 }
+/* quita un libro de la biblioteca (en todos los dispositivos); con todo=false sus subrayados quedan guardados y vuelven si se añade otra vez */
+async function quitarLibroYa(m,todo){const id=m.id,q=store.get("bib.quitados",{});
+  if(todo)delete q[id];else q[id]={titulo:m.titulo,pos:m.pos,prog:m.prog,resumen:m.resumen,marcadores:m.marcadores||[],colecciones:m.colecciones||[],paraLeer:!!m.paraLeer,terminado:m.terminado||0,estT:m.estT||0,cua:m.cua||null,fecha:Date.now(),quitado:1};
+  store.set("bib.quitados",q);ponFuera(id);
+  await DB.borrarLibro(id,todo);portadas.delete(id);if(todo&&PREF.lector.fsLibro[id]){delete PREF.lector.fsLibro[id];guardaPref()}}
 function abrirLibro(id){const m=LIBROS.find(x=>x.id===id);if(m&&m.sinArchivo)return hojaSinArchivo(id);location.hash="#leer/"+id}
 async function quitarDeAqui(m){
   const b=await DB.get("archivos",m.id),mb=b&&b.size?Math.max(1,Math.round(b.size/1048576)):0;
@@ -1366,6 +1383,7 @@ function abrirAjustes(){
     ${carpAjustesHTML()}
     ${typeof appleAjustesHTML==="function"?appleAjustesHTML():""}
     ${typeof papelAjustesHTML==="function"?papelAjustesHTML():""}
+    ${typeof limpAjustesHTML==="function"?limpAjustesHTML():""}
     <h3>Copia de seguridad</h3>
     <p class="hint">${nubeConectada()?"Los libros y los subrayados se guardan en este dispositivo y en tu servidor de sincronización.":"Los libros y los subrayados se guardan solo en este móvil."} ${(()=>{const fd=t=>new Date(t).toLocaleDateString("es-ES",{day:"numeric",month:"long",year:"numeric"}),u=store.get("bib.ultima-copia",0),c=store.get("bib.copia-carp",0);return (u?"Última copia: "+fd(u)+".":c?"":"Aún no has hecho ninguna copia.")+(c?(u?" ":"")+"La carpeta «_subrayados» se puso al día por última vez el "+fd(c)+".":"")})()}</p>
     <div class="lista-b"><button class="btn block" data-x="exportar">Guardar copia de subrayados y notas (.json)</button>
@@ -1399,6 +1417,7 @@ function abrirAjustes(){
     else if(x==="perdido")abrirCopiasAuto();
     else if(x==="apple"){if(typeof abrirImportarApple==="function")abrirImportarApple()}
     else if(x==="papelera"){if(typeof abrirPapelera==="function")abrirPapelera()}
+    else if(x==="limpieza"){if(typeof abrirLimpieza==="function")abrirLimpieza()}
     else if(x==="exportar")exportarCopia(false);
     else if(x==="exportar-todo")exportarCopia(true);
     else if(x==="huerfanos"){const h2=abrirHoja("¿Borrar esos subrayados?",`<p>Se borrarán para siempre los ${HUERF} subrayados de libros que ya no están en la biblioteca.</p>`,`<button class="btn block peligro" data-hb="1">Sí, borrarlos</button><button class="btn block" data-cerrar="1" style="margin-top:8px">Cancelar</button>`);

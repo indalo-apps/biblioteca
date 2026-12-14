@@ -1,7 +1,7 @@
 # © 2026 Carlos Moreno Otto. Todos los derechos reservados.
 # Prueba de la limpieza de Cloudflare (2.11): libros que aún guarda el servidor.
 #   python3 tests/hacer_epub.py tests/datos/prueba.epub
-#   python3 -m http.server 8123 &   (cd servidor && npx wrangler dev --port 8787 --persist-to /tmp/limpieza) &
+#   python3 -m http.server 8123 &   (cd servidor && npx wrangler dev --port 8787 --var PERMITIR_SUBIR:1 --persist-to /tmp/limpieza) &
 #   AXE=/ruta/a/axe.min.js python3 tests/limpieza.py
 import os
 from playwright.sync_api import sync_playwright

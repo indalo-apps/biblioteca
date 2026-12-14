@@ -15,6 +15,12 @@ function tarjeta(m,grande){
     <div class="ini-m"><div><b>${esc(m.titulo)}</b><small>${esc(m.autor||"")}</small></div><button class="btn mas" data-mas="${esc(m.id)}" aria-label="Más opciones de «${esc(m.titulo)}»">···</button></div>
     ${grande?`<div class="ini-p"><div class="barra-p" aria-hidden="true"><i style="width:${Math.min(100,m.prog||0)}%"></i></div><small>${m.prog||0} %${restoLibro(m)?" · quedan "+duracion(restoLibro(m)):""}</small></div>`:`<div class="ini-p">${estadoHtml(m)}</div>`}</div>`;
 }
+const INI_MAX=20;
+function iniVerTodos(k){
+  if(k==="para")return irVista("para-leer");
+  const o=k==="nuevos"?"anadido":"ultimo";FILTRO.orden=o;store.set("bib.orden",o);if(FILTRO.orden2===o)FILTRO.orden2="";
+  FILTRO.f=F0();store.set("bib.filtro",FILTRO.f);irVista("todo");
+}
 function pintaInicio(){
   const el=$("#inicio");
   if(!LIBROS.length){el.innerHTML=VACIO();return}
@@ -23,16 +29,18 @@ function pintaInicio(){
   const nuevos=LIBROS.filter(m=>esNuevo(m)&&!m.paraLeer).sort((a,b)=>(b.anadido||0)-(a.anadido||0));
   const anio=new Date().getFullYear(),term=LIBROS.filter(m=>m.terminado&&new Date(m.terminado).getFullYear()===anio).sort((a,b)=>a.terminado-b.terminado);
   const o=LECT.obj(),s=LECT.dias()[hoyK()]||0,frac=Math.min(1,s/(o.min*60)),C=2*Math.PI*42,r=racha();
-  const fila=(t,l,g)=>l.length?`<section class="ini-sec" aria-labelledby="h-${t.replace(/\W/g,"")}"><h2 id="h-${t.replace(/\W/g,"")}">${esc(t)}</h2><div class="fila-h">${l.map(m=>tarjeta(m,g)).join("")}</div></section>`:"";
+  // 2.38: con cientos de libros, cada fila enseña los INI_MAX primeros y un «Ver todos» que lleva a la biblioteca en ese orden
+  const fila=(t,l,g,ver)=>{if(!l.length)return "";const id="h-"+t.replace(/\W/g,"");
+    return `<section class="ini-sec" aria-labelledby="${id}"><div class="ini-h"><h2 id="${id}">${esc(t)}</h2>${l.length>INI_MAX?`<button class="btn" data-ini-ver="${ver}" aria-describedby="${id}">Ver todos <small>${l.length}</small></button>`:""}</div><div class="fila-h">${l.slice(0,INI_MAX).map(m=>tarjeta(m,g)).join("")}</div></section>`};
   const huecos=Math.max(0,Math.min(12,o.libros)-term.length);
-  el.innerHTML=fila("Seguir leyendo",leyendo,true)+
+  el.innerHTML=fila("Seguir leyendo",leyendo,true,"leyendo")+
     `<section class="ini-sec" aria-labelledby="h-obj"><div class="ini-h"><h2 id="h-obj">Objetivos de lectura</h2><button class="btn" data-ini="objetivo">Ajustar</button></div><div class="obj">
       <div class="obj-c"><div class="obj-ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" class="r0"/><circle cx="50" cy="50" r="42" class="r1" stroke-dasharray="${(C*frac).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)"/></svg><span>${frac>=1?"✓":Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}</span></div>
         <div><b>Lectura de hoy</b><p>${frac>=1?`¡Objetivo cumplido! Has leído ${Math.round(s/60)} minutos.`:`${Math.floor(s/60)} de ${o.min} minutos`}</p><small class="${r?"":"sin-racha"}">${r?`Racha: ${r} día${r===1?"":"s"} seguido${r===1?"":"s"}`:"Lee un poco cada día para empezar una racha."}</small></div></div>
       <div class="obj-c vert"><div><b>Libros leídos este año</b><p>${term.length} de ${o.libros}</p></div>
         <div class="obj-l" aria-hidden="true">${term.slice(-12).map(m=>{const u=urlPortada(m);return u?`<img src="${u}" alt="">`:`<i class="falsa-m" style="background:${colorDe(m.id)}"></i>`}).join("")}${"<i class='hueco'></i>".repeat(huecos)}</div></div>
     </div></section>`+
-    fila("Para leer",para,false)+fila("Añadidos recientemente",nuevos,false)+
+    fila("Para leer",para,false,"para")+fila("Añadidos recientemente",nuevos,false,"nuevos")+
     (!leyendo.length&&!para.length&&!nuevos.length?`<p class="hint">Todos tus libros están terminados. Puedes verlos en «Terminados».</p>`:"")+`<div id="ini-extra"></div>`;
   inicioExtras(el);
 }

@@ -1,4 +1,4 @@
-// Pruebas del servidor: en una terminal «npx wrangler dev --port 8787», y en otra «node pruebas.mjs» (con un servidor local vacío).
+// Pruebas del servidor: en una terminal «npx wrangler dev --port 8787 --var PERMITIR_SUBIR:1» (2.38: sin esa variable no se suben libros), y en otra «node pruebas.mjs» (con un servidor local vacío).
 const B="http://127.0.0.1:8787",crypto=globalThis.crypto;
 const sha=async t=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,"0")).join("");
 const tk=await sha("biblioteca·clave-de-prueba"),mala=await sha("otra");

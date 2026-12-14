@@ -14,6 +14,7 @@ function ajustesEstados(){
     "Sincronizar entre dispositivos":nubeConectada()?"Conectado":"Sin conectar",
     "Carpeta de tus libros":carp,
     "Importar de Libros de Apple":(()=>{const n=Object.keys(store.get("bib.apple-hecho",{})).length;return n?n+" importado"+(n===1?"":"s"):""})(),
+    "Limpiar la biblioteca":typeof limpEstado==="function"?limpEstado():"",
     "Copia de seguridad":u?"Última: "+new Date(u).toLocaleDateString("es-ES",{day:"numeric",month:"short"}):"Aún sin copia",
     "Acerca de y versión":"Versión "+VERSION
   };

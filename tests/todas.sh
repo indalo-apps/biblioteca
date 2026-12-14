@@ -9,7 +9,7 @@
 set -u
 cd "$(dirname "$0")/.."
 export AXE="${AXE:-node_modules/axe-core/axe.min.js}"
-SIN="prueba v219 v220 v221 v2211 v222 v223 organizar fusion orden recuperar v214 v215 subrayado continuo estilo safari paginas tamano ubicacion portadas margen guiones alineacion carpeta v226 v227 v228 v229 v230 v2301 v231 v232 v233 v234 v236 v237"
+SIN="prueba v219 v220 v221 v2211 v222 v223 organizar fusion orden recuperar v214 v215 subrayado continuo estilo safari paginas tamano ubicacion portadas margen guiones alineacion carpeta v226 v227 v228 v229 v230 v2301 v231 v232 v233 v234 v236 v237 v238"
 CON="nube seguridad sinarchivo limpieza v224"
 elige(){ local f="" t; for t in $1; do [[ "$PEDIDAS" == *" $t "* ]] && f="$f $t"; done; echo "$f"; }
 if [ $# -gt 0 ]; then PEDIDAS=" $* "; SIN=$(elige "$SIN"); CON=$(elige "$CON"); fi
@@ -20,7 +20,7 @@ python3 tests/hacer_epub.py tests/datos/prueba.epub >/dev/null
 python3 -m http.server 8123 >/dev/null 2>&1 & WEB=$!
 NUBE_PID=""
 # el servidor local se arranca en su propio grupo de procesos para poder pararlo entero (wrangler deja hijos: workerd)
-arranca(){ setsid bash -c "cd servidor && exec npx wrangler dev --port 8787 --persist-to '$1'" >"/tmp/wrangler_$2.log" 2>&1 & NUBE_PID=$!
+arranca(){ setsid bash -c "cd servidor && exec npx wrangler dev --port 8787 --var PERMITIR_SUBIR:1 --persist-to '$1'" >"/tmp/wrangler_$2.log" 2>&1 & NUBE_PID=$!
   local i; for i in $(seq 1 60); do curl -s -m 2 http://127.0.0.1:8787/ >/dev/null && return 0; sleep 1; done; echo "    el servidor local no arranca"; return 1; }
 para(){ [ -n "$NUBE_PID" ] && { kill -- -$NUBE_PID 2>/dev/null; kill $NUBE_PID 2>/dev/null; }; NUBE_PID=""
   local i; for i in $(seq 1 20); do curl -s -m 1 http://127.0.0.1:8787/ >/dev/null || return 0; sleep 1; done; echo "    AVISO: sigue habiendo un servidor en el puerto 8787"; }

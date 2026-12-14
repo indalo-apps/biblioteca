@@ -301,6 +301,9 @@ async function atiende(req, env) {
     const id = m[1];
     if (!ID_LIBRO.test(id)) return error(400, "id", "Libro no válido.");
     if (req.method === "GET") return bajaLibro(env, id);
+    // 2.38: desde la 2.9 la app ya no sube libros; solo se pueden bajar o borrar los que quedaron. Para las pruebas
+    // (que necesitan un libro en el servidor) se arranca el servidor local con «--var PERMITIR_SUBIR:1».
+    if (req.method === "PUT" && env.PERMITIR_SUBIR !== "1") return error(410, "no-se-suben", "El servidor ya no guarda libros: cada dispositivo usa su propio archivo.");
     if (req.method === "PUT") {
       const tam = Number(req.headers.get("Content-Length") || 0);
       if (tam > MAX_LIBRO) return error(413, "grande", "El libro pasa de 95 MB y no se puede guardar en el servidor.");
