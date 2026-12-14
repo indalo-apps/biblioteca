@@ -33,14 +33,14 @@ async function carpPermiso(pedir){
 }
 
 /* ---- recorrer la carpeta ---- */
-// Lista los EPUB y PDF (con su subcarpeta, nombre, tamaño y fecha) sin leer su contenido. Salta «_subrayados» y lo oculto.
+// Lista los EPUB y PDF (con su subcarpeta, nombre, tamaño y fecha) sin leer su contenido. Salta «_subrayados», «_escaneados originales» y lo oculto.
 async function carpListar(){
   const out=[];
   async function anda(dir,ruta,n){
     if(n>8)return;
     for await(const [nombre,hh] of dir.entries()){
       if(nombre.startsWith(".")||nombre.startsWith("~$"))continue;
-      if(hh.kind==="directory"){if(nombre!==CARP_SUB)await anda(hh,ruta.concat(nombre),n+1);continue}
+      if(hh.kind==="directory"){if(nombre!==CARP_SUB&&nombre!=="_escaneados originales")await anda(hh,ruta.concat(nombre),n+1);continue}   // 3.2: los originales que deja pdf_con_texto
       const tipo=/\.epub$/i.test(nombre)?"epub":/\.pdf$/i.test(nombre)?"pdf":"";if(!tipo)continue;
       let f=null;try{f=await hh.getFile()}catch(e){}
       out.push({ruta,nombre,tipo,h:hh,tam:f?f.size:0,fm:f?f.lastModified:0});

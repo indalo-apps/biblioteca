@@ -24,25 +24,31 @@ const dispTexto=n=>!n?"otro dispositivo":(n===DISP?"otro "+n:"el "+n);
 const DESP={lock:null,t:null,pidiendo:false};
 const DESP_MIN=10;   // minutos sin tocar nada: se suelta para no gastar batería si el libro se queda abierto
 const despiertaPuede=()=>"wakeLock" in navigator;
+// 3.2: hay un libro a la vista (EPUB o PDF)
+const leyendo=()=>(!!L&&!$("#lector").hidden)||(typeof VP!=="undefined"&&!!VP.doc&&!!document.getElementById("visor-pdf")&&!document.getElementById("visor-pdf").hidden);
 async function despiertaPide(){
-  if(!PREF.lector.despierta||!despiertaPuede()||document.hidden||!L||$("#lector").hidden||DESP.lock||DESP.pidiendo)return;
+  if(!PREF.lector.despierta||!despiertaPuede()||document.hidden||!leyendo()||DESP.lock||DESP.pidiendo)return;
   DESP.pidiendo=true;
   try{const l=await navigator.wakeLock.request("screen");DESP.lock=l;l.addEventListener("release",()=>{if(DESP.lock===l)DESP.lock=null})}catch(e){}
   finally{DESP.pidiendo=false}
 }
 function despiertaSuelta(){clearTimeout(DESP.t);const l=DESP.lock;DESP.lock=null;if(l)l.release().catch(()=>{})}
-function despiertaToque(){if(!L||$("#lector").hidden)return;clearTimeout(DESP.t);despiertaPide();DESP.t=setTimeout(despiertaSuelta,DESP_MIN*60000)}
+function despiertaToque(){if(!leyendo())return;clearTimeout(DESP.t);despiertaPide();DESP.t=setTimeout(despiertaSuelta,DESP_MIN*60000)}
 ["pointerdown","keydown","wheel"].forEach(n=>$("#lector").addEventListener(n,()=>despiertaToque(),{passive:true}));
 document.addEventListener("visibilitychange",()=>{if(document.hidden)despiertaSuelta();else despiertaToque()});
 
 /* ---------- más oscuro y hora ---------- */
 function pintaPantalla(){
-  const P=PREF.lector,a=$("#lt-atenua"),h=$("#lt-hora");
-  if(a){a.hidden=!(+P.atenua>0||P.calido);a.style.setProperty("--atenua",String(+P.atenua||0));a.classList.toggle("calido",!!P.calido)}
-  if(h){h.hidden=!P.hora;$("#lector").classList.toggle("con-hora",!!P.hora);ponHora()}
+  const P=PREF.lector;
+  // 3.2: lo mismo en el lector de EPUB (#lt-…) y en el de PDF (#vp-…)
+  for(const [ia,ih,ic] of [["#lt-atenua","#lt-hora","#lector"],["#vp-atenua","#vp-hora","#visor-pdf"]]){const a=$(ia),h=$(ih);
+    if(a){a.hidden=!(+P.atenua>0||P.calido);a.style.setProperty("--atenua",String(+P.atenua||0));a.classList.toggle("calido",!!P.calido)}
+    if(h){h.hidden=!P.hora;$(ic).classList.toggle("con-hora",!!P.hora)}}
+  ponHora();
 }
-function ponHora(){const h=$("#lt-hora");if(!h||h.hidden)return;const t=new Date().toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"});if(h.textContent!==t)h.textContent=t}
-setInterval(()=>{if(L&&!document.hidden)ponHora()},15000);
+function ponHora(){const t=new Date().toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"});
+  for(const s of ["#lt-hora","#vp-hora"]){const h=$(s);if(h&&!h.hidden&&h.textContent!==t)h.textContent=t}}
+setInterval(()=>{if(leyendo()&&!document.hidden)ponHora()},15000);
 
 /* ---------- al abrir y cerrar un libro (lo llama app.js) ---------- */
 function extrasAbrir(){pintaPantalla();despiertaToque();letraAvisoFalta()}

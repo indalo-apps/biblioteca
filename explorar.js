@@ -67,9 +67,10 @@ const TXTDB={db:null,
 // texto de cada capítulo de un libro, sacado igual que en «Buscar en el libro» (mismas posiciones para ir al sitio)
 async function textoLibro(m,alAvisar){
   const r=await TXTDB.get(m.id);if(r)return r.caps;
-  if(m.tipo==="pdf")return null;   // 3.0: buscar dentro de los PDF, más adelante (se busca desde el propio PDF)
   const f=await DB.get("archivos",m.id);if(!f)return null;
   alAvisar&&alAvisar();
+  // 3.2: en los PDF, un «capítulo» por página, con el mismo texto que usa el lector (las posiciones valen para ir al sitio)
+  if(m.tipo==="pdf"){try{const caps=await textoPDF(f,(i,n)=>alAvisar&&alAvisar(i,n));await TXTDB.put({id:m.id,v:1,caps});return caps}catch(e){return null}}
   try{const lib=await EPUB.abrir(await f.arrayBuffer()),caps=[];
     for(let i=0;i<lib.spine.length;i++){const {raiz}=await EPUB.capitulo(lib,i,false);caps.push(EPUB.textoNodos(raiz).texto())}
     await TXTDB.put({id:m.id,v:1,caps});return caps}catch(e){return null}
@@ -87,6 +88,7 @@ const reBusca=q=>new RegExp(plano(q).trim().split(/\s+/).map(w=>w.replace(/[.*+?
 const trozo=(t,ini,fin,a=60,b=80)=>{const sp=x=>x.replace(/\s+/g," "),i=Math.max(0,ini-a),j=Math.min(t.length,fin+b);
   return `${i>0?"…":""}${esc(sp(t.slice(i,ini)))}<mark>${esc(t.slice(ini,fin))}</mark>${esc(sp(t.slice(fin,j)))}${j<t.length?"…":""}`};
 function dondeEn(m,cap,ini){
+  if(m.tipo==="pdf")return `pág. ${cap+1}${m.nPag?" de "+m.nPag:""}`;
   const toc=(m.toc||[]).filter(x=>x.cap<=cap);const t=toc.length?toc[toc.length-1].label:"";
   let pc="";if(m.total&&Array.isArray(m.longs)&&m.longs.length){let s=0;for(let i=0;i<cap&&i<m.longs.length;i++)s+=m.longs[i];pc=Math.min(100,Math.round((s+ini)/m.total*100))+" %"}
   return [t,pc].filter(Boolean).join(" · ");
@@ -122,7 +124,7 @@ async function buscaTexto(q,tok){
   {const c=caja();if(c)c.innerHTML=""}
   for(let k=0;k<con.length;k++){const m=con[k];
     est(`Buscando en «${corto(m.titulo,40)}» (${k+1} de ${con.length})…`);
-    const ps=await planoLibro(m,()=>est(`Preparando «${corto(m.titulo,40)}» para buscar (solo la primera vez, ${k+1} de ${con.length})…`));
+    const ps=await planoLibro(m,(i,n)=>est(`Preparando «${corto(m.titulo,40)}» para buscar (solo la primera vez, ${k+1} de ${con.length}${n?` · página ${i} de ${n}`:""})…`));
     if(tok!==BT.tok)return;if(!ps)continue;
     const h=[];let n=0;
     for(let i=0;i<ps.length;i++){re.lastIndex=0;let x;while((x=re.exec(ps[i]))){n++;if(h.length<3)h.push({cap:i,ini:x.index,fin:x.index+x[0].length});if(n>=999)break}if(n>=999)break}

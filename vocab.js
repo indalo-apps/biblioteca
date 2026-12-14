@@ -33,12 +33,14 @@ function fraseDe(cap,ini,fin){
   const f=t.slice(x,y).replace(/\s+/g," ").trim();
   return f?{frase:f.length>400?corto(f,400):f,fi:base+x,ff:base+y}:null;
 }
-function vocAnadir(w,m){
-  w=String(w||"").trim();if(!w||!L)return;
+// o (3.2, PDF): {meta: el libro, frase: {frase, fi, ff}}; sin o, el libro abierto en el lector de EPUB
+function vocAnadir(w,m,o){
+  o=o||{};const B=o.meta||L;
+  w=String(w||"").trim();if(!w||!B)return;
   const l=vocTodas(),id=vocId(w),ya=l.find(x=>x.id===id),ahora=Date.now();
   if(ya){toast(`«${ya.w}» ya está en Vocabulario · ${vocNombre(ya.lista)}`);return}
-  const f=fraseDe(m.cap,m.ini,m.fin)||{frase:m.texto,fi:m.ini,ff:m.fin};
-  const v={id,w,lista:vocListaDe(L.idioma),frase:f.frase,libro:L.id,titulo:L.titulo||"",cap:m.cap,ini:m.ini,fin:m.fin,fi:f.fi,ff:f.ff,fecha:ahora,mod:ahora,def:"",tra:"",auto:"",caja:0,prox:0};
+  const f=(o.meta?o.frase:fraseDe(m.cap,m.ini,m.fin))||{frase:m.texto,fi:m.ini,ff:m.fin};
+  const v={id,w,lista:vocListaDe(B.idioma),frase:f.frase,libro:B.id,titulo:B.titulo||"",cap:m.cap,ini:m.ini,fin:m.fin,fi:f.fi,ff:f.ff,fecha:ahora,mod:ahora,def:"",tra:"",auto:"",caja:0,prox:0};
   const b=store.get("bib.vocab-borr",{});if(b[id]){delete b[id];store.set("bib.vocab-borr",b)}
   l.push(v);vocGuarda(l);
   toast(`«${w}» guardada en Vocabulario · ${vocNombre(v.lista)}`);

@@ -115,7 +115,7 @@ with sync_playwright() as p:
     ok(r == ["Pág. 17", "Pág. 25"], f"encuentra las dos, también en mayúsculas ({r})")
     axe(pg, ".sheet", "Buscar en el PDF")
     pg.click("#vp-br .fila-m >> nth=0"); espera_pag(pg, 16); pg.wait_for_timeout(400)
-    ok(pg.evaluate("()=>document.querySelectorAll('#vp-marcas i').length") >= 1, "lo encontrado se resalta en la página")
+    ok(pg.evaluate("()=>document.querySelectorAll('.vp-marcas i').length") >= 1, "lo encontrado se resalta en la página")
     pg.evaluate("()=>document.querySelector('#visor-pdf').classList.add('chrome')")
     pg.click("#visor-pdf [data-v=buscar]"); pg.fill("#vp-q", "dinosaurio"); pg.keyboard.press("Enter")
     pg.wait_for_function("()=>/No aparece/.test(document.querySelector('#vp-be').textContent)", timeout=20000)

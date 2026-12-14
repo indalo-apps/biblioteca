@@ -1,7 +1,9 @@
 /* Biblioteca · libros en PDF (3.0). © 2026 Carlos Moreno Otto. Todos los derechos reservados.
    Primera entrega: añadir PDF a la biblioteca (con su portada, título y autor), leerlos página a página, recordar dónde ibas
    (también en tus otros dispositivos), índice del PDF y miniaturas de las páginas, marcadores y buscar en el texto.
-   Subrayar en PDF llega en una segunda entrega.
+   3.1: subrayar. 3.2: dos páginas y desplazamiento continuo, «Volver a donde estaba», flechas de capítulo y tiempo que queda,
+   pantalla encendida, más oscuro y hora, diccionario y vocabulario, etiquetas, tarjeta y notas del libro, PDF escaneados,
+   «Buscar en todo» dentro de los PDF y PDF.js guardado para leer sin conexión también después de actualizar.
    Usa PDF.js de Mozilla (carpeta pdfjs/, licencia Apache 2.0), que solo se carga al abrir o añadir un PDF.
    En la ficha del libro: tipo "pdf", nPag (páginas) y pos = {cap:0, off: página empezando en 0}, para que la copia,
    la sincronización y «Seguir leyendo» los traten igual que a los EPUB. Se carga después de arranque.js. */
@@ -69,14 +71,31 @@ async function anadirPDF(file,buf,o={}){
   }
 }
 
-/* ===================== EL VISOR ===================== */
-const VP={doc:null,m:null,id:"",pag:0,n:0,tok:0,vistas:new Map(),tarea:null,txt:new Map(),toc:null,busca:null,act:0,ultBusca:""};
-const vpPref=()=>Object.assign({ajuste:"pagina",zoom:1,noche:false},store.get("bib.pdf-vista",{}));
+
+/* ===================== EL VISOR =====================
+   3.2: puede enseñar una página, dos (en horizontal) o todas seguidas (desplazamiento continuo). Cada página es un
+   .vp-pg (data-p = página desde 0) con su lienzo y dos capas: .vp-marcas (lo buscado) y .vp-sub (los subrayados).
+   VP.els guarda esos elementos; VP.vistas, las páginas ya dibujadas ({c, css}). */
+const VP={doc:null,m:null,id:"",pag:0,n:0,tok:0,vistas:new Map(),els:new Map(),pags:[0],tarea:null,txt:new Map(),toc:null,busca:null,act:0,ultBusca:"",
+  vista:"pag",volver:null,senal:null,tam:new Map(),tam0:null,io:null,escaneado:false};
+const vpPref=()=>Object.assign({ajuste:"pagina",zoom:1,noche:false,dos:true,portadaSola:true,cont:false},store.get("bib.pdf-vista",{}));
 function vpGuardaPref(p){store.set("bib.pdf-vista",p)}
+// qué se enseña ahora: «cont» (todas seguidas), «dos» (dos páginas, con la pantalla apaisada y ancha) o «pag»
+function vpCalculaVista(){const p=vpPref(),z=$("#vp-z");if(p.cont)return "cont";
+  return p.dos&&z&&z.clientWidth>z.clientHeight&&z.clientWidth>=700?"dos":"pag"}
+// las páginas que van juntas en la vista de dos: la primera sola (la portada) y luego de dos en dos, o de dos en dos desde la primera
+function vpGrupo(i){i=Math.max(0,Math.min(VP.n-1,i|0));if(VP.vista!=="dos")return [i];
+  const sola=vpPref().portadaSola!==false;
+  const a=sola?(i===0?0:(i%2===1?i:i-1)):i-(i%2);
+  if(sola&&a===0)return [0];
+  return a+1<VP.n?[a,a+1]:[a];
+}
 function vpHTML(){
   if(document.getElementById("visor-pdf"))return;
   const s=document.createElement("section");s.id="visor-pdf";s.hidden=true;s.setAttribute("aria-label","Lector de PDF");
-  s.innerHTML=`<div id="vp-z" tabindex="-1"><div id="vp-hoja"><div id="vp-marcas" aria-hidden="true"></div></div></div>
+  s.innerHTML=`<div id="vp-z" tabindex="0" role="region" aria-label="Páginas del PDF"><div id="vp-hoja"></div></div>
+    <div id="vp-atenua" aria-hidden="true" hidden></div>
+    <div id="vp-hora" aria-hidden="true" hidden></div>
     <header id="vp-top">
       <button class="btn icono" data-v="salir" aria-label="Volver a la biblioteca"><span data-i="cerrar"></span></button>
       <div class="pill" role="group" aria-label="Paneles del PDF">
@@ -87,10 +106,16 @@ function vpHTML(){
       <div class="pill" role="group" aria-label="Herramientas">
         <button class="btn icono" data-v="buscar" aria-label="Buscar en el PDF"><span data-i="lupa"></span></button>
         <button class="btn icono" data-v="subrayar" aria-label="Subrayar" aria-pressed="false"><span data-i="lapiz"></span></button>
-        <button class="btn icono" data-v="ver" aria-label="Tamaño y colores"><span data-i="aa"></span></button>
+        <button class="btn icono" data-v="ver" aria-label="Tamaño, vista y pantalla"><span data-i="aa"></span></button>
         <button class="btn icono" data-v="marcador" aria-label="Marcador en esta página" aria-pressed="false"><span data-i="marcador"></span></button>
       </div>
     </header>
+    <div id="vp-volver" hidden><button class="btn" data-v="volver"><span data-i="atras"></span><span>Volver a donde estaba</span></button><button class="btn icono" data-v="volver-x" aria-label="Quitar «Volver a donde estaba»"><span data-i="cerrar"></span></button></div>
+    <div id="vp-pie">
+      <button class="btn icono vp-cap" id="vp-capant" data-v="capant" hidden><span aria-hidden="true">«</span></button>
+      <span id="vp-pt" aria-hidden="true"></span>
+      <button class="btn icono vp-cap" id="vp-capsig" data-v="capsig" hidden><span aria-hidden="true">»</span></button>
+    </div>
     <footer id="vp-bot">
       <button class="btn icono" data-v="ant" aria-label="Página anterior"><span data-i="atras"></span></button>
       <div class="vp-prog"><input type="range" id="vp-r" min="1" max="1" step="1" value="1" aria-label="Página"><span id="vp-t" aria-hidden="true"></span></div>
@@ -98,6 +123,8 @@ function vpHTML(){
     </footer>
     <div id="vp-anuncio" class="sr" role="status" aria-live="polite"></div>`;
   document.body.appendChild(s);iconos(s);vpEnlaza(s);vpEnlazaSub(s);
+  // pantalla siempre encendida: cada toque cuenta como «estoy leyendo» (extras.js)
+  ["pointerdown","keydown","wheel"].forEach(n=>s.addEventListener(n,()=>{if(typeof despiertaToque==="function")despiertaToque()},{passive:true}));
 }
 async function abrirVisorPDF(id){
   vpHTML();
@@ -107,46 +134,77 @@ async function abrirVisorPDF(id){
   const blob=await DB.get("archivos",id);if(!blob){toast("No está el archivo de este PDF");location.hash="";return false}
   $("#biblio").hidden=true;$("#resumen").hidden=true;
   const s=$("#visor-pdf");s.hidden=false;document.body.classList.add("en-lector","en-pdf");s.classList.add("chrome");
-  $("#vp-titulo").textContent=m.titulo;$("#vp-t").textContent="Abriendo…";
+  $("#vp-titulo").textContent=m.titulo;$("#vp-t").textContent="Abriendo…";$("#vp-pt").textContent="";
   let doc;try{doc=await docPDF(await blob.arrayBuffer())}catch(e){if(tok===VP.tok){toast(e.message||"No se puede abrir este PDF");location.hash=""}return false}
   if(tok!==VP.tok){cierraDoc(doc);return false}
-  Object.assign(VP,{doc,m,id,n:doc.numPages,txt:new Map(),toc:null,busca:null,vistas:new Map(),act:Date.now()});
+  Object.assign(VP,{doc,m,id,n:doc.numPages,txt:new Map(),toc:null,busca:null,vistas:new Map(),els:new Map(),tam:new Map(),tam0:null,act:Date.now(),volver:null,senal:null,escaneado:false,rit:null});
   if(m.nPag!==doc.numPages){m.nPag=doc.numPages}
   const r=$("#vp-r");r.max=VP.n;
-  vpAplicaNoche();
+  vpAplicaNoche();vpPintaVolver();
+  if(typeof pintaPantalla==="function")pintaPantalla();
   let p0=Math.max(0,Math.min(VP.n-1,(m.pos&&+m.pos.off)||0));
   if(!m.abierto){m.abierto=true}
   VP.modo="off";s.classList.remove("marcando");vpBarraSub();
   await vpCargaMarcas();if(tok!==VP.tok)return false;
   // 3.1: desde Notas, Inicio o la papelera se llega con SALTO: a su página, con el subrayado señalado
+  // 3.2: también desde «Buscar en todo» y el vocabulario (lo encontrado, señalado aunque no sea un subrayado)
   let sal=null;if(typeof SALTO!=="undefined"&&SALTO&&SALTO.libro===id){sal=SALTO;SALTO=null;p0=Math.max(0,Math.min(VP.n-1,+sal.cap||0))}
-  if(sal){const mk=(VP.marcas.get(p0)||[]).find(x=>x.ini===sal.ini);if(mk){VP.flash=mk.id;setTimeout(()=>{if(VP.flash===mk.id){VP.flash=null;vpPintaSubs(VP.pag)}},2500)}}
-  await vpIr(p0,{sinGuardar:!m.ultimo&&!sal});
+  if(sal){const mk=(VP.marcas.get(p0)||[]).find(x=>x.ini===sal.ini);
+    if(mk){VP.flash=mk.id;setTimeout(()=>{if(VP.flash===mk.id){VP.flash=null;vpPintaSubs(p0)}},2500)}
+    else if(sal.fin>sal.ini){VP.senal={i:p0,ini:+sal.ini,fin:+sal.fin};setTimeout(()=>{if(VP.senal&&VP.senal.i===p0){VP.senal=null;vpPintaSubs(p0)}},3500)}}
+  try{const p1=await doc.getPage(1),v1=p1.getViewport({scale:1});VP.tam.set(0,{width:v1.width,height:v1.height});VP.tam0=VP.tam.get(0)}catch(e){}
+  if(tok!==VP.tok)return false;
+  VP.vista=vpCalculaVista();vpMontaVista();
+  await vpIr(p0,{sinGuardar:!m.ultimo&&!sal,primera:true});
   setTimeout(()=>{if(VP.tok===tok&&VP.modo==="off"&&$("#sheet").hidden)s.classList.remove("chrome")},1800);
   $("#vp-z").focus({preventScroll:true});
-  vpCargaToc();
+  vpCargaToc();vpMideTamanos(tok);
+  if(typeof despiertaToque==="function")despiertaToque();
+  // «Ver todas en el libro» desde «Buscar en todo»: se abre «Buscar en el PDF» con lo buscado
+  if(typeof BUSCA_EN!=="undefined"&&BUSCA_EN&&BUSCA_EN.libro===id){const q=BUSCA_EN.q;BUSCA_EN=null;VP.ultBusca=q;setTimeout(()=>{if(VP.tok===tok)vpHojaBuscar($("#visor-pdf [data-v=buscar]"))},300)}
+  vpMiraEscaneado(tok);
   return true;
 }
 function cerrarVisorPDF(){
   const s=document.getElementById("visor-pdf");if(!s||s.hidden)return;
   vpGuardaPos(true);VP.tok++;
   if(VP.tarea)try{VP.tarea.cancel()}catch(e){}
+  if(VP.io){VP.io.disconnect();VP.io=null}
   cierraDoc(VP.doc);
-  Object.assign(VP,{doc:null,m:null,id:"",vistas:new Map(),txt:new Map(),toc:null,busca:null,marcas:new Map(),modo:"off"});const vs=$("#vp-sub");if(vs)vs.innerHTML="";
-  $("#vp-hoja").querySelectorAll("canvas").forEach(c=>{c.width=0;c.height=0;c.remove()});$("#vp-marcas").innerHTML="";
-  s.hidden=true;s.classList.remove("chrome");document.body.classList.remove("en-lector","en-pdf");
+  for(const r of VP.vistas.values()){r.c.width=0;r.c.height=0}
+  Object.assign(VP,{doc:null,m:null,id:"",vistas:new Map(),els:new Map(),txt:new Map(),toc:null,busca:null,marcas:new Map(),modo:"off",volver:null,senal:null});
+  $("#vp-hoja").replaceChildren();
+  s.hidden=true;s.classList.remove("chrome","vp-cont","vp-dos");document.body.classList.remove("en-lector","en-pdf");
+  if(typeof despiertaSuelta==="function")despiertaSuelta();
 }
 /* --- dibujar --- */
+function vpZona(){const z=$("#vp-z"),cs=getComputedStyle(z),pw=parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight),ph=parseFloat(cs.paddingTop)+parseFloat(cs.paddingBottom);
+  return {W:Math.max(100,z.clientWidth-pw),H:Math.max(100,z.clientHeight-ph)}}
+// escala CSS de una página: en la vista de dos, cada página tiene medio ancho
 function vpEscala(page){
-  const z=$("#vp-z"),pr=vpPref(),v=page.getViewport({scale:1});
-  const cs=getComputedStyle(z),pw=parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight),ph=parseFloat(cs.paddingTop)+parseFloat(cs.paddingBottom);
-  const W=Math.max(100,z.clientWidth-pw),H=Math.max(100,z.clientHeight-ph);
-  const base=pr.ajuste==="ancho"?W/v.width:Math.min(W/v.width,H/v.height);
+  const pr=vpPref(),v=page.getViewport?page.getViewport({scale:1}):page,{W,H}=vpZona(),w=VP.vista==="dos"?(W-4)/2:W;
+  const base=pr.ajuste==="ancho"?w/v.width:Math.min(w/v.width,H/v.height);
   return base*(pr.zoom||1);
 }
+// el elemento de una página (con sus capas); se crea la primera vez
+function vpEl(i){
+  let el=VP.els.get(i);if(el)return el;
+  el=document.createElement("div");el.className="vp-pg";el.dataset.p=i;
+  el.innerHTML=`<div class="vp-marcas" aria-hidden="true"></div><div class="vp-sub" aria-hidden="true"></div>`;
+  VP.els.set(i,el);vpTamEl(i);return el;
+}
+// tamaño en pantalla de una página: el suyo si ya se sabe; si no, el de la primera
+function vpTamEl(i){const el=VP.els.get(i);if(!el)return;const t=VP.tam.get(i)||VP.tam0;if(!t)return;const k=vpEscala(t);
+  const w=Math.floor(t.width*k),h=Math.floor(t.height*k);if(el.style.width===w+"px"&&el.style.height===h+"px")return;
+  const z=$("#vp-z"),arriba=VP.vista==="cont"&&el.isConnected&&el.offsetTop+el.offsetHeight<=z.scrollTop,antes=el.offsetHeight;
+  el.style.width=w+"px";el.style.height=h+"px";
+  if(arriba&&antes)z.scrollTop+=h-antes;   // una página de arriba cambia de alto: lo que se ve no se mueve
+}
+const vpCanvas=i=>{const el=VP.els.get(i);return el?el.querySelector("canvas"):null};
 async function vpPinta(i){
   const tok=VP.tok,doc=VP.doc;if(!doc)return;
   const page=await doc.getPage(i+1);if(tok!==VP.tok)return;
+  if(!VP.tam.has(i)){const v1=page.getViewport({scale:1});VP.tam.set(i,{width:v1.width,height:v1.height});if(!VP.tam0)VP.tam0=VP.tam.get(i);vpTamEl(i)}
   const s=vpEscala(page),dpr=Math.min(window.devicePixelRatio||1,3);
   let v=page.getViewport({scale:s*dpr});
   const max=4096;if(v.width>max||v.height>max){const k=Math.min(max/v.width,max/v.height);v=page.getViewport({scale:s*dpr*k})}
@@ -155,49 +213,104 @@ async function vpPinta(i){
   c.style.width=Math.floor(css.width)+"px";c.style.height=Math.floor(css.height)+"px";c.className="vp-c";
   c.setAttribute("role","img");c.setAttribute("aria-label",`Página ${i+1} de ${VP.n}`);
   const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);
-  if(VP.tarea&&VP.tarea.pag===i)try{VP.tarea.cancel()}catch(e){}
   const t=page.render({canvasContext:x,canvas:c,viewport:v});t.pag=i;VP.tarea=t;
   try{await t.promise}catch(e){if(e&&e.name==="RenderingCancelledException")return null;throw e}
   if(VP.tarea===t)VP.tarea=null;
   return {c,css,page};
 }
-async function vpMuestra(i){
+// pone el lienzo de una página en su elemento (dibujándola si hace falta) y pinta sus capas
+async function vpPon(i){
   const tok=VP.tok;let r=VP.vistas.get(i);
-  if(!r){r=await vpPinta(i);if(!r||tok!==VP.tok||VP.pag!==i)return;VP.vistas.set(i,r)}
-  const hoja=$("#vp-hoja");hoja.querySelectorAll("canvas").forEach(c=>c.remove());hoja.prepend(r.c);
-  hoja.style.width=r.c.style.width;hoja.style.height=r.c.style.height;
-  vpPintaResaltes(i);vpPintaSubs(i);vpTouch();
-  // guarda como mucho la anterior y la siguiente; prepara la siguiente
-  for(const k of [...VP.vistas.keys()])if(Math.abs(k-i)>1){const c=VP.vistas.get(k).c;c.width=0;c.height=0;VP.vistas.delete(k)}
-  const sig=i+1<VP.n?i+1:-1;
-  if(sig>=0&&!VP.vistas.has(sig))setTimeout(async()=>{if(tok!==VP.tok||VP.pag!==i||VP.vistas.has(sig))return;try{const s2=await vpPinta(sig);if(s2&&tok===VP.tok)VP.vistas.set(sig,s2)}catch(e){}},250);
+  if(!r){r=await vpPinta(i);if(!r||tok!==VP.tok){if(r){r.c.width=0;r.c.height=0}return false}
+    if(VP.vistas.has(i)){r.c.width=0;r.c.height=0;r=VP.vistas.get(i)}else VP.vistas.set(i,r)}
+  const el=vpEl(i);if(r.c.parentNode!==el){el.querySelectorAll("canvas").forEach(c=>{c.width=0;c.height=0;c.remove()});el.prepend(r.c)}
+  el.style.width=r.c.style.width;el.style.height=r.c.style.height;
+  vpPintaResaltes(i);vpPintaSubs(i);return true;
 }
-function vpRepinta(){for(const r of VP.vistas.values()){r.c.width=0;r.c.height=0}VP.vistas.clear();if(VP.doc)vpMuestra(VP.pag)}
+function vpSuelta(i){const r=VP.vistas.get(i);if(!r)return;r.c.width=0;r.c.height=0;r.c.remove();VP.vistas.delete(i)}
+// monta #vp-hoja para la vista de ahora
+function vpMontaVista(){
+  const s=$("#visor-pdf"),hoja=$("#vp-hoja");
+  s.classList.toggle("vp-cont",VP.vista==="cont");s.classList.toggle("vp-dos",VP.vista==="dos");
+  if(VP.io){VP.io.disconnect();VP.io=null}
+  hoja.replaceChildren();
+  if(VP.vista!=="cont")return;
+  const f=document.createDocumentFragment();for(let i=0;i<VP.n;i++)f.appendChild(vpEl(i));hoja.appendChild(f);
+  VP.io=new IntersectionObserver(es=>{for(const e of es){const i=+e.target.dataset.p;if(e.isIntersecting)vpPon(i).catch(()=>{});
+      else if(Math.abs(i-VP.pag)>3)vpSuelta(i)}},
+    {root:$("#vp-z"),rootMargin:"120% 0px"});
+  VP.els.forEach(el=>VP.io.observe(el));
+}
+async function vpMuestra(i){
+  if(VP.vista==="cont")return;
+  const tok=VP.tok,g=vpGrupo(i);VP.pags=g;
+  for(const k of g){const ok=await vpPon(k);if(tok!==VP.tok||VP.pags!==g)return;if(!ok)return}
+  $("#vp-hoja").replaceChildren(...g.map(vpEl));
+  vpTouch();
+  // guarda como mucho las de al lado; prepara las siguientes
+  for(const k of [...VP.vistas.keys()])if(k<g[0]-2||k>g[g.length-1]+2)vpSuelta(k);
+  const sig=vpGrupo(g[g.length-1]+1).filter(k=>k>g[g.length-1]);
+  if(sig.length)setTimeout(async()=>{for(const k of sig){if(tok!==VP.tok||VP.pags!==g||VP.vistas.has(k))continue;try{const s2=await vpPinta(k);if(s2&&tok===VP.tok&&!VP.vistas.has(k))VP.vistas.set(k,s2);else if(s2){s2.c.width=0}}catch(e){}}},250);
+}
+// vuelve a dibujar todo (al cambiar el tamaño, la vista o la pantalla)
+function vpRepinta(){
+  // lo dibujado se queda a la vista hasta que esté lo nuevo (sin parpadeo); lo que no se ve se suelta ya
+  const viejas=[...VP.vistas.values()];VP.vistas=new Map();
+  for(const r of viejas)if(!r.c.isConnected){r.c.width=0;r.c.height=0}
+  if(!VP.doc)return;
+  const antes=VP.vista;VP.vista=vpCalculaVista();
+  VP.els.forEach((el,i)=>vpTamEl(i));
+  if(antes!==VP.vista)vpMontaVista();
+  vpIr(VP.pag,{sinGuardar:true,repinta:true});
+}
+// páginas que avanza un paso (adelante o atrás)
+function vpPaso(d){
+  if(VP.vista==="cont"){const z=$("#vp-z");z.scrollBy({top:d*z.clientHeight*.88,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});return}
+  const g=vpGrupo(VP.pag);vpIr(d>0?g[g.length-1]+1:vpGrupo(g[0]-1)[0]);
+}
 async function vpIr(i,o={}){
   if(!VP.doc)return;i=Math.max(0,Math.min(VP.n-1,i|0));
-  const antes=VP.pag;VP.pag=i;VP.act=Date.now();
+  if(VP.vista==="dos")i=vpGrupo(i)[0];
+  const antes=VP.pag;
+  if(o.salto&&antes!==i&&VP.volver==null&&!o.primera){VP.volver=antes;vpPintaVolver()}
+  if(!o.salto&&!o.repinta&&!o.primera)vpRitmo(antes,i);
+  VP.pag=i;VP.act=Date.now();
+  if(VP.vista==="cont"){
+    const el=vpEl(i),z=$("#vp-z"),pt=parseFloat(getComputedStyle(z).paddingTop)||0;
+    VP.ignoraScroll=Date.now();z.scrollTop=Math.max(0,el.offsetTop-pt);z.scrollLeft=0;
+    vpEstado();try{await vpPon(i)}catch(e){}
+    if(!o.sinGuardar)vpGuardaPos();return;
+  }
   if(!o.mantenerScroll){const z=$("#vp-z");z.scrollTop=0;z.scrollLeft=0}
-  if(o.salto&&antes!==i)VP.volver=antes;
   vpEstado();
   try{await vpMuestra(i)}catch(e){toast("No se ha podido dibujar esta página")}
   if(!o.sinGuardar)vpGuardaPos();
 }
+// en la vista continua, la página de ahora es la que ocupa el centro de la pantalla
+function vpScrollCont(){
+  if(VP.vista!=="cont"||!VP.doc||Date.now()-(VP.ignoraScroll||0)<120)return;
+  const z=$("#vp-z"),y=z.scrollTop+z.clientHeight*.35;
+  let lo=0,hi=VP.n-1;while(lo<hi){const m=(lo+hi+1)>>1;const el=VP.els.get(m);if(el&&el.offsetTop<=y)lo=m;else hi=m-1}
+  if(lo!==VP.pag){const a=VP.pag;vpRitmo(a,lo);VP.pag=lo;VP.act=Date.now();vpEstado();vpGuardaPos()}
+}
 function vpSeccion(i){if(!VP.toc)return "";let s="";for(const t of VP.toc)if(t.pag>=0&&t.pag<=i&&t.nivel===0)s=t.label;return s}
 function vpEstado(){
-  const i=VP.pag,n=VP.n,pct=Math.round(100*(i+1)/Math.max(1,n)),sec=vpSeccion(i);
-  const r=$("#vp-r");r.value=i+1;r.setAttribute("aria-valuetext",`Página ${i+1} de ${n}${sec?", "+sec:""}`);
-  $("#vp-t").textContent=`${i+1} de ${n}${innerWidth>=520&&sec?" · "+corto(sec,40):""}`;
+  const i=VP.pag,n=VP.n,g=VP.vista==="dos"?vpGrupo(i):[i],ult=g[g.length-1],sec=vpSeccion(i);
+  const nom=g.length>1?`Páginas ${g[0]+1} y ${ult+1} de ${n}`:`Página ${i+1} de ${n}`;
+  const r=$("#vp-r");r.value=i+1;r.setAttribute("aria-valuetext",`${nom}${sec?", "+sec:""}`);
+  $("#vp-t").textContent=`${g.length>1?(g[0]+1)+"-"+(ult+1):i+1} de ${n}${innerWidth>=520&&sec?" · "+corto(sec,40):""}`;
   const mb=$("#visor-pdf [data-v=marcador]"),ya=(VP.m&&VP.m.marcadores||[]).some(x=>+x.off===i);
   mb.setAttribute("aria-pressed",String(ya));mb.setAttribute("aria-label",ya?"Quitar el marcador de esta página":"Marcador en esta página");
-  $("#vp-anuncio").textContent=`Página ${i+1} de ${n}`;
-  $("#visor-pdf [data-v=ant]").disabled=i<=0;$("#visor-pdf [data-v=sig]").disabled=i>=n-1;
+  $("#vp-anuncio").textContent=nom;
+  $("#visor-pdf [data-v=ant]").disabled=i<=0;$("#visor-pdf [data-v=sig]").disabled=ult>=n-1;
+  vpPie();
 }
 let vpGT=0;
-function vpGuardaPos(ya){clearTimeout(vpGT);const id=VP.id,i=VP.pag,n=VP.n;if(!id||!n)return;
+function vpGuardaPos(ya){clearTimeout(vpGT);const id=VP.id,i=VP.pag,n=VP.n,g=VP.vista==="dos"?vpGrupo(i):[i],ult=g[g.length-1];if(!id||!n)return;
   const f=async()=>{const x=await DB.get("libros",id);if(!x)return;
-    x.pos={cap:0,off:i};x.prog=i>=n-1?100:Math.min(99,Math.round(100*(i+1)/n));x.ultimo=Date.now();x.abierto=true;x.nPag=n;
+    x.pos={cap:0,off:i};x.prog=ult>=n-1?100:Math.min(99,Math.round(100*(ult+1)/n));x.ultimo=Date.now();x.abierto=true;x.nPag=n;
     if(typeof DISP_ID!=="undefined"){x.posD=DISP_ID;x.posN=DISP}
-    const fin=i>=n-1&&n>1&&!x.terminado;if(fin){x.terminado=Date.now();x.paraLeer=false;x.estT=x.terminado}
+    const fin=ult>=n-1&&n>1&&!x.terminado;if(fin){x.terminado=Date.now();x.paraLeer=false;x.estT=x.terminado}
     await DB.put("libros",x);if(VP.m&&VP.id===id)Object.assign(VP.m,{pos:x.pos,prog:x.prog,terminado:x.terminado,paraLeer:x.paraLeer});
     if(fin)setTimeout(()=>ofreceCierre(id,"Has terminado el libro. Ahora está en «Terminados»."),600)};
   if(ya)f().catch(()=>{});else vpGT=setTimeout(()=>f().catch(()=>{}),600)}
@@ -206,7 +319,58 @@ setInterval(()=>{const s=document.getElementById("visor-pdf");if(!s||s.hidden||!
   const l=LECT.dias(),k=hoyK();l[k]=(l[k]||0)+15;store.set("bib.lectura",l);
   DB.get("libros",VP.id).then(x=>{if(!x)return;x.tiempo=(x.tiempo||0)+15;return DB.putCallado(x)}).catch(()=>{})},15000);
 function vpAplicaNoche(){const s=$("#visor-pdf");s.classList.toggle("noche",!!vpPref().noche)}
+// el tamaño de todas las páginas (para la vista continua), poco a poco y sin dibujarlas
+async function vpMideTamanos(tok){
+  const doc=VP.doc;if(!doc||VP.n>3000)return;
+  for(let i=0;i<VP.n;i++){if(tok!==VP.tok)return;if(VP.tam.has(i))continue;
+    try{const p=await doc.getPage(i+1);if(tok!==VP.tok)return;const v=p.getViewport({scale:1});VP.tam.set(i,{width:v.width,height:v.height});if(!VP.tam0)VP.tam0=VP.tam.get(i);vpTamEl(i)}catch(e){}
+    if(i%20===19)await new Promise(r=>setTimeout(r,0))}
+}
 
+/* --- 3.2: «Volver a donde estaba», capítulos, tiempo que queda y pie --- */
+function vpPintaVolver(){const v=$("#vp-volver");if(v)v.hidden=VP.volver==null}
+// capítulos: entradas del nivel de arriba del índice del PDF (con su página), sin repetir página
+function vpCaps(){
+  if(!VP.toc||!VP.toc.length)return [];
+  const n0=Math.min(...VP.toc.map(t=>t.nivel)),vistas=new Set();
+  return VP.toc.filter(t=>t.nivel===n0&&t.pag>=0).sort((a,b)=>a.pag-b.pag).filter(t=>!vistas.has(t.pag)&&vistas.add(t.pag));
+}
+function vpDestinosCap(){
+  const l=vpCaps();if(l.length<2)return {ant:null,sig:null,fin:VP.n-1};
+  const i=VP.pag;let k=-1;for(let j=0;j<l.length;j++){if(l[j].pag<=i)k=j;else break}
+  const cur=k>=0?l[k]:null;let ant=null;
+  if(cur&&cur.pag<vpGrupo(i)[0])ant={...cur,mismo:true};else if(k>0)ant=l[k-1];
+  const sig=k+1<l.length?l[k+1]:null;
+  return {ant,sig,fin:sig?sig.pag-1:VP.n-1};
+}
+// ritmo de lectura en los PDF: segundos por página (los saltos y las pausas largas no cuentan)
+function vpRitmo(a,b){
+  const ahora=Date.now(),r=VP.rit;VP.rit={p:b,t:ahora};
+  if(!r||r.p!==a||b<=a||b-a>2)return;
+  const dt=(ahora-r.t)/1000/(b-a);if(dt<4||dt>360)return;
+  const R=store.get("bib.ritmo-pdf",{s:0,n:0});if(R.n>=100){R.s*=99/R.n;R.n=99}R.s+=dt;R.n++;store.set("bib.ritmo-pdf",R);
+}
+function vpSegPag(){const R=store.get("bib.ritmo-pdf",{s:0,n:0});return R.n>=5?R.s/R.n:0}
+const vpDura=s=>{const m=Math.max(1,Math.round(s/60));return m<60?m+" min":Math.floor(m/60)+" h"+(m%60?" "+(m%60)+" min":"")};
+// lo que queda: del capítulo (si el PDF trae índice) y del libro
+function vpQueda(){
+  const g=VP.vista==="dos"?vpGrupo(VP.pag):[VP.pag],u=g[g.length-1],d=vpDestinosCap(),sp=vpSegPag();
+  const qc=Math.max(0,d.fin-u),ql=Math.max(0,VP.n-1-u),hayCap=vpCaps().length>=2;
+  if(sp){if(hayCap&&qc<ql)return `${qc?vpDura(qc*sp)+" en el capítulo":"última página del capítulo"} · ${vpDura(ql*sp)} en el libro`;return ql?vpDura(ql*sp)+" para acabar":"última página"}
+  if(hayCap&&qc<ql)return qc?`quedan ${qc} pág. en el capítulo`:"última página del capítulo";
+  return ql?`quedan ${ql} pág.`:"última página";
+}
+function vpPie(){
+  const s=$("#visor-pdf");if(!s||!VP.doc)return;
+  const g=VP.vista==="dos"?vpGrupo(VP.pag):[VP.pag];
+  $("#vp-pt").textContent=`${g.length>1?(g[0]+1)+"-"+(g[1]+1):g[0]+1} de ${VP.n} · ${vpQueda()}`;
+  const on=PREF.lector.flechasCap!==false,d=on?vpDestinosCap():{ant:null,sig:null},a=$("#vp-capant"),b=$("#vp-capsig");
+  VP.capD=d;a.hidden=!d.ant;b.hidden=!d.sig;
+  if(d.ant){const l=d.ant.mismo?`Al principio de este capítulo: «${d.ant.label}»`:`Capítulo anterior: «${d.ant.label}»`;a.setAttribute("aria-label",l);a.title=l}
+  if(d.sig){const l=`Capítulo siguiente: «${d.sig.label}»`;b.setAttribute("aria-label",l);b.title=l}
+}
+async function vpSaltaCap(cual){const d=vpDestinosCap(),t=d[cual];if(!t)return;await vpIr(t.pag,{salto:true});
+  $("#vp-anuncio").textContent=(cual==="sig"?"Capítulo siguiente: ":t.mismo?"Principio del capítulo: ":"Capítulo anterior: ")+t.label}
 /* --- índice del PDF --- */
 async function vpCargaToc(){
   const doc=VP.doc,tok=VP.tok;if(!doc)return;const out=[];
@@ -255,25 +419,44 @@ function vpHojaMarcadores(btn,pest){
       :`<div class="vacio"><p>Aún no hay marcadores. Toca <b>Marcador</b> (arriba a la derecha) para marcar la página en la que estás.</p></div>`};
   const n=todas().length,nm=(VP.m.marcadores||[]).length;
   const h=abrirHoja("Subrayados y marcadores",`<div class="seg" role="tablist" aria-label="Ver"><button role="tab" data-vmp="sub" aria-selected="${pest==="sub"}">Subrayados <small>${n}</small></button><button role="tab" data-vmp="mar" aria-selected="${pest==="mar"}">Marcadores <small>${nm}</small></button></div>
-    <div id="vp-mc">${pest==="sub"?subH():marH()}</div>`,null,null,{ancla:btn});
+    <div id="vp-mc">${pest==="sub"?subH():marH()}</div>
+    <div class="fila vp-mx"><button class="btn" data-vcx="cua">Notas del libro</button><button class="btn" data-vcx="res">Resumen</button></div>`,null,null,{ancla:btn});
   h.addEventListener("click",async e=>{
     const t=e.target.closest("[data-vmp]");if(t){h.querySelectorAll("[data-vmp]").forEach(x=>x.setAttribute("aria-selected",String(x===t)));h.querySelector("#vp-mc").innerHTML=t.dataset.vmp==="sub"?subH():marH();return}
-    const si=e.target.closest("[data-vsi]");if(si){const m=todas().find(x=>x.id===si.dataset.vsi);if(!m)return;cerrarHoja(true);VP.flash=m.id;await vpIr(m.cap,{salto:true});setTimeout(()=>{if(VP.flash===m.id){VP.flash=null;vpPintaSubs(VP.pag)}},2500);return}
+    const si=e.target.closest("[data-vsi]");if(si){const m=todas().find(x=>x.id===si.dataset.vsi);if(!m)return;cerrarHoja(true);await vpVeMarca(m);return}
+    const cx=e.target.closest("[data-vcx]");if(cx){if(cx.dataset.vcx==="cua"){cerrarHoja(true);abrirCuaderno(VP.id,$("#visor-pdf [data-v=marcadores]"))}else{cerrarHoja(true);location.hash="#resumen/"+VP.id}return}
     const q=e.target.closest("[data-vq]");
     if(q){const x=await DB.get("libros",VP.id);if(!x)return;const mk=(x.marcadores||[]).find(b=>b.id===q.dataset.vq);x.marcadores=(x.marcadores||[]).filter(b=>b.id!==q.dataset.vq);
       if(mk){const bl=store.get("bib.borradas",{});bl[mk.id]=Date.now();store.set("bib.borradas",bl)}
       await DB.put("libros",x);VP.m.marcadores=x.marcadores;vpEstado();q.closest("li").remove();toast("Marcador quitado");return}
     const b=e.target.closest("[data-vir]");if(b){cerrarHoja(true);vpIr(+b.dataset.vir,{salto:true})}});
 }
+// va a la página de un subrayado y lo señala un momento
+async function vpVeMarca(m){VP.flash=m.id;await vpIr(m.cap,{salto:true});vpPintaSubs(m.cap);setTimeout(()=>{if(VP.flash===m.id){VP.flash=null;vpPintaSubs(m.cap)}},2500)}
 /* --- buscar --- */
+// el texto de una página tal como se guarda y se busca (los trozos de PDF.js unidos con espacio o salto de línea);
+// lo usan el lector, «Buscar en todo» y el vocabulario, así las posiciones son siempre las mismas
+function textoPaginaPDF(tc){const items=tc.items.filter(it=>typeof it.str==="string");let t="";const pos=[];
+  for(const it of items){pos.push([t.length,it]);t+=it.str+(it.hasEOL?"\n":" ")}return {t,pos}}
 async function vpTexto(i){
   if(VP.txt.has(i))return VP.txt.get(i);
-  const pg=await VP.doc.getPage(i+1),tc=await pg.getTextContent();
-  const items=tc.items.filter(it=>typeof it.str==="string");let t="",pos=[];
-  for(const it of items){pos.push([t.length,it]);t+=it.str+(it.hasEOL?"\n":" ")}
-  const r={t,p:plano(t).replace(/\s+/g," "),items:pos,vp:pg.getViewport({scale:1})};
-  // plano() conserva el largo; con los espacios juntos no: se guarda el texto «plano» con los espacios tal cual para situar
-  r.p2=plano(t);VP.txt.set(i,r);return r;
+  // 3.2: si ya se está sacando (dos pintados a la vez), se espera a ese: si no, el segundo pisaría al primero (y su geometría)
+  const txt=VP.txt;if(!VP.txtP||VP.txtP.txt!==txt)VP.txtP={txt,m:new Map()};
+  if(VP.txtP.m.has(i))return VP.txtP.m.get(i);
+  const pr=(async()=>{const pg=await VP.doc.getPage(i+1),tc=await pg.getTextContent(),{t,pos}=textoPaginaPDF(tc);
+    const r={t,p:plano(t).replace(/\s+/g," "),items:pos,vp:pg.getViewport({scale:1})};
+    // plano() conserva el largo; con los espacios juntos no: se guarda el texto «plano» con los espacios tal cual para situar
+    r.p2=plano(t);txt.set(i,r);return r})();
+  VP.txtP.m.set(i,pr);pr.catch(()=>{}).finally(()=>{if(VP.txtP&&VP.txtP.txt===txt)VP.txtP.m.delete(i)});
+  return pr;
+}
+// texto de todas las páginas de un PDF guardado (para «Buscar en todo»), sin abrirlo en el lector
+async function textoPDF(blob,alAvanzar){
+  const doc=await docPDF(await blob.arrayBuffer()),caps=[];
+  try{for(let i=0;i<doc.numPages;i++){const pg=await doc.getPage(i+1),tc=await pg.getTextContent();caps.push(textoPaginaPDF(tc).t);pg.cleanup();
+      if(alAvanzar&&i%25===24)alAvanzar(i+1,doc.numPages);if(i%10===9)await new Promise(r=>setTimeout(r,0))}}
+  finally{cierraDoc(doc)}
+  return caps;
 }
 function vpHojaBuscar(btn){
   const h=abrirHoja("Buscar en el PDF",`<div class="busca-f"><input type="search" id="vp-q" value="${esc(VP.ultBusca)}" placeholder="Palabra o frase" aria-label="Buscar en el PDF" autocomplete="off" enterkeyhint="search"><button class="btn" data-vb="ir">Buscar</button></div>
@@ -290,10 +473,10 @@ function vpHojaBuscar(btn){
     }
     if(!h.isConnected||tok!==VP.tok)return;
     VP.busca=res.length?v:null;
-    est.textContent=res.length?`${res.length>=300?"Más de 300":res.length} resultado${res.length===1?"":"s"}. Toca uno para ir a su página.`:`No aparece «${q.value.trim()}». Si el PDF es un escaneo sin texto, no se puede buscar en él.`;
+    est.textContent=res.length?`${res.length>=300?"Más de 300":res.length} resultado${res.length===1?"":"s"}. Toca uno para ir a su página.`:`No aparece «${q.value.trim()}».${VP.escaneado?" Este PDF es un escaneo sin texto: no se puede buscar en él.":""}`;
     ul.innerHTML=res.map(x=>{const r=VP.txt.get(x.i),a=Math.max(0,x.k-50),b=Math.min(r.p.length,x.k+v.length+60),t=r.t.replace(/\s+/g," ");
       return `<li><button class="fila-m" data-vir="${x.i}"><span>${a>0?"…":""}${esc(t.slice(a,x.k))}<mark>${esc(t.slice(x.k,x.k+v.length))}</mark>${esc(t.slice(x.k+v.length,b))}${b<t.length?"…":""}</span><small>Pág. ${x.i+1}</small></button></li>`}).join("");
-    vpPintaResaltes(VP.pag);
+    for(const k of VP.vistas.keys())vpPintaResaltes(k);
   };
   h.querySelector("[data-vb=ir]").addEventListener("click",busca);
   q.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();busca()}});
@@ -302,14 +485,12 @@ function vpHojaBuscar(btn){
 }
 // lo buscado, resaltado en la página (cajas de los trozos de texto que lo contienen)
 async function vpPintaResaltes(i){
-  const cont=$("#vp-marcas");if(!cont)return;cont.innerHTML="";if(!VP.busca||!VP.doc)return;
-  let r;try{r=await vpTexto(i)}catch(e){return}if(VP.pag!==i)return;
-  const v=VP.busca,c=$("#vp-hoja canvas");if(!c)return;
-  const W=parseFloat(c.style.width),k=W/r.vp.width;
+  const el=VP.els.get(i),cont=el&&el.querySelector(".vp-marcas");if(!cont)return;if(!VP.busca||!VP.doc){cont.innerHTML="";return}
+  let r;try{r=await vpTexto(i)}catch(e){return}if(!VP.busca){cont.innerHTML="";return}
+  const W=parseFloat(el.style.width),k=W/r.vp.width;if(!(k>0))return;
   const cajas=[];
-  // los trozos de texto (items) que tocan alguna aparición: se compara en el texto plano con los espacios originales
   const plano1=r.p2.replace(/\s/g," ");
-  const busc=v;const reS=new RegExp(busc.split(" ").map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("\\s+"),"g");let mt;
+  const reS=new RegExp(VP.busca.split(" ").map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("\\s+"),"g");let mt;
   while((mt=reS.exec(plano1))&&cajas.length<60){const a=mt.index,b=a+mt[0].length;
     for(const [ini,it] of r.items){const fin=ini+it.str.length;if(fin<=a||ini>=b||!it.str.trim())continue;
       const tr=it.transform,x=tr[4],yb=tr[5],h=Math.hypot(tr[2],tr[3])||Math.abs(tr[3])||10,w=it.width||0;
@@ -317,68 +498,93 @@ async function vpPintaResaltes(i){
       const L=Math.min(p[0],p[2])*k,T=Math.min(p[1],p[3])*k;cajas.push(`<i style="left:${L.toFixed(1)}px;top:${T.toFixed(1)}px;width:${(Math.abs(p[2]-p[0])*k).toFixed(1)}px;height:${(Math.abs(p[3]-p[1])*k+2).toFixed(1)}px"></i>`)}}
   cont.innerHTML=cajas.join("");
 }
-/* --- tamaño y colores --- */
+/* --- tamaño, vista y pantalla --- */
 function vpHojaVer(btn){
-  const pr=vpPref();
-  const h=abrirHoja("Tamaño y colores",`<div class="hint" id="vp-aj">Ajustar la página</div>
+  const pr=vpPref(),pant=typeof pantallaAaHTML==="function";
+  const h=abrirHoja("Tamaño, vista y pantalla",`<div class="hint" id="vp-aj">Ajustar la página</div>
     <div class="seg" role="group" aria-labelledby="vp-aj"><button data-vaj="pagina" aria-pressed="${pr.ajuste!=="ancho"}">Página entera</button><button data-vaj="ancho" aria-pressed="${pr.ajuste==="ancho"}">Al ancho</button></div>
     <div class="hint" id="vp-zz" style="margin-top:.8rem">Tamaño</div>
     <div class="fila vp-zoom" role="group" aria-labelledby="vp-zz"><button class="btn" data-vz="-1" aria-label="Más pequeño">−</button><span id="vp-zp" aria-live="polite">${Math.round(pr.zoom*100)} %</span><button class="btn" data-vz="1" aria-label="Más grande">+</button><button class="btn" data-vz="0">100 %</button></div>
     <label class="vp-ck"><input type="checkbox" id="vp-noche"${pr.noche?" checked":""}> <span>Colores invertidos (para leer de noche)</span></label>
-    <p class="hint">Con «Al ancho» o con más tamaño, la página se mueve con el dedo.</p>`,null,null,{ancla:btn});
+    <h3 class="vp-h3">Vista</h3>
+    <label class="vp-ck"><input type="checkbox" id="vp-cont"${pr.cont?" checked":""} aria-describedby="vp-cont-h"> <span>Desplazamiento continuo</span></label>
+    <p class="hint" id="vp-cont-h">Todas las páginas seguidas, de arriba abajo, como en un documento.</p>
+    <label class="vp-ck"><input type="checkbox" id="vp-dos"${pr.dos!==false?" checked":""}${pr.cont?" disabled":""} aria-describedby="vp-dos-h"> <span>Dos páginas en horizontal</span></label>
+    <label class="vp-ck vp-sub2"><input type="checkbox" id="vp-sola"${pr.portadaSola!==false?" checked":""}${pr.cont||pr.dos===false?" disabled":""}> <span>Primera página sola (la portada)</span></label>
+    <p class="hint" id="vp-dos-h">Con el iPad o el ordenador en horizontal, dos páginas una al lado de otra, como un libro abierto.</p>
+    <p class="hint">Con «Al ancho» o con más tamaño, la página se mueve con el dedo.</p>
+    ${pant?`<h3 class="vp-h3">Pantalla</h3>${pantallaAaHTML()}`:""}`,null,null,{ancla:btn});
   h.addEventListener("click",e=>{const p=vpPref();
     const a=e.target.closest("[data-vaj]");if(a){p.ajuste=a.dataset.vaj;vpGuardaPref(p);h.querySelectorAll("[data-vaj]").forEach(x=>x.setAttribute("aria-pressed",String(x===a)));vpRepinta();return}
     const z=e.target.closest("[data-vz]");if(z){const d=+z.dataset.vz;p.zoom=d===0?1:Math.max(.5,Math.min(4,Math.round((p.zoom*(d>0?1.25:.8))*100)/100));vpGuardaPref(p);h.querySelector("#vp-zp").textContent=Math.round(p.zoom*100)+" %";vpRepinta()}});
   h.querySelector("#vp-noche").addEventListener("change",e=>{const p=vpPref();p.noche=e.target.checked;vpGuardaPref(p);vpAplicaNoche()});
+  const vista=()=>{const p=vpPref();p.cont=h.querySelector("#vp-cont").checked;p.dos=h.querySelector("#vp-dos").checked;p.portadaSola=h.querySelector("#vp-sola").checked;vpGuardaPref(p);
+    h.querySelector("#vp-dos").disabled=p.cont;h.querySelector("#vp-sola").disabled=p.cont||!p.dos;vpRepinta()};
+  ["#vp-cont","#vp-dos","#vp-sola"].forEach(s=>h.querySelector(s).addEventListener("change",vista));
+  if(pant){pantallaAaEnlaza(h);h.addEventListener("change",e=>{if(e.target.id==="aa-capnav")vpPie()})}
 }
 /* --- gestos y teclas --- */
 function vpEnlaza(s){
   s.addEventListener("click",e=>{const b=e.target.closest("[data-v]");if(!b)return;const a=b.dataset.v;VP.act=Date.now();
     if(a==="salir"){location.hash=""}
-    else if(a==="ant")vpIr(VP.pag-1);else if(a==="sig")vpIr(VP.pag+1);
+    else if(a==="ant")vpPaso(-1);else if(a==="sig")vpPaso(1);
     else if(a==="indice")vpHojaIndice(b);else if(a==="marcadores")vpHojaMarcadores(b);
     else if(a==="buscar")vpHojaBuscar(b);else if(a==="ver")vpHojaVer(b);else if(a==="marcador")vpMarcador();
-    else if(a==="subrayar")vpModo(VP.modo==="off"?"sub":"off");else if(a==="listo")vpModo("off");
+    else if(a==="subrayar"){if(VP.modo==="off"&&VP.escaneado)vpHojaEscaneado(b);else vpModo(VP.modo==="off"?"sub":"off")}else if(a==="listo")vpModo("off");
+    else if(a==="volver"){const v=VP.volver;VP.volver=null;vpPintaVolver();if(v!=null)vpIr(v)}
+    else if(a==="volver-x"){VP.volver=null;vpPintaVolver()}
+    else if(a==="capant")vpSaltaCap("ant");else if(a==="capsig")vpSaltaCap("sig");
   });
   const r=s.querySelector("#vp-r");
   r.addEventListener("input",()=>{$("#vp-t").textContent=`${r.value} de ${VP.n}`});
   r.addEventListener("change",()=>vpIr(+r.value-1,{salto:true}));
   const z=s.querySelector("#vp-z");let t0=null;
+  z.addEventListener("scroll",()=>{if(VP.vista!=="cont")return;clearTimeout(VP.scT);VP.scT=setTimeout(vpScrollCont,80)},{passive:true});
   z.addEventListener("pointerdown",e=>{t0={x:e.clientX,y:e.clientY,t:Date.now(),sl:z.scrollLeft,st:z.scrollTop}});
   z.addEventListener("pointerup",e=>{if(!t0)return;if(VP.supr||VP.modo!=="off"){t0=null;return}const dx=e.clientX-t0.x,dy=e.clientY-t0.y,dt=Date.now()-t0.t;const mov=z.scrollLeft!==t0.sl||z.scrollTop!==t0.st;t0=null;VP.act=Date.now();
     const desplaza=z.scrollWidth>z.clientWidth+2;
-    if(!mov&&!desplaza&&Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5&&dt<800){vpIr(VP.pag+(dx<0?1:-1));return}
+    if(VP.vista!=="cont"&&!mov&&!desplaza&&Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5&&dt<800){vpPaso(dx<0?1:-1);return}
     if(mov||Math.abs(dx)>10||Math.abs(dy)>10)return;
     // un toque sobre un subrayado abre su nota
-    const cv=$("#vp-hoja canvas"),rt=VP.txt.get(VP.pag);
-    if(cv&&rt&&rt.geo&&e.target.closest("#vp-hoja")){const cr=cv.getBoundingClientRect(),mk=vpMarcaEn(rt,VP.pag,e.clientX-cr.left,e.clientY-cr.top);if(mk){vpHojaMarca(mk);return}}
+    const pg=vpPagDe(e);
+    if(pg){const rt=VP.txt.get(pg.i);if(rt&&rt.geo){const cr=pg.el.getBoundingClientRect(),mk=vpMarcaEn(rt,pg.i,e.clientX-cr.left,e.clientY-cr.top);if(mk){vpHojaMarca(mk);return}}}
     const w=z.clientWidth,x=e.clientX-z.getBoundingClientRect().left;
-    if(x<w*.28)vpIr(VP.pag-1);else if(x>w*.72)vpIr(VP.pag+1);else s.classList.toggle("chrome")});
+    if(x<w*.28)vpPaso(-1);else if(x>w*.72)vpPaso(1);else s.classList.toggle("chrome")});
   z.addEventListener("pointercancel",()=>{t0=null});
   addEventListener("keydown",e=>{if(e.key==="Escape"&&!s.hidden&&$("#sheet").hidden&&VP.modo!=="off"){e.preventDefault();vpModo("off");return}if(s.hidden||!$("#sheet").hidden||/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||""))return;VP.act=Date.now();
-    const k=e.key;
-    if(k==="ArrowRight"||k==="PageDown"||(k===" "&&!e.shiftKey)){if(z.scrollHeight>z.clientHeight+2&&(k===" "||k==="PageDown")&&z.scrollTop+z.clientHeight<z.scrollHeight-2)return;e.preventDefault();vpIr(VP.pag+1)}
-    else if(k==="ArrowLeft"||k==="PageUp"||(k===" "&&e.shiftKey)){e.preventDefault();vpIr(VP.pag-1)}
+    const k=e.key,cont=VP.vista==="cont";
+    if(cont&&(k==="ArrowDown"||k==="ArrowUp"))return;   // en la vista continua, las flechas de arriba y abajo desplazan
+    if(k==="ArrowRight"||k==="PageDown"||(k===" "&&!e.shiftKey)){if(!cont&&z.scrollHeight>z.clientHeight+2&&(k===" "||k==="PageDown")&&z.scrollTop+z.clientHeight<z.scrollHeight-2)return;e.preventDefault();vpPaso(1)}
+    else if(k==="ArrowLeft"||k==="PageUp"||(k===" "&&e.shiftKey)){e.preventDefault();vpPaso(-1)}
     else if(k==="Home"){e.preventDefault();vpIr(0,{salto:true})}else if(k==="End"){e.preventDefault();vpIr(VP.n-1,{salto:true})}
-    else if(k==="Escape"){location.hash=""}});
+    else if(k==="Escape"){location.hash=""}},true);   // 3.2: en captura, antes de que Escape cierre una hoja (si no, cerraba también el PDF)
   let rz=0;addEventListener("resize",()=>{if(s.hidden)return;clearTimeout(rz);rz=setTimeout(vpRepinta,200)});
 }
+// la página bajo un toque o un puntero
+function vpPagDe(e){let el=e.target&&e.target.closest?e.target.closest(".vp-pg"):null;
+  if(!el){const x=document.elementFromPoint(e.clientX,e.clientY);el=x&&x.closest?x.closest(".vp-pg"):null}
+  return el&&VP.els.get(+el.dataset.p)===el?{i:+el.dataset.p,el}:null}
 
-// Si hay algún PDF en la biblioteca, se deja PDF.js guardado para poder abrirlos sin conexión
-setTimeout(()=>{try{if(navigator.onLine!==false&&LIBROS.some(esLibroPDF))[PDFJS_DIR+"pdf.min.mjs",PDFJS_DIR+"pdf.worker.min.mjs"].forEach(u=>fetch(u).catch(()=>{}))}catch(e){}},9000);
+// Si hay algún PDF en la biblioteca, se pide al service worker que deje PDF.js guardado entero (en su propia caché, que no se
+// borra al actualizar la app): así se abren sin conexión también después de una versión nueva (3.2)
+function pdfjsGuardar(){try{if(navigator.onLine===false||!navigator.serviceWorker)return;navigator.serviceWorker.ready.then(r=>{if(r.active)r.active.postMessage({tipo:"pdfjs-guardar"})}).catch(()=>{})}catch(e){}}
+setTimeout(()=>{try{if(LIBROS.some(esLibroPDF))pdfjsGuardar()}catch(e){}},9000);
 
 /* ===================== SUBRAYAR EN PDF (3.1) =====================
    Cada subrayado es una «marca» como las de los EPUB (misma base de datos, Notas, resumen, papelera, copia y sincronización):
    cap = página (desde 0), ini/fin = posiciones en el texto de esa página tal como lo da PDF.js (los trozos unidos con espacio
-   o salto de línea; vpTexto). Para situarlo en la página se reparte el ancho de cada trozo entre sus letras (aproximado). */
+   o salto de línea; vpTexto). Para situarlo en la página se reparte el ancho de cada trozo entre sus letras (aproximado).
+   3.2: cada página tiene sus capas (puede haber dos o muchas a la vista). */
 VP.marcas=new Map();VP.modo="off";VP.color="amarillo";
 async function vpCargaMarcas(){const id=VP.id;VP.marcas=new Map();if(!id)return;
   for(const m of await DB.marcasDe(id)){if(!VP.marcas.has(m.cap))VP.marcas.set(m.cap,[]);VP.marcas.get(m.cap).push(m)}
   VP.marcas.forEach(l=>l.sort((a,b)=>a.ini-b.ini))}
+const vpTodas=()=>[...VP.marcas.values()].flat();
 // cajas de cada trozo de texto de la página, en px de la página dibujada
 async function vpGeo(i){
-  const r=await vpTexto(i),c=$("#vp-hoja canvas");if(!c)return null;
-  const W=parseFloat(c.style.width),k=W/r.vp.width,m=r.vp.transform,pt=(x,y)=>[(m[0]*x+m[2]*y+m[4])*k,(m[1]*x+m[3]*y+m[5])*k];
+  const r=await vpTexto(i),el=VP.els.get(i);if(!el)return null;
+  const W=parseFloat(el.style.width);if(!(W>0))return null;
+  const k=W/r.vp.width,m=r.vp.transform,pt=(x,y)=>[(m[0]*x+m[2]*y+m[4])*k,(m[1]*x+m[3]*y+m[5])*k];
   if(r.geoK===k)return r;
   r.geo=r.items.filter(([,it])=>it.str.length).map(([ini,it])=>{const tr=it.transform,h=Math.hypot(tr[2],tr[3])||Math.abs(tr[3])||10,w=it.width||0;
     const a=pt(tr[4],tr[5]+h*.9),b=pt(tr[4]+w,tr[5]-h*.22);
@@ -404,13 +610,14 @@ function vpCajas(r,a,b){const out=[];
   for(const g of r.geo){if(g.fin<=a||g.ini>=b)continue;const x0=vpXde(g,Math.max(a,g.ini)),x1=vpXde(g,Math.min(b,g.fin));if(x1-x0<.5)continue;out.push({x:x0,y:g.y0,w:x1-x0,h:g.y1-g.y0})}
   return out}
 async function vpPintaSubs(i,prev){
-  let cont=$("#vp-sub");if(!cont){cont=document.createElement("div");cont.id="vp-sub";cont.setAttribute("aria-hidden","true");$("#vp-hoja").appendChild(cont)}
-  if(VP.pag!==i||!VP.doc){cont.innerHTML="";return}
-  let r;try{r=await vpGeo(i)}catch(e){return}if(!r||VP.pag!==i)return;
+  const el=VP.els.get(i),cont=el&&el.querySelector(".vp-sub");if(!cont)return;
+  if(!VP.doc||!el.querySelector("canvas")){cont.innerHTML="";return}
+  let r;try{r=await vpGeo(i)}catch(e){return}if(!r||!VP.doc)return;
   const l=(VP.marcas.get(i)||[]).slice();let h="";
   const caja=(b,cls,st)=>`<i class="${cls}" style="left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;width:${b.w.toFixed(1)}px;height:${b.h.toFixed(1)}px;${st}"></i>`;
   for(const m of l){const c=colorInfo(m.color),fl=VP.flash===m.id?" flash":"";
     for(const b of vpCajas(r,m.ini,m.fin))h+=m.color==="linea"?caja(b,"lin"+fl,`border-bottom-color:${c.css}`):caja(b,"fon"+fl,`background:${c.fondo}`)}
+  if(VP.senal&&VP.senal.i===i)for(const b of vpCajas(r,VP.senal.ini,VP.senal.fin))h+=caja(b,"senal","");
   if(prev){const c=colorInfo(prev.color);for(const b of vpCajas(r,prev.ini,prev.fin))h+=prev.borrar?caja(b,"bor",""):prev.color==="linea"?caja(b,"lin",`border-bottom-color:${c.css}`):caja(b,"fon",`background:${c.fondo}`)}
   cont.innerHTML=h;
 }
@@ -432,19 +639,41 @@ async function vpSubraya(i,a,b,borrar){
 // el subrayado bajo un punto
 function vpMarcaEn(r,i,x,y){const l=VP.marcas.get(i)||[];
   for(const m of l)for(const b of vpCajas(r,m.ini,m.fin))if(x>=b.x-2&&x<=b.x+b.w+2&&y>=b.y-3&&y<=b.y+b.h+3)return m;return null}
+// 3.2: la frase de la página donde sale una palabra (para el vocabulario)
+function vpFrase(i,ini,fin){const r=VP.txt.get(i);if(!r)return null;const t=r.t;
+  let x=0;for(let k=ini-1;k>=0;k--){if(/[.!?…]/.test(t[k])&&/\s/.test(t[k+1]||" ")){x=k+1;break}}
+  let y=t.length;for(let k=fin;k<t.length;k++){if(/[.!?…]/.test(t[k])){let j=k+1;while(/[.!?…»”")]/.test(t[j]||""))j++;if(j>=t.length||/\s/.test(t[j])){y=j;break}}}
+  while(x<ini&&/\s/.test(t[x]))x++;
+  const f=t.slice(x,y).replace(/\s+/g," ").trim();return f?{frase:f.length>400?corto(f,400):f,fi:x,ff:y}:null}
 function vpHojaMarca(m,btn){
-  const i=m.cap;
+  const i=m.cap,meta=VP.m;
+  const trozos=m.texto.split(/\s+/).filter(Boolean),pal=[...new Set(trozos.map(w=>w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu,"")).filter(w=>w.length>1))];
+  const dic=trozos.length<=3&&pal.length?`<div class="dic fila">${pal.map(w=>`<a class="btn" href="${urlDic(w,meta.idioma)}" target="_blank" rel="noopener" data-w="${esc(w)}">📖 «${esc(w)}» en el diccionario</a>`).join("")}</div><p class="hint">La palabra se guarda en Notas › Vocabulario para repasarla.</p>`:"";
+  const extra=()=>{const x=vpTodas().find(y=>y.id===m.id)||m,todas=vpTodas();
+    const rels=(x.rel||[]).map(id=>todas.find(y=>y.id===id)).filter(Boolean).map(y=>({id:y.id,texto:y.texto,pag:y.cap+1}));
+    const otras=todas.filter(y=>y.id!==x.id&&!(x.rel||[]).includes(y.id)).sort((a,b)=>a.cap-b.cap||a.ini-b.ini).slice(0,300).map(y=>({id:y.id,texto:y.texto,pag:y.cap+1}));
+    return editorExtra(x,{sug:etqDe(todas),rels,otras})};
   const h=abrirHoja("Subrayado",`<blockquote class="vp-cita"><span class="nt-x${m.color==="linea"?" linea":""}" style="--c:${colorInfo(m.color).css}">${esc(corto(m.texto,600))}</span><small>Pág. ${i+1}</small></blockquote>
     <div class="colores mini" role="radiogroup" aria-label="Color del subrayado">${COLORES.map(k=>`<button class="col" role="radio" aria-checked="${k.id===m.color}" data-vmc="${k.id}">${muestraCol(k)}${k.nombre}</button>`).join("")}</div>
-    <label class="lab" for="vp-nota">Nota</label><textarea id="vp-nota" rows="3" placeholder="Escribe aquí lo que quieras recordar…">${esc(m.nota||"")}</textarea>
+    <label class="lab" for="vp-nota">Nota</label><textarea id="vp-nota" rows="3" placeholder="Escribe aquí lo que quieras recordar…">${esc(m.nota||"")}</textarea>${dic}
+    <div class="nt-ed" data-id="${esc(m.id)}">${extra()}</div>
     <div class="fila"><button class="btn" data-vm="copiar"><span data-i="copiar"></span>Copiar la cita</button><button class="btn peligro" data-vm="borrar">Borrar</button></div>`,null,async()=>{
       const t=(h.querySelector("#vp-nota")||{}).value;if(t!==undefined&&t!==(m.nota||"")){const l=(VP.marcas.get(i)||[]).map(x=>x.id===m.id?{...x,nota:t}:{...x});await vpGuardaPagina(i,l);vpPintaSubs(i)}},{ancla:btn});
+  iconos(h);
+  // etiquetas, fijar, enlazar y tarjeta (notas.js), con las marcas de este PDF
+  const ctx={marca:id=>vpTodas().find(x=>x.id===id),
+    cambia:async(ids,fn)=>{for(const id of ids){const x=vpTodas().find(y=>y.id===id);if(!x)continue;const l=(VP.marcas.get(x.cap)||[]).map(y=>y.id===id?fn({...y}):{...y});await vpGuardaPagina(x.cap,l);if(id===m.id)Object.assign(m,l.find(y=>y.id===id)||{})}},
+    repinta:()=>{const e=h.querySelector(".nt-ed");if(e)e.innerHTML=extra()},
+    ir:async x=>{cerrarHoja(true);await vpVeMarca(x)},meta:()=>VP.m};
+  h.addEventListener("keydown",e=>{teclaExtra(e,ctx)});h.addEventListener("change",e=>{cambioExtra(e,ctx)});
   h.addEventListener("click",async e=>{
+    if(await clicExtra(e,ctx))return;
+    const dw=e.target.closest(".dic a[data-w]");if(dw&&typeof vocAnadir==="function"){vocAnadir(dw.dataset.w,m,{meta,frase:vpFrase(i,m.ini,m.fin)});return}
     const c=e.target.closest("[data-vmc]");
     if(c){const l=(VP.marcas.get(i)||[]).map(x=>x.id===m.id?{...x,color:c.dataset.vmc}:{...x});m.color=c.dataset.vmc;await vpGuardaPagina(i,l);vpPintaSubs(i);
       h.querySelectorAll("[data-vmc]").forEach(x=>x.setAttribute("aria-checked",String(x===c)));return}
     const b=e.target.closest("[data-vm]");if(!b)return;
-    if(b.dataset.vm==="copiar"){const meta=await DB.get("libros",VP.id);toast(await copiarTexto(citaMeta({...m,nota:h.querySelector("#vp-nota").value},meta))?"Cita copiada":"No se ha podido copiar")}
+    if(b.dataset.vm==="copiar"){const md=await DB.get("libros",VP.id);toast(await copiarTexto(citaMeta({...m,nota:h.querySelector("#vp-nota").value},md))?"Cita copiada":"No se ha podido copiar")}
     else if(b.dataset.vm==="borrar"){const antes=(VP.marcas.get(i)||[]).map(x=>({...x}));await vpGuardaPagina(i,antes.filter(x=>x.id!==m.id),antes);h.querySelector("#vp-nota").value=m.nota||"";cerrarHoja(true);vpPintaSubs(i);
       toast("Subrayado borrado",{label:"Deshacer",fn:async()=>{await vpGuardaPagina(i,antes,VP.marcas.get(i)||[]);vpPintaSubs(i)}})}
   });
@@ -464,30 +693,78 @@ function vpModo(m){
   vpBarraSub();if(VP.doc)vpRepinta();
 }
 function vpTouch(){const z=$("#vp-z");if(!z)return;const desplaza=z.scrollWidth>z.clientWidth+2||z.scrollHeight>z.clientHeight+2;
-  z.style.touchAction=VP.modo!=="off"?"none":desplaza?"pan-x pan-y pinch-zoom":"none"}
+  z.style.touchAction=VP.modo!=="off"?"none":VP.vista==="cont"?"pan-x pan-y pinch-zoom":desplaza?"pan-x pan-y pinch-zoom":"none"}
 // gestos para subrayar: en modo Subrayar, arrastrar; fuera, mantener el dedo y arrastrar
 function vpEnlazaSub(s){
-  const z=s.querySelector("#vp-z");let g=null,lp=0;
-  const punto=e=>{const c=$("#vp-hoja canvas").getBoundingClientRect();return [e.clientX-c.left,e.clientY-c.top]};
-  const empieza=async(e,i)=>{const r=await vpGeo(i);if(!r)return;const [x,y]=punto(e);const k=vpLetra(r,x,y);if(k<0){g=null;return}
-    g={i,r,a:k,b:k,id:e.pointerId,activo:true,borrar:VP.modo==="borrar"};try{z.setPointerCapture(e.pointerId)}catch(_){}
+  const z=s.querySelector("#vp-z");let g=null,lp=0,auto=0;
+  const punto=(e,el)=>{const c=el.getBoundingClientRect();return [e.clientX-c.left,e.clientY-c.top]};
+  const empieza=async(e,pg)=>{const r=await vpGeo(pg.i);if(!r)return;const [x,y]=punto(e,pg.el);const k=vpLetra(r,x,y);if(k<0){g=null;return}
+    g={i:pg.i,el:pg.el,r,a:k,b:k,id:e.pointerId,activo:true,borrar:VP.modo==="borrar",y:e.clientY};try{z.setPointerCapture(e.pointerId)}catch(_){}
     if(navigator.vibrate&&VP.modo==="off")try{navigator.vibrate(8)}catch(_){}
-    const [a,b]=vpAjusta(r.t,k,k);vpPintaSubs(i,{ini:a,fin:b,color:VP.color,borrar:g.borrar})};
-  z.addEventListener("pointerdown",e=>{if(!VP.doc||!e.target.closest("#vp-hoja"))return;VP.supr=false;
-    if(VP.modo!=="off"){e.preventDefault();VP.supr=true;empieza(e,VP.pag);return}
+    const [a,b]=vpAjusta(r.t,k,k);vpPintaSubs(pg.i,{ini:a,fin:b,color:VP.color,borrar:g.borrar})};
+  z.addEventListener("pointerdown",e=>{const pg=VP.doc&&vpPagDe(e);if(!pg)return;VP.supr=false;
+    if(VP.modo!=="off"){e.preventDefault();VP.supr=true;empieza(e,pg);return}
     const x0=e.clientX,y0=e.clientY;clearTimeout(lp);
-    lp=setTimeout(()=>{VP.supr=true;VP.color=PREF.lector.color||VP.color;empieza(e,VP.pag)},480);
+    lp=setTimeout(()=>{VP.supr=true;VP.color=PREF.lector.color||VP.color;empieza(e,pg)},480);
     const cancela=ev=>{if(Math.hypot(ev.clientX-x0,ev.clientY-y0)>10){clearTimeout(lp);z.removeEventListener("pointermove",cancela)}};
     z.addEventListener("pointermove",cancela);z.addEventListener("pointerup",()=>{clearTimeout(lp);z.removeEventListener("pointermove",cancela)},{once:true})},true);
-  z.addEventListener("pointermove",e=>{if(!g||e.pointerId!==g.id)return;e.preventDefault();const [x,y]=punto(e);const k=vpLetra(g.r,x,y);if(k<0)return;g.b=k;
-    const [a,b]=vpAjusta(g.r.t,g.a,g.b);vpPintaSubs(g.i,{ini:a,fin:b,color:VP.color,borrar:g.borrar})});
-  const fin=async e=>{if(!g||e.pointerId!==g.id)return;const x=g;g=null;
+  const mueve=e=>{if(!g)return;const [x,y]=punto(e,g.el);const k=vpLetra(g.r,x,y);if(k<0)return;g.b=k;
+    const [a,b]=vpAjusta(g.r.t,g.a,g.b);vpPintaSubs(g.i,{ini:a,fin:b,color:VP.color,borrar:g.borrar})};
+  z.addEventListener("pointermove",e=>{if(!g||e.pointerId!==g.id)return;e.preventDefault();g.y=e.clientY;g.ult=e;mueve(e);
+    // en la vista continua, cerca del borde de arriba o de abajo la página se mueve sola
+    if(VP.vista==="cont"&&!auto){auto=setInterval(()=>{if(!g){clearInterval(auto);auto=0;return}const R=z.getBoundingClientRect(),m=60;
+      const d=g.y<R.top+m?-8:g.y>R.bottom-m?8:0;if(d){z.scrollTop+=d;mueve(g.ult)}},30)}});
+  const fin=async e=>{if(!g||e.pointerId!==g.id)return;const x=g;g=null;if(auto){clearInterval(auto);auto=0}
     if(e.type==="pointercancel"){vpPintaSubs(x.i);return}
     if(x.a===x.b&&VP.modo!=="off"){   // un toque en modo Subrayar: si cae en un subrayado, se abre; si no, nada
-      const [px,py]=punto(e),m=vpMarcaEn(x.r,x.i,px,py);vpPintaSubs(x.i);if(m)vpHojaMarca(m);return}
+      const [px,py]=punto(e,x.el),m=vpMarcaEn(x.r,x.i,px,py);vpPintaSubs(x.i);if(m)vpHojaMarca(m);return}
     await vpSubraya(x.i,x.a,x.b,x.borrar)};
   z.addEventListener("pointerup",fin);z.addEventListener("pointercancel",fin);
   z.addEventListener("contextmenu",e=>{if(e.target.closest("#vp-hoja"))e.preventDefault()});
   s.addEventListener("click",e=>{const c=e.target.closest("[data-vcol]");if(!c)return;
     if(c.dataset.vcol==="borrar")vpModo("borrar");else{VP.color=c.dataset.vcol;PREF.lector.color=VP.color;guardaPref();vpModo("sub")}});
+}
+
+/* ===================== PDF ESCANEADOS (3.2) =====================
+   Un PDF hecho de fotos de las páginas no tiene texto: no se puede subrayar ni buscar. Se avisa una vez y se explica qué hacer:
+   pasarle el reconocimiento de texto (OCR) en el ordenador (herramientas/pdf_con_texto.py) y cambiar aquí el archivo por el
+   nuevo, que se queda con la página, los marcadores, las colecciones, las notas del libro y los datos. */
+async function vpMiraEscaneado(tok){
+  const n=Math.min(VP.n,6);let letras=0;
+  for(let i=0;i<n;i++){let r;try{r=await vpTexto(i)}catch(e){continue}if(tok!==VP.tok)return;letras+=r.t.replace(/\s+/g,"").length}
+  VP.escaneado=letras<30;
+  if(!VP.escaneado)return;
+  const vistos=store.get("bib.pdf-escaneo",{});if(vistos[VP.id])return;vistos[VP.id]=Date.now();store.set("bib.pdf-escaneo",vistos);
+  toast("Este PDF es un escaneo: no se puede subrayar ni buscar.",{label:"Qué hacer",fn:()=>vpHojaEscaneado()});
+}
+function vpHojaEscaneado(btn){
+  const h=abrirHoja("PDF escaneado",`<p>«${esc(VP.m?VP.m.titulo:"Este PDF")}» está hecho de fotos de las páginas: no tiene texto, así que no se puede subrayar ni buscar en él. Se puede leer normalmente.</p>
+    <p><b>Para poder subrayarlo:</b></p>
+    <ol class="vp-pasos"><li>En el ordenador, pásale el reconocimiento de texto (OCR). Lo hace la herramienta <b>pdf_con_texto</b> de Biblioteca con todos los PDF escaneados de tu carpeta Biblioteca (también puedes pedírselo a Claude). Las páginas se ven igual; solo se les añade el texto.</li>
+    <li>Toca aquí <b>Elegir el PDF con texto</b> y elige el archivo nuevo. Sigues en la misma página, con tus marcadores, colecciones y notas del libro.</li></ol>`,
+    `<button class="btn block primario" data-vx="elegir">Elegir el PDF con texto…</button><button class="btn block" data-cerrar="1" style="margin-top:8px">Ahora no</button>`,null,{ancla:btn});
+  h.querySelector("[data-vx=elegir]").addEventListener("click",()=>{const f=document.createElement("input");f.type="file";f.accept="application/pdf,.pdf";
+    f.addEventListener("change",()=>{const a=f.files&&f.files[0];if(a){cerrarHoja(true);vpCambiaArchivo(VP.id,a)}});f.click()});
+}
+// cambia el archivo de un PDF por otro (la versión con texto): el libro nuevo se queda con lo del usuario y el viejo se quita
+async function vpCambiaArchivo(viejoId,file){
+  const buf=await file.arrayBuffer();
+  if(!esPDF(buf)){toast("Ese archivo no es un PDF");return null}
+  const nuevoId=await hashDe(buf);if(nuevoId===viejoId){toast("Es el mismo archivo que ya tienes");return null}
+  const viejo=await DB.get("libros",viejoId);if(!viejo){toast("Ese libro ya no está en la biblioteca");return null}
+  const id=await anadirPDF(file,buf,{silencio:true,fondo:true});if(!id)return null;
+  const nuevo=await DB.get("libros",id);if(!nuevo)return null;
+  Object.assign(nuevo,usuarioDe(viejo));
+  // los datos que se cambiaron a mano (título, autor…) y la fecha de alta, también
+  for(const k of ["titulo","autor","alta","anadido"])if(viejo[k])nuevo[k]=viejo[k];
+  nuevo.marcadores=(viejo.marcadores||[]).filter(b=>+b.off<(nuevo.nPag||1));
+  if(nuevo.pos&&+nuevo.pos.off>=(nuevo.nPag||1))nuevo.pos={cap:0,off:0};
+  if(viejo.portada&&!nuevo.portada)nuevo.portada=viejo.portada;
+  aplicaEd(nuevo);await DB.put("libros",nuevo);
+  await quitarLibroYa(viejo);if(typeof TXTDB!=="undefined")TXTDB.del(viejoId);
+  const e=store.get("bib.pdf-escaneo",{});delete e[viejoId];store.set("bib.pdf-escaneo",e);
+  if(typeof avisaCambio==="function")avisaCambio();
+  await renderBiblio();
+  toast("Archivo cambiado: ya se puede subrayar y buscar");
+  location.hash="#pdf/"+id;return id;
 }

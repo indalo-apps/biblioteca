@@ -9,6 +9,9 @@ const RAIZ = path.join(__dirname, "..");
 const ACTIVOS = ["app.css", "jszip.min.js", "epub.js", "lector.js", "resumen.js", "orden.js", "seguridad.js", "organizar.js", "explorar.js", "datos.js", "cuaderno.js", "saltocap.js", "app.js", "estante.js", "leer.js", "opciones.js", "arranque.js", "tarjeta.js", "notas.js", "paneles.js", "extras.js", "papelera.js", "limpieza.js", "ajustes.js", "inicio.js", "vocab.js", "nube.js", "carpeta.js", "apple.js", "visorpdf.js", "diag.js"];
 const OTROS = ["manifest.webmanifest", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-152.png", "icon-167.png", "icon-maskable-512.png", "favicon-32.png", "letras/Literata-Regular.woff2", "letras/Literata-Italic.woff2", "letras/Literata-Bold.woff2", "letras/Literata-BoldItalic.woff2"];
 const leer = f => fs.readFileSync(path.join(RAIZ, f));
+// 3.2: PDF.js va en una caché propia que no se borra al actualizar (cambia solo si cambia PDF.js)
+const PDFJS = (() => { const out = [], anda = d => { for (const n of fs.readdirSync(path.join(RAIZ, d)).sort()) { const r = d + "/" + n;
+  if (fs.statSync(path.join(RAIZ, r)).isDirectory()) anda(r); else if (!/^LICENSE/.test(n)) out.push(r); } }; anda("pdfjs"); return out; })();
 const huella = bufs => { const h = crypto.createHash("sha1"); bufs.forEach(b => h.update(b)); return h.digest("hex").slice(0, 8); };
 function calcula() {
   const r = huella(ACTIVOS.map(leer));
@@ -20,7 +23,8 @@ function calcula() {
   const cache = `biblioteca-${version}-${huella([Buffer.from(html), ...ACTIVOS.map(leer), ...OTROS.map(leer)])}`;
   const precache = ["./", "index.html", ...ACTIVOS.map(f => `${f}?r=${r}`), ...OTROS];
   let sw = leer("sw.js").toString("utf8");
-  sw = sw.replace(/^const CACHE = .*$/m, `const CACHE = ${JSON.stringify(cache)};`).replace(/^const PRECACHE = .*$/m, `const PRECACHE = ${JSON.stringify(precache)};`);
+  sw = sw.replace(/^const CACHE = .*$/m, `const CACHE = ${JSON.stringify(cache)};`).replace(/^const PRECACHE = .*$/m, `const PRECACHE = ${JSON.stringify(precache)};`)
+    .replace(/^const PDFJS_CACHE = .*$/m, `const PDFJS_CACHE = ${JSON.stringify("biblioteca-pdfjs-" + huella(PDFJS.map(leer)))};`).replace(/^const PDFJS_ARCH = .*$/m, `const PDFJS_ARCH = ${JSON.stringify(PDFJS)};`);
   const vj = JSON.stringify({ version }) + "\n";
   return { html, sw, vj, version, cache, r };
 }

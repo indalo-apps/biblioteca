@@ -55,7 +55,7 @@ with sync_playwright() as p:
     arrastra(pg, l["x0"], l["x1"], l["y"])
     m = pg.evaluate(marcas)
     ok(len(m) == 1 and m[0]["cap"] == 0 and m[0]["texto"].startswith("Línea 3 de la página 1") and m[0]["color"] == "amarillo", f"arrastrar subraya la línea ({m})")
-    ok(pg.evaluate("()=>document.querySelectorAll('#vp-sub i.fon').length") >= 1, "y se ve en la página")
+    ok(pg.evaluate("()=>document.querySelectorAll('.vp-sub i.fon').length") >= 1, "y se ve en la página")
     pg.click("#vp-colores [data-vcol=verde]")
     l5 = linea(pg, 5)
     arrastra(pg, l5["x0"] + 30, l5["x0"] + 60, l5["y"])
@@ -94,7 +94,7 @@ with sync_playwright() as p:
     ok(pg.locator(".vp-si").count() == 2 and "Pág. 1" in pg.inner_text(".vp-si >> nth=0"), "«Subrayados y marcadores» los lista con su página")
     axe(pg, ".sheet", "lista de subrayados del PDF")
     pg.click(".vp-si >> nth=1"); pg.wait_for_timeout(1000)
-    ok(pg.evaluate("()=>VP.pag") == 0 and pg.evaluate("()=>document.querySelectorAll('#vp-sub i.flash').length") >= 1, "tocar uno lleva a su página y lo señala")
+    ok(pg.evaluate("()=>VP.pag") == 0 and pg.evaluate("()=>document.querySelectorAll('.vp-sub i.flash').length") >= 1, "tocar uno lleva a su página y lo señala")
 
     print("  -- borrar desde la hoja y papelera --")
     pg.wait_for_timeout(2600)
