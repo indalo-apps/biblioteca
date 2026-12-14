@@ -1,0 +1,409 @@
+/* Biblioteca · el lector (página, subrayar, barras, buscar). © 2026 Carlos Moreno Otto. Todos los derechos reservados.
+   Parte de lo que era app.js (2.39): se carga justo después del anterior y comparte con él las variables globales. */
+"use strict";
+/* ===================== LECTOR ===================== */
+let L=null,LIB=null,MARC=new Map(),lector=null,ruta0=0,SALTO=null; // SALTO: nota de «Notas» que hay que abrir en su libro
+const cumDe=(m)=>{const c=[];let t=0;m.longs.forEach(n=>{c.push(t);t+=n});return c};
+function colorInfo(id){return COLORES.find(c=>c.id===id)||COLORES[0]}
+function etiquetaDe(m,cap,off){let r=null;for(const t of m.toc||[]){if(t.cap<cap||(t.cap===cap&&t.off<=off))r=t;else if(t.cap>cap)break}return r?r.label:m.titulo}
+const etiquetaPos=(cap,off)=>etiquetaDe(L,cap,off);
+// página aproximada y resto de lectura de un libro cualquiera (no solo el abierto)
+const CUMS=new WeakMap();
+function cumMeta(m){if(m.cum&&m.cum.length===m.nCap)return m.cum;let c=CUMS.get(m);if(!c){c=cumDe(m);CUMS.set(m,c)}return c}
+const pagDeMeta=(m,cap,off)=>Math.floor(((cumMeta(m)[cap]||0)+(off||0))/(m.cpp||1500))+1;
+const restoLibro=m=>Math.max(0,(m.total||0)-((cumMeta(m)[(m.pos||{}).cap||0]||0)+((m.pos||{}).off||0)));
+/* Ritmo de lectura: caracteres por segundo medidos al pasar página (solo pasos seguidos de 4 a 150 s, sin saltos).
+   Mientras no hay 4 minutos medidos se usa un ritmo medio de unas 180 palabras por minuto. */
+const RIT={prev:null},RITMO_BASE=1100/60;
+const ritmoDatos=()=>Object.assign({c:0,s:0},store.get("bib.ritmo",{}));
+const ritmoAfinado=()=>ritmoDatos().s>=240;
+const cpsLectura=()=>{const r=ritmoDatos();return r.s>=240&&r.c>0?r.c/r.s:RITMO_BASE};
+function sumaRitmo(abs){
+  const t=Date.now(),p=RIT.prev;RIT.prev={t,abs};
+  if(!p||ultSalto>=p.t)return;
+  const dt=(t-p.t)/1000,dc=abs-p.abs;
+  if(dt<4||dt>150||dc<=0||dc>cpp()*2.6)return;
+  const r=ritmoDatos();r.c+=dc;r.s+=dt;if(r.s>36000){r.c/=2;r.s/=2}store.set("bib.ritmo",r);
+}
+function duracion(chars){
+  let m=Math.round(chars/cpsLectura()/60);if(m<1)return "menos de 1 min";if(m<60)return m+" min";
+  let h=Math.floor(m/60),r=Math.round((m%60)/5)*5;if(r===60){h++;r=0}return r?`${h} h ${r} min`:`${h} h`;
+}
+let guardaT=null;
+function guardarPos(ya){clearTimeout(guardaT);const f=()=>{if(L)DB.put("libros",L).catch(()=>{})};if(ya)f();else guardaT=setTimeout(f,700)}
+const pctDe=(cap,off)=>Math.min(100,Math.round(100*((L.cum[cap]||0)+off)/Math.max(1,L.total)));
+const PROG={mov:false};
+/* Número de página aproximado de todo el libro (como en Libros): caracteres por página medidos en un capítulo largo con la letra y el tamaño de ahora */
+function midePaginas(){
+  if(!L||!lector||!lector.tok||lector.barra)return;   // con la página acortada del modo Subrayar no se mide
+  const P=PREF.lector,k=[fsActual(),P.guiones!==false,P.lh,P.margen,P.fuente,P.tema,P.negrita,lector.W,lector.H,!!P.continuo].join(",");
+  if(L.cppK===k)return;
+  const np=lector.npag*(lector.dos?2:1);
+  if(np>=3&&(L.longs[lector.cap]||0)>2500){L.cpp=L.longs[lector.cap]/np;L.cppK=k}
+}
+const cpp=()=>L&&L.cpp||1500;
+const pagDe=(cap,off)=>Math.floor(((L.cum[cap]||0)+(off||0))/cpp())+1;
+// Página de la edición impresa (si el EPUB trae «page-list»): la última marca que queda antes del punto en que estás
+function impresaDe(cap,off){
+  const pl=L&&L.pl;if(!pl||pl.length<5)return "";
+  let lo=0,hi=pl.length-1,r=-1;
+  while(lo<=hi){const m=(lo+hi)>>1,t=pl[m];if(t.cap<cap||(t.cap===cap&&t.off<=off)){r=m;lo=m+1}else hi=m-1}
+  return r<0?"":pl[r].label;
+}
+function alPaginaImpresa(){if(!lector||lector.cap<0)return;const imp=impresaDe(lector.cap,lector.offActual());if(imp&&$("#lector").classList.contains("fija"))$("#lt-run-bot").textContent=imp}
+const pagTotal=()=>Math.max(1,Math.ceil(L.total/cpp()));
+function alPagina(p){
+  if(!L)return;
+  actLect=Date.now();
+  L.pos={cap:p.cap,off:p.off};L.ultimo=Date.now();L.abierto=true;if(typeof DISP_ID!=="undefined"){L.posD=DISP_ID;L.posN=DISP}
+  const fin=p.cap===L.nCap-1&&p.pag===p.npag-1;
+  const pct=fin?100:Math.min(99,pctDe(p.cap,p.off));
+  L.prog=pct;
+  midePaginas();
+  const abs=(L.cum[p.cap]||0)+p.off;sumaRitmo(abs);
+  const lab=etiquetaPos(p.cap,p.off),q=(p.npag-1-p.pag)*(lector.dos?2:1),pg=Math.min(pagTotal(),pagDe(p.cap,p.off)),tot=pagTotal();
+  const tCap=fin?"":duracion(Math.max(0,(L.longs[p.cap]||0)-p.off)),tLib=fin?"":duracion(Math.max(0,L.total-abs));
+  const corto=innerWidth<520&&PREF.lector.flechasCap!==false;   // 2.29: con las flechas « » en el móvil, el texto de abajo más corto para que quepa
+  const quedan=(q===0&&p.npag===1&&!fin)?"":(corto?(q>1?`quedan ${q} en el capítulo`:q===1?"queda 1 en el capítulo":(fin?"fin del libro":"última del capítulo")):(q>1?`quedan ${q} páginas en el capítulo`:q===1?"queda 1 página en el capítulo":(fin?"fin del libro":"última página del capítulo")))+(tCap&&innerWidth>=520?` (≈ ${tCap})`:"");
+  const sobrio=$("#lector").classList.contains("fija");   // ordenador: como Libros, solo el título arriba y el número de página abajo
+  $("#lt-run-top").textContent=sobrio?L.titulo:lab;
+  const imp=impresaDe(p.cap,p.off);
+  $("#lt-run-bot").textContent=sobrio?(imp||String(pg)):`${imp?"Pág. "+imp:pg+" de "+tot} · ${pct} %${quedan?" · "+quedan:""}`;
+  $("#lt-titulo").textContent=L.titulo;
+  if(!PROG.mov){const r=$("#lt-prog");r.value=fin?1000:Math.round(1000*(L.cum[p.cap]+p.off)/Math.max(1,L.total));r.setAttribute("aria-valuetext",`Página ${pg} de ${tot}, ${pct} %, ${lab}${tLib?`, quedan unos ${tLib} para acabar el libro`:""}`);$("#lt-prog-t").textContent=$("#lector").classList.contains("fija")?`${imp?"Página "+imp+" de la edición impresa":"Página "+pg+" de "+tot} · ${quedan}${tLib?" · libro: "+tLib:""}`:pct+" %"+(tLib?" · "+tLib:"")}
+  pintaCinta();pintaMapa();pintaCapNav();
+  anuncia(`Página ${pg} de ${tot}. ${lab}`);
+  if(fin&&!L.terminado&&Date.now()-ultSalto>1500){L.terminado=Date.now();L.paraLeer=false;L.estT=L.terminado;{const idF=L.id;setTimeout(()=>ofreceCierre(idF,"Has terminado el libro. Ahora está en «Terminados»."),900)}}
+  guardarPos();
+}
+/* ---- deslizador: moverse por todo el libro ---- */
+function posDeValor(v){
+  const g=Math.max(0,Math.min(1,v/1000))*L.total;let c=0;
+  for(let i=0;i<L.nCap;i++){if(L.cum[i]<=g&&(L.longs[i]>0||c===0))c=i}
+  return {cap:c,off:Math.max(0,Math.min(L.longs[c],Math.round(g-L.cum[c])))};
+}
+$("#lt-prog").addEventListener("input",e=>{if(!L)return;PROG.mov=true;const v=+e.target.value,p=posDeValor(v),lab=etiquetaPos(p.cap,p.off);
+  $("#lt-prog-t").textContent=$("#lector").classList.contains("fija")?`Página ${Math.min(pagTotal(),pagDe(p.cap,p.off))} de ${pagTotal()}`:Math.round(v/10)+" %";$("#lt-titulo").textContent=lab;e.target.setAttribute("aria-valuetext",`${Math.round(v/10)} %, ${lab}`)});
+$("#lt-prog").addEventListener("change",async e=>{if(!L)return;const p=posDeValor(+e.target.value);PROG.mov=false;await irA(p.cap,p.off)});
+/* ---- saltos con vuelta: índice, búsqueda, marcapáginas, enlaces, deslizador ---- */
+let VOLVER=null;
+function setVolver(){if(!lector||lector.cap<0)return;VOLVER={cap:lector.cap,off:lector.offActual()};$("#lt-volver").hidden=false}
+function quitaVolver(){VOLVER=null;$("#lt-volver").hidden=true}
+let ultSalto=0; // un salto (índice, nota al pie, búsqueda…) a la última página no da el libro por terminado
+async function irA(cap,off,sinVolver){
+  ultSalto=Date.now();
+  if(!sinVolver)setVolver();
+  if(cap===lector.cap)lector.irAOff(off);else await lector.irACap(cap,{off});
+}
+async function volver(){const v=VOLVER;quitaVolver();if(!v)return;await irA(v.cap,v.off,true)}
+$("#lt-volver").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;if(b.dataset.a==="volver")volver();else quitaVolver()});
+/* ---- marcapáginas ---- */
+function marcaAqui(){if(!L||!lector||lector.cap<0||!lector.tok)return null;return (L.marcadores||[]).find(x=>x.cap===lector.cap&&lector.paginaDe(x.off)===lector.pag)||null}
+/* Mapa en la barra de abajo (2.14): rayitas sobre el deslizador donde hay subrayados; más altas donde hay más */
+function pintaMapa(){
+  const el=$("#lt-mapa");if(!el||!L||!L.cum)return;
+  const ms=[];MARC.forEach(l=>l.forEach(m=>ms.push(m)));
+  const k=ms.length+":"+ms.reduce((a,m)=>a+m.cap*7919+m.ini,0)+":"+L.total;if(el._k===k)return;el._k=k;
+  const N=90,b=new Array(N).fill(0),tot=Math.max(1,L.total);
+  ms.forEach(m=>{b[Math.min(N-1,Math.floor(N*((L.cum[m.cap]||0)+m.ini)/tot))]++});
+  const mx=Math.max(1,...b);
+  el.innerHTML=b.map((n,i)=>n?`<i style="left:${(100*(i+.5)/N).toFixed(2)}%;height:${Math.round(35+65*n/mx)}%"></i>`:"").join("");
+  el.hidden=!ms.length;
+}
+function pintaCinta(){const m=!!marcaAqui();$("#lt-cinta").hidden=!m;$("#lt-top [data-a=marcador]").setAttribute("aria-pressed",String(m))}
+/* Un marcador quitado se apunta en «bib.borradas» (como los subrayados) para que una copia de otro dispositivo no lo devuelva */
+function apuntaBorrado(id){if(!id)return;const b=store.get("bib.borradas",{});b[id]=Date.now();store.set("bib.borradas",b)}
+function alternarMarcador(){
+  const x=marcaAqui();
+  if(x){L.marcadores=L.marcadores.filter(y=>y!==x);apuntaBorrado(x.id);toast("Marcapáginas quitado")}
+  else{L.marcadores=[...(L.marcadores||[]),{id:nuevoId(),cap:lector.cap,off:lector.offActual(),fecha:Date.now()}];toast("Página marcada")}
+  pintaCinta();guardarPos(true);
+}
+/* ---- enlaces y notas al pie ---- */
+const esLlamadaNota=a=>a.dataset.nota==="1"||!!a.closest("sup")||!!a.querySelector("sup")||/^[\[(]?(\d{1,4}|[*†‡]{1,3}|[a-z])[\])]?$/i.test(a.textContent.trim());
+async function textoNota(ruta,frag){
+  if(!frag)return null;
+  const i=LIB.spine.findIndex(m=>m.href===ruta);if(i<0)return null;
+  const raiz=i===lector.cap?lector.raiz:(await EPUB.capitulo(LIB,i,false)).raiz;
+  let el=null;try{el=raiz.querySelector('[id="'+String(frag).replace(/(["\\])/g,"\\$1")+'"]')}catch(_){}
+  if(!el)return null;
+  const bl=/^(P|LI|DD|BLOCKQUOTE|TD|DIV)$/.test(el.tagName)?el:(el.closest("p,li,dd,blockquote,td,div")||el);
+  const t=bl.textContent.replace(/\s+/g," ").trim();
+  return t&&t.length<=1500?t:null;
+}
+async function seguirEnlace(a){
+  ultSalto=Date.now();
+  if(a.dataset.ext){toast("Este enlace sale del libro y no se abre");return}
+  const ruta=a.dataset.ruta,frag=a.dataset.frag;
+  if(esLlamadaNota(a)){
+    const t=await textoNota(ruta,frag).catch(()=>null);
+    if(t){const h=abrirHoja("Nota",`<div class="nota-t">${esc(t)}</div>`,`<div class="fila"><button class="btn" data-x="ir">Ir a la nota</button><button class="btn primario" data-cerrar="1" style="margin-left:auto">Seguir leyendo</button></div>`);
+      h.querySelector("[data-x=ir]").addEventListener("click",async()=>{cerrarHoja(true);ultSalto=Date.now();setVolver();if(!(await lector.irRuta(ruta,frag)))quitaVolver()});return}
+  }
+  setVolver();
+  if(!(await lector.irRuta(ruta,frag)))quitaVolver();
+}
+// 2.12: el libro abierto puede tener su propio tamaño de letra; si no, el general
+const fsPropio=()=>{const m=PREF.lector.fsLibro;return L&&m&&+m[L.id]?+m[L.id]:0};
+const fsActual=()=>fsPropio()||PREF.lector.fs;
+function prefEfectiva(){const P=PREF.lector,t=temaDe(P.tema);return {guiones:P.guiones!==false,fs:fsActual(),fuente:P.fuente==="tema"?t.fuente:P.fuente,lh:P.lh,margen:P.margen,justificar:P.justificar,negrita:!!(P.negrita||t.negrita),dos:P.dos!==false,estilo:P.estilo==="app"?"app":"libro",ancho:[0,1,2].includes(P.ancho)?P.ancho:0,continuo:!!P.continuo}}
+function aplicaPrefLector(mantener){
+  aplicaTema();
+  lector.aplicarPref(prefEfectiva(),mantener);
+}
+// En el ordenador (pantalla ancha y ratón) las barras salen al mover el ratón o al tabular y se esconden solas, como en Libros del Mac
+const mqFija=matchMedia("(min-width: 900px) and (hover: hover) and (pointer: fine)");
+function fijaLector(){$("#lector").classList.toggle("fija",mqFija.matches)}
+let chromeT=0;
+function chromeVer(){
+  const l=$("#lector");if(l.hidden||!l.classList.contains("fija"))return;
+  l.classList.add("chrome");clearTimeout(chromeT);chromeT=setTimeout(chromeOcultar,2600);
+}
+function chromeOcultar(){
+  const l=$("#lector");if(!l.classList.contains("fija")||l.hidden)return;
+  // no se esconden con el ratón encima, con el foco dentro, ni con una ventana abierta
+  if($("#lt-top").matches(":hover,:focus-within")||$("#lt-bot").matches(":hover,:focus-within")||!$("#sheet").hidden){chromeT=setTimeout(chromeOcultar,1200);return}
+  l.classList.remove("chrome");
+}
+$("#lector").addEventListener("pointermove",e=>{if(e.pointerType==="mouse"&&!(e.movementX===0&&e.movementY===0))chromeVer()});
+$("#lector").addEventListener("focusin",e=>{if(e.target.closest&&e.target.closest("#lt-top,#lt-bot"))chromeVer()});
+function crearLector(){
+  if(lector)return;
+  lector=new Lector({stage:$("#lt-stage"),view:$("#lt-view"),cols:$("#lt-cols"),
+    safe:()=>{const cs=getComputedStyle($("#lt-safe"));return {t:(parseFloat(cs.paddingTop)||0),r:parseFloat(cs.paddingRight)||0,b:parseFloat(cs.paddingBottom)||0,l:parseFloat(cs.paddingLeft)||0}},
+    cb:{pagina:alPagina,marcasDe:cap=>MARC.get(cap)||[],aplicar:aplicarMarca,toqueMarca:editarMarca,centro:()=>{if(!$("#lector").classList.contains("fija"))$("#lector").classList.toggle("chrome")},
+      enlace:seguirEnlace,imagen:im=>typeof tocaImagen==="function"&&tocaImagen(im),fin:()=>toast("Has llegado al final del libro"),
+      aviso:(partes,borrar)=>borrar?toast("Subrayado borrado",{label:"Deshacer",fn:()=>restaurar(partes)}):avisoSub("Subrayado guardado",partes)}});
+  lector.setSub(PREF.lector.sub);pintaColores();
+  $("#lt-view").addEventListener("pointerdown",()=>{actLect=Date.now()});
+}
+let TRAS_RUTA=null;   // libro sin archivo al que se quería entrar (desde una nota, un enlace…): al volver a la biblioteca se abre su hoja
+async function abrirLector(id){
+  const meta=await DB.get("libros",id);
+  if(!meta){toast("No encuentro ese libro");location.hash="";return false}
+  const blob=await DB.get("archivos",id);
+  if(!blob){if(meta.sinArchivo)TRAS_RUTA=id;else toast("El archivo del libro ya no está en este dispositivo");location.hash="";return false}
+  try{LIB=await EPUB.abrir(await blob.arrayBuffer())}catch(e){toast(e.message||"No se puede abrir el libro");location.hash="";return false}
+  if(meta.pl===undefined&&LIB.pl&&LIB.pl.length>=5){const m0=meta;EPUB.paginasImpresas(LIB).then(pl=>{m0.pl=pl;DB.put("libros",{...m0,cum:undefined}).catch(()=>{});if(L===m0)alPaginaImpresa()}).catch(()=>{})}
+  else if(meta.pl===undefined){meta.pl=[];DB.put("libros",meta).catch(()=>{})}
+  L=meta;L.cum=cumDe(L);L.marcadores=L.marcadores||[];L.abierto=true;actLect=Date.now();
+  TXT=new Map();BUSQ={q:"",res:[]};quitaVolver();RIT.prev=null;
+  MARC=new Map();(await DB.marcasDe(id)).forEach(m=>{if(!MARC.has(m.cap))MARC.set(m.cap,[]);MARC.get(m.cap).push(m)});
+  MARC.forEach(l=>l.sort((a,b)=>a.ini-b.ini));
+  crearLector();
+  $("#biblio").hidden=true;$("#resumen").hidden=true;$("#lector").hidden=false;document.body.classList.add("en-lector");
+  $("#lector").classList.remove("chrome","marcando");lector.barra=false;fijaLector();chromeVer();lector.modo="off";lector.color=PREF.lector.color||"amarillo";
+  if(typeof LETRAS!=="undefined")await LETRAS.listas;   // 2.21: tus letras, antes de maquetar
+  await lector.abrir(LIB,L.idioma);
+  aplicaPrefLector(false);
+  const ini=typeof posInicial==="function"?posInicial(L):{pos:L.pos||{cap:0,off:0},aviso:null};   // 2.21: si otro dispositivo va por otro sitio, se pregunta
+  const p=ini.pos;ultSalto=Date.now();
+  await lector.irACap(Math.min(p.cap,L.nCap-1),{off:p.off});
+  if(SALTO&&SALTO.libro===id){const s=SALTO;SALTO=null;await irA(Math.min(s.cap,L.nCap-1),s.ini);senalaMarca(s.cap,s.ini,s.fin)}
+  if(BUSCA_EN&&BUSCA_EN.libro===id){BUSQ={q:BUSCA_EN.q,res:[]};BUSCA_EN=null;abrirBuscar()}
+  if(typeof extrasAbrir==="function"){extrasAbrir();if(ini.aviso)muestraOtro(ini.aviso)}
+  if(!store.get("bib.visto-ayuda",0)){store.set("bib.visto-ayuda",1);toast("Toca el centro de la página para ver las opciones. Para subrayar, mantén el dedo sobre una palabra y arrastra.")}
+  $("#lector").focus&&$("#lector").setAttribute("tabindex","-1");
+  return true;
+}
+function cerrarLector(){
+  if(!lector||$("#lector").hidden)return;
+  guardarPos(true);quitaVolver();RIT.prev=null;if(typeof extrasCerrar==="function")extrasCerrar();clearTimeout(buscaR);lector.busca=null;lector.limpiarPintura();lector.liberar();lector.raiz=null;$("#lt-cols").replaceChildren();
+  $("#lector").hidden=true;$("#lector").classList.remove("chrome","marcando");document.body.classList.remove("en-lector");
+  L=null;LIB=null;
+}
+/* ---- subrayar ---- */
+function fusionar(lista,libro,cap,ini,fin,color,sacar,rec){
+  rec=rec||((a,b)=>[a,b]);
+  const out=[];let nIni=ini,nFin=fin,idKeep=null;const notas=[],etq=[],rels=[];let fij=false;
+  for(const m of lista){
+    if(m.fin<=ini||m.ini>=fin){out.push(m);continue}
+    if(color&&m.color===color){nIni=Math.min(nIni,m.ini);nFin=Math.max(nFin,m.fin);if(m.nota)notas.push(m.nota);etq.push(...(m.etiq||[]));rels.push(...(m.rel||[]));fij=fij||!!m.fija;idKeep=idKeep||m.id;continue}
+    const izq=m.ini<ini,der=m.fin>fin;
+    if(izq){const [a,b]=rec(m.ini,ini);out.push({...m,ini:a,fin:b,texto:sacar(a,b),textoRes:""})}
+    if(der){const [a,b]=rec(fin,m.fin);out.push({...m,id:izq?nuevoId():m.id,ini:a,fin:b,nota:izq?"":m.nota,texto:sacar(a,b),textoRes:""})}
+  }
+  if(color)out.push({id:idKeep||nuevoId(),libro,cap,ini:nIni,fin:nFin,texto:sacar(nIni,nFin),color,nota:notas.join("\n"),fecha:Date.now(),incluir:true,...(etq.length?{etiq:etqUnicas(etq)}:{}),...(rels.length?{rel:[...new Set(rels)]}:{}),...(fij?{fija:true}:{})});
+  return out.filter(m=>m.texto&&/[\p{L}\p{N}]/u.test(m.texto)).sort((a,b)=>a.ini-b.ini);
+}
+async function fijarMarcas(cap,nueva){
+  const vieja=MARC.get(cap)||[],mapa=new Map(vieja.map(m=>[m.id,JSON.stringify(m)]));
+  const puts=nueva.filter(m=>mapa.get(m.id)!==JSON.stringify(m)),ids=new Set(nueva.map(m=>m.id)),dels=vieja.filter(m=>!ids.has(m.id)).map(m=>m.id);
+  MARC.set(cap,nueva.map(m=>({...m})));pintaMapa();
+  // a la papelera, lo que desaparece de verdad: no lo que se junta con otro subrayado o se queda recortado (salvo si se pierde su nota)
+  const papel=vieja.filter(m=>dels.includes(m.id)&&!nueva.some(n=>n.ini<m.fin&&n.fin>m.ini&&(!(m.nota||"").trim()||(n.nota||"").includes(m.nota.trim())))).map(m=>m.id);
+  await DB.cambiarMarcas(puts,dels,false,papel);
+}
+// o.silencio: sin aviso (trozo de un subrayado que sigue en otro capítulo); o.antes: trozos anteriores, para deshacerlo todo junto
+async function aplicarMarca(cap,ini,fin,color,o={}){
+  const vieja=(MARC.get(cap)||[]).map(m=>({...m}));
+  if(color&&lector.cap===cap)fin=lector.sinPuntFinal(ini,fin);   // 2.30: sin coma, punto y coma ni dos puntos al final
+  const nueva=fusionar(vieja,L.id,cap,ini,fin,color,(a,b)=>lector.sacar(a,b),(a,b)=>lector.recortar(a,b));
+  // 2.30.1: se pinta al momento, sin esperar a la base de datos (en Safari puede tardar si está ocupada); si no se guarda, se quita
+  const guarda=fijarMarcas(cap,nueva);
+  if(lector.cap===cap)lector.setMarcas(nueva);
+  try{await guarda}catch(e){MARC.set(cap,vieja);pintaMapa();if(lector.cap===cap)lector.setMarcas(vieja);toast("No se ha podido guardar el subrayado");return null}
+  const parte={cap,vieja};
+  if(o.silencio)return parte;
+  const todas=[...(o.antes||[]),parte];
+  let msg=color?"Subrayado guardado":"Subrayado borrado";
+  if(o.largo&&color&&!store.get("bib.visto-largo",0)){store.set("bib.visto-largo",1);msg=`Subrayado como «${colorInfo(color).nombre}». Toca otro color para cambiarlo.`}
+  if(color)avisoSub(msg,todas);else toast(msg,{label:"Deshacer",fn:()=>restaurar(todas)});
+  return parte;
+}
+/* 2.32: el aviso «Subrayado guardado · Deshacer» trae los cuadraditos de los colores para cambiar al momento el subrayado recién hecho.
+   Lo recién hecho = lo que es nuevo o ha crecido respecto a como estaba antes del gesto (los trozos de otros subrayados que el gesto ha recortado no cuentan). */
+function recienSub(partes){
+  const base=new Map(),out=[];
+  for(const p of partes)if(!base.has(p.cap))base.set(p.cap,p.vieja);
+  for(const [cap,vieja] of base){const ant=new Map(vieja.map(m=>[m.id,m]));
+    for(const m of MARC.get(cap)||[]){if(!m.color)continue;const a=ant.get(m.id);
+      const es=a?(JSON.stringify(a)!==JSON.stringify(m)&&m.ini<=a.ini&&m.fin>=a.fin):!vieja.some(v=>v.color===m.color&&v.ini<=m.ini&&v.fin>=m.fin);
+      if(es)out.push({cap,id:m.id,color:m.color})}}
+  return out;
+}
+async function colorRecien(obj,color){
+  const caps=[...new Set(obj.map(o=>o.cap))];
+  for(const cap of caps){const ids=new Set(obj.filter(o=>o.cap===cap).map(o=>o.id));
+    const lista=(MARC.get(cap)||[]).map(m=>ids.has(m.id)?{...m,color}:{...m});
+    await fijarMarcas(cap,lista);if(lector&&lector.cap===cap)lector.setMarcas(lista)}
+}
+function avisoSub(msg,partes){
+  const des={label:"Deshacer",fn:()=>restaurar(partes)},obj=recienSub(partes);
+  if(!obj.length){toast(msg,des);return}
+  const caja=document.createElement("div");caja.className="toast-cols";caja.setAttribute("role","radiogroup");caja.setAttribute("aria-label","Color del subrayado");
+  caja.innerHTML=COLORES.map(c=>`<button class="toast-col" role="radio" aria-checked="${c.id===obj[0].color}" data-tc="${c.id}" aria-label="${esc(c.nombre)}" title="${esc(c.nombre)}">${muestraCol(c)}</button>`).join("");
+  caja.addEventListener("click",async e=>{const b=e.target.closest("[data-tc]");if(!b)return;
+    toast.dura(5000);   // sigue a la vista por si se quiere probar otro color
+    caja.querySelectorAll("[data-tc]").forEach(x=>x.setAttribute("aria-checked",x===b));
+    try{await colorRecien(obj,b.dataset.tc);anuncia(`Subrayado como «${colorInfo(b.dataset.tc).nombre}»`)}catch(_){toast("No se ha podido cambiar el color")}});
+  toast(msg,des,caja);
+}
+async function restaurar(partes){
+  for(const p of [...partes].reverse()){await fijarMarcas(p.cap,p.vieja);if(lector&&lector.cap===p.cap)lector.setMarcas(p.vieja)}
+}
+function urlDic(w){const l=String(L&&L.idioma||"es").slice(0,2).toLowerCase();w=encodeURIComponent(w.toLowerCase());return l==="es"||!/^[a-z]{2}$/.test(l)?`https://dle.rae.es/${w}`:`https://${l}.wiktionary.org/wiki/${w}`}
+function editarMarca(m){
+  const cap=m.cap!=null?m.cap:lector.cap;
+  const real=(MARC.get(cap)||[]).find(x=>x.id===m.id);if(!real)return;
+  const trozos=real.texto.split(/\s+/).filter(Boolean),pal=[...new Set(trozos.map(w=>w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu,"")).filter(w=>w.length>1))];
+  const dic=trozos.length<=3&&pal.length?`<div class="dic fila">${pal.map(w=>`<a class="btn" href="${urlDic(w)}" target="_blank" rel="noopener" data-w="${esc(w)}">📖 «${esc(w)}» en el diccionario</a>`).join("")}</div><p class="hint">La palabra se guarda en Notas › Vocabulario para repasarla.</p>`:"";
+  const cols=COLORES.map(c=>`<button class="col" role="radio" aria-checked="${c.id===real.color}" data-c="${c.id}">${muestraCol(c)}${c.nombre}</button>`).join("");
+  const h=abrirHoja("Subrayado",`<p class="cita-t" style="--c:${colorInfo(real.color).css};font-family:inherit">«${esc(real.texto)}»</p>
+    <div class="colores" role="radiogroup" aria-label="Color del subrayado" style="margin:.6rem 0">${cols}</div>
+    <label class="lab" for="nota-m">Nota (opcional)</label><textarea id="nota-m" rows="3" placeholder="Escribe aquí lo que quieras recordar…">${esc(real.nota||"")}</textarea>${dic}`,
+    `<div class="fila"><button class="btn" data-x="copiar">Copiar cita</button><button class="btn" data-x="tarjeta">🖼 Tarjeta</button><button class="btn peligro" data-x="borrar">Borrar subrayado</button><button class="btn primario" data-cerrar="1" style="margin-left:auto">Listo</button></div>`);
+  const ta=h.querySelector("#nota-m");
+  const guarda=async()=>{const lista=(MARC.get(cap)||[]).map(x=>({...x}));const x=lista.find(y=>y.id===real.id);if(!x)return;x.nota=ta.value.trim();await fijarMarcas(cap,lista);if(lector.cap===cap)lector.setMarcas(lista)};
+  let t=null;ta.addEventListener("input",()=>{clearTimeout(t);t=setTimeout(guarda,500)});
+  ta.addEventListener("blur",guarda);
+  h.addEventListener("click",async e=>{
+    const dw=e.target.closest(".dic a[data-w]");if(dw&&typeof vocAnadir==="function"){vocAnadir(dw.dataset.w,real);return}   // 2.21
+    const c=e.target.closest("[data-c]");
+    if(c){const lista=(MARC.get(cap)||[]).map(x=>({...x}));const x=lista.find(y=>y.id===real.id);x.color=c.dataset.c;await fijarMarcas(cap,lista);if(lector.cap===cap)lector.setMarcas(lista);
+      h.querySelectorAll("[data-c]").forEach(b=>b.setAttribute("aria-checked",b===c));h.querySelector(".cita-t").style.setProperty("--c",colorInfo(x.color).css);return}
+    const x=e.target.closest("[data-x]");if(!x)return;
+    if(x.dataset.x==="copiar"){copiarTexto(citaDe(real)).then(ok=>toast(ok?"Cita copiada":"No se ha podido copiar"))}   // 2.28: con su referencia
+    if(x.dataset.x==="tarjeta")abrirTarjeta(datosTarjeta(real,L));
+    if(x.dataset.x==="borrar"){const lista=(MARC.get(cap)||[]).filter(y=>y.id!==real.id);const vieja=(MARC.get(cap)||[]).map(y=>({...y}));await fijarMarcas(cap,lista);if(lector.cap===cap)lector.setMarcas(lista);cerrarHoja(true);
+      toast("Subrayado borrado",{label:"Deshacer",fn:()=>restaurar([{cap,vieja}])})}
+  });
+}
+async function copiarTexto(t){
+  try{await navigator.clipboard.writeText(t);return true}catch(e){
+    const ta=document.createElement("textarea");ta.value=t;ta.style.cssText="position:fixed;opacity:0";document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand("copy")}catch(_){}ta.remove();return ok}
+}
+/* ---- barras del lector ---- */
+function pintaColores(){
+  const caja=$("#lt-bot .colores");
+  caja.innerHTML=COLORES.map(c=>`<button class="col" role="radio" aria-checked="false" data-modo="sub" data-c="${c.id}">${muestraCol(c)}${c.nombre}</button>`).join("")+
+    `<button class="col" role="radio" aria-checked="false" data-modo="borrar"><i class="goma" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15.5 4.5l4 4-9 9H6.5l-2-2a1.4 1.4 0 0 1 0-2z"/><path d="M10.5 8.5l5 5M10.5 17.5H20"/></svg></i>Borrar</button>`;
+  refrescaColores();
+}
+function refrescaColores(){
+  document.querySelectorAll("#lt-bot .col").forEach(b=>{
+    const on=lector.modo==="borrar"?b.dataset.modo==="borrar":(b.dataset.modo==="sub"&&b.dataset.c===lector.color);
+    b.setAttribute("aria-checked",on);
+  });
+}
+function modoSubrayar(on){
+  $("#lector").classList.toggle("marcando",on);lector.setBarra(on);
+  if(on){$("#lector").classList.remove("chrome");lector.modo=lector.modo==="off"?"sub":lector.modo;
+    if(!store.get("bib.visto-sub",0)){store.set("bib.visto-sub",1);toast("Pasa el dedo sobre el texto para subrayarlo")}}
+  else{lector.modo="off";lector.pintar()}
+  $("#lt-top [data-a=p-subrayar]").setAttribute("aria-pressed",String(on));
+  refrescaColores();
+}
+$("#lt-bot").addEventListener("click",e=>{
+  const col=e.target.closest(".col");
+  if(col){if(col.dataset.modo==="borrar")lector.modo="borrar";else{lector.modo="sub";lector.color=col.dataset.c;PREF.lector.color=lector.color;guardaPref()}refrescaColores();return}
+  const b=e.target.closest("[data-a]");if(b)accionLector(b.dataset.a);
+});
+$("#lt-top").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b)accionLector(b.dataset.a)});
+function accionLector(a){
+  if(a==="salir"){location.hash="";return}
+  if(a==="resumen"){location.hash="#resumen/"+L.id;return}
+  if(a==="subrayar"){modoSubrayar(true);return}
+  if(a==="listo"){modoSubrayar(false);return}
+  if(a==="pag-sig"){lector.sig();return}
+  if(a==="pag-ant"){lector.ant();return}
+  const b=document.querySelector(`#lector [data-a="${a}"]`);
+  if(a==="indice")return abrirPanel();
+  if(a==="p-notas-b")return abrirPanel("marcas");
+  if(a==="p-indice")return abrirPanel("indice",b);
+  if(a==="p-marcadores")return abrirPanel("marcadores",b);
+  if(a==="p-notas")return abrirPanel("marcas",b);
+  if(a==="aa")return abrirTexto();
+  if(a==="p-aa")return abrirTexto(b);
+  if(a==="buscar")return abrirBuscar();
+  if(a==="p-buscar")return abrirBuscar(b);
+  if(a==="p-subrayar")return modoSubrayar(!$("#lector").classList.contains("marcando"));
+  if(a==="marcador")return alternarMarcador();
+}
+function senalaMarca(cap,ini,fin,ms=2500){clearTimeout(buscaR);lector.busca={cap,ini,fin};lector.pintar();buscaR=setTimeout(()=>{if(lector){lector.busca=null;lector.pintar()}},ms)}
+/* ---- buscar en el libro ---- */
+let TXT=new Map(),BUSQ={q:"",res:[]},buscaT=0,buscaR=null;
+async function textoCap(i){if(!TXT.has(i)){const {raiz}=await EPUB.capitulo(LIB,i,false);const t=EPUB.textoNodos(raiz).texto();TXT.set(i,{t,p:plano(t)})}return TXT.get(i)}
+function abrirBuscar(ancla){
+  const h=abrirHoja("Buscar en el libro",`<div class="busca-f"><input type="search" id="bq" aria-label="Qué buscar en el libro" placeholder="Palabra o frase" value="${esc(BUSQ.q)}" autocomplete="off" enterkeyhint="search"></div>
+    <p class="hint" id="bq-e" role="status"></p><ul class="lista-m" id="bq-r"></ul>`,ancla&&innerWidth>=760?null:`<button class="btn block" data-cerrar="1">Cerrar</button>`,null,{ancla,clase:"panel"});
+  const inp=h.querySelector("#bq");let t=null;
+  inp.addEventListener("input",()=>{clearTimeout(t);t=setTimeout(()=>buscar(h,inp.value),350)});
+  inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();clearTimeout(t);buscar(h,inp.value);inp.blur()}});
+  h.querySelector("#bq-r").addEventListener("click",async e=>{const b=e.target.closest("[data-k]");if(!b)return;const r=BUSQ.res[+b.dataset.k];cerrarHoja(true);$("#lector").classList.remove("chrome");
+    await irA(r.cap,r.ini);clearTimeout(buscaR);lector.busca={cap:r.cap,ini:r.ini,fin:r.fin};lector.pintar();
+    buscaR=setTimeout(()=>{if(lector){lector.busca=null;lector.pintar()}},6000)});
+  if(BUSQ.res.length)pintaRes(h);else if(BUSQ.q)buscar(h,BUSQ.q);
+  setTimeout(()=>inp.focus({preventScroll:true}),80);
+}
+async function buscar(h,q){
+  const tok=++buscaT;q=q.trim();BUSQ.q=q;BUSQ.res=[];
+  const est=h.querySelector("#bq-e"),ul=h.querySelector("#bq-r");
+  if(q.length<2){est.textContent=q?"Escribe al menos dos letras.":"";ul.innerHTML="";return}
+  const re=new RegExp(plano(q).split(/\s+/).map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("\\s+"),"g");
+  for(let i=0;i<L.nCap;i++){
+    if(!TXT.has(i))est.textContent=`Buscando… capítulo ${i+1} de ${L.nCap}`;
+    const c=await textoCap(i);if(tok!==buscaT||!h.isConnected)return;
+    re.lastIndex=0;let m;
+    while((m=re.exec(c.p))){BUSQ.res.push({cap:i,ini:m.index,fin:m.index+m[0].length});if(BUSQ.res.length>=300)break}
+    if(BUSQ.res.length>=300)break;
+  }
+  pintaRes(h);
+}
+function pintaRes(h){
+  const est=h.querySelector("#bq-e"),ul=h.querySelector("#bq-r"),n=BUSQ.res.length,sp=x=>x.replace(/\s+/g," ");
+  est.textContent=n?(n>=300?"Más de 300 resultados (se muestran los 300 primeros).":n===1?"1 resultado.":n+" resultados."):"No aparece en el libro.";
+  ul.innerHTML=BUSQ.res.map((r,k)=>{const t=TXT.get(r.cap).t,a=Math.max(0,r.ini-60),b=Math.min(t.length,r.fin+80);
+    return `<li><button class="fila-m" data-k="${k}"><span class="bq-t">${a>0?"…":""}${esc(sp(t.slice(a,r.ini)))}<mark>${esc(t.slice(r.ini,r.fin))}</mark>${esc(sp(t.slice(r.fin,b)))}${b<t.length?"…":""}<small>${esc(etiquetaPos(r.cap,r.ini))}</small></span><span class="nt-p">${pagDe(r.cap,r.ini)}</span></button></li>`}).join("");
+}
+document.addEventListener("keydown",e=>{
+  if(e.target.closest&&e.target.closest("textarea,input"))return;
+  if(e.key==="Escape"){if(!$("#sheet").hidden)cerrarHoja();else if(!$("#lector").hidden)location.hash="";return}
+  if($("#lector").hidden||!$("#sheet").hidden||!lector)return;
+  if(e.key==="ArrowRight"||e.key==="PageDown"||(e.key===" "&&!e.shiftKey)){e.preventDefault();lector.sig()}
+  else if(e.key==="ArrowLeft"||e.key==="PageUp"||(e.key===" "&&e.shiftKey)){e.preventDefault();lector.ant()}
+});
+let rsz=null;
+function alRedimensionar(){clearTimeout(rsz);rsz=setTimeout(()=>{if(lector&&!$("#lector").hidden&&lector.raiz){fijaLector();lector.aplicarPref({},true)}const p=document.querySelector(".sheet.pop");if(p)cerrarHoja(true)},180)}
+addEventListener("resize",alRedimensionar);addEventListener("orientationchange",alRedimensionar);
+
