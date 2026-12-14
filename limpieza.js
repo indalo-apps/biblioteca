@@ -86,7 +86,7 @@ function limpCuerpo(){
   const r4=nsa?`<p class="hint">Agrupados por dónde está su archivo. Elige los archivos de una carpeta (puedes elegir todos a la vez) y cada uno se une solo a su libro.</p>
       <ul class="lp-l">${sa.map(([u,l],i)=>`<li class="lp-f"><details><summary><b>${u?"📍 "+esc(u):"Sin apuntar dónde está"}</b> <small>${l.length} libro${l.length===1?"":"s"}</small></summary>
         <ul class="lp-ft">${l.slice(0,200).map(m=>`<li>${esc(m.titulo)}${m.archivo?` <small>«${esc(m.archivo)}»</small>`:""}</li>`).join("")}${l.length>200?`<li class="hint">… y ${l.length-200} más</li>`:""}</ul></details>
-        <label class="btn">Elegir archivos<input type="file" accept=".epub,application/epub+zip" multiple data-lpf="${i}" hidden></label></li>`).join("")}</ul>`
+        <label class="btn">Elegir archivos<input type="file" accept=".epub,.pdf,application/epub+zip,application/pdf" multiple data-lpf="${i}" hidden></label></li>`).join("")}</ul>`
     :`<p class="hint">✓ Todos tus libros tienen su archivo en este dispositivo.</p>`;
   LIMP.aut=aut;
   return limpSeccion("rep","Libros repetidos",rep.length?rep.length+" caso"+(rep.length===1?"":"s"):"Ninguno",r1)

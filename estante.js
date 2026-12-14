@@ -72,8 +72,8 @@ const PORT_OBS=typeof IntersectionObserver==="function"?new IntersectionObserver
   const m=LIBROS.find(x=>x.id===i.dataset.dif);const u=m?urlPortada(m):"";i.removeAttribute("data-dif");if(u)i.src=u;else if(m)i.outerHTML=portadaFalsa(m)}},{rootMargin:"800px 0px"}):null;
 function diferirPortadas(cont){if(!PORT_OBS){cont.querySelectorAll("img[data-dif]").forEach(i=>{const m=LIBROS.find(x=>x.id===i.dataset.dif);i.removeAttribute("data-dif");if(m)i.src=urlPortada(m)});return}
   cont.querySelectorAll("img[data-dif]").forEach(i=>PORT_OBS.observe(i))}
-function portadaHtml(m,dif){if(dif&&!portadaPropia(m)&&m.portada&&!portadas.has(m.id))return `<img alt="" decoding="async" data-por="${esc(m.id)}" data-dif="${esc(m.id)}">`+(m.sinArchivo?`<span class="nube-b" aria-hidden="true">☁︎</span>`:"");
-  const u=urlPortada(m);return (u?`<img src="${u}" alt="" decoding="async" data-por="${esc(m.id)}">`:portadaFalsa(m))+(m.sinArchivo?`<span class="nube-b" aria-hidden="true">☁︎</span>`:"")}
+function portadaHtml(m,dif){if(dif&&!portadaPropia(m)&&m.portada&&!portadas.has(m.id))return `<img alt="" decoding="async" data-por="${esc(m.id)}" data-dif="${esc(m.id)}">`+(m.tipo==="pdf"?`<span class="lib-pdf" aria-hidden="true">PDF</span>`:"")+(m.sinArchivo?`<span class="nube-b" aria-hidden="true">☁︎</span>`:"");
+  const u=urlPortada(m);return (u?`<img src="${u}" alt="" decoding="async" data-por="${esc(m.id)}">`:portadaFalsa(m))+(m.tipo==="pdf"?`<span class="lib-pdf" aria-hidden="true">PDF</span>`:"")+(m.sinArchivo?`<span class="nube-b" aria-hidden="true">☁︎</span>`:"")}
 /* Si una portada no se puede pintar, se pone la portada de título y autor y se intenta rehacer desde el propio EPUB */
 document.addEventListener("error",e=>{const i=e.target;if(!(i instanceof HTMLImageElement)||!i.dataset.por)return;
   const id=i.dataset.por,m=LIBROS.find(x=>x.id===id);if(m)i.outerHTML=portadaFalsa(m);rehacerPortada(id)},true);
@@ -128,7 +128,7 @@ async function migrarPortadas(){
   for(const id of await PORT.ids())if(!vivos.has(id))await PORT.quitar(id);
   if(n)await renderBiblio();
 }
-function etiquetaLibro(m,dt){const n=NMARC.get(m.id)||0;return `${m.sinArchivo?"Elegir el archivo de":"Abrir"} «${m.titulo}»${m.autor?", de "+m.autor:""}. ${m.sinArchivo?"No está en este dispositivo. ":""}${textoProgreso(m)}${n?`. ${n} subrayado${n===1?"":"s"}`:""}${dt?". "+dt:""}`}
+function etiquetaLibro(m,dt){const n=NMARC.get(m.id)||0;return `${m.sinArchivo?"Elegir el archivo de":"Abrir"} «${m.titulo}»${m.autor?", de "+m.autor:""}. ${m.tipo==="pdf"?"PDF. ":""}${m.sinArchivo?"No está en este dispositivo. ":""}${textoProgreso(m)}${n?`. ${n} subrayado${n===1?"":"s"}`:""}${dt?". "+dt:""}`}
 function estadoHtml(m){
   if(m.terminado)return `<span class="lib-e">✓ Terminado</span>`;
   if(esNuevo(m))return `<span class="nuevo">NUEVO</span>`;
@@ -303,7 +303,7 @@ function avisoSinArchivo(){
   // carpeta conectada (2.10) a la que el navegador quiere volver a dar permiso
   if(typeof CARP!=="undefined"&&CARP.h&&CARP.permiso&&CARP.permiso!=="granted"){c.innerHTML=`<div class="aviso" role="note"><div><b>📁 Biblioteca necesita permiso para usar tu carpeta «${esc(CARP.nombre)}».</b><br>Con él une sola los libros que te faltan y pone al día tus subrayados en «_subrayados».</div><button class="btn" data-carp="permiso">Dar permiso</button></div>`;return}
   c.innerHTML=s>store.get("bib.aviso-arch-oculto",0)?`<div class="aviso" role="note"><div><b>☁︎ ${s===1?"Un libro de tu biblioteca no tiene":s+" libros de tu biblioteca no tienen"} el archivo en este dispositivo.</b><br>Aparecen en gris. Elige sus archivos (puedes elegir varios a la vez) y cada uno se une solo a su libro, con sus subrayados.</div>
-    <label class="btn">Elegir archivos<input type="file" accept=".epub,application/epub+zip" multiple id="f-arch" hidden></label><button class="x" data-x="ocultar" aria-label="Ocultar este aviso">×</button></div>`:"";
+    <label class="btn">Elegir archivos<input type="file" accept=".epub,.pdf,application/epub+zip,application/pdf" multiple id="f-arch" hidden></label><button class="x" data-x="ocultar" aria-label="Ocultar este aviso">×</button></div>`:"";
 }
 $("#aviso-arch").addEventListener("change",async e=>{if(e.target.id!=="f-arch")return;const fs=[...e.target.files];e.target.value="";await unirVarios(fs)});
 /* varios archivos elegidos a la vez: cada uno se une a su libro sin archivo (o entra como libro nuevo) */
@@ -326,7 +326,7 @@ async function opcionesLibro(id,btn){
     ${ubicHtml(m,true)}
     <div class="lista-b"><button class="btn block primario" data-x="leer">${m.sinArchivo?"Elegir el archivo para leerlo":esNuevo(m)?"Empezar a leer":"Seguir leyendo"}</button>
     <div class="acc4" role="group" aria-label="Acciones del libro">
-    <button class="btn" data-x="resumen" aria-label="Resumen de subrayados (${n})"><span data-i="resumen"></span>Resumen${n?` <small>${n}</small>`:""}</button>
+    ${m.tipo==="pdf"?"":`<button class="btn" data-x="resumen" aria-label="Resumen de subrayados (${n})"><span data-i="resumen"></span>Resumen${n?` <small>${n}</small>`:""}</button>`}
     ${m.terminado?"":`<button class="btn" data-x="paraleer" aria-pressed="${!!m.paraLeer}" aria-label="${m.paraLeer?"Para leer: quitar de «Para leer»":"Para leer: añadir a «Para leer»"}"><span data-i="paraleer"></span>Para leer</button>`}
     <button class="btn" data-x="terminado" aria-pressed="${!!m.terminado}" aria-label="${m.terminado?"Terminado: marcar como no terminado":"Terminado: marcar como terminado"}"><span data-i="terminado"></span>Terminado</button>
     <button class="btn" data-x="cols" aria-label="Colecciones${(m.colecciones||[]).length?": "+esc(m.colecciones.join(", ")):""}"><span data-i="coleccion"></span>Colecciones${(m.colecciones||[]).length?` <small>${m.colecciones.length}</small>`:""}</button></div>
@@ -362,7 +362,7 @@ async function quitarLibroYa(m,todo){const id=m.id,q=store.get("bib.quitados",{}
   if(todo)delete q[id];else q[id]={titulo:m.titulo,pos:m.pos,prog:m.prog,resumen:m.resumen,marcadores:m.marcadores||[],colecciones:m.colecciones||[],paraLeer:!!m.paraLeer,terminado:m.terminado||0,estT:m.estT||0,cua:m.cua||null,fecha:Date.now(),quitado:1};
   store.set("bib.quitados",q);ponFuera(id);
   await DB.borrarLibro(id,todo);portadas.delete(id);if(todo&&PREF.lector.fsLibro[id]){delete PREF.lector.fsLibro[id];guardaPref()}}
-function abrirLibro(id){const m=LIBROS.find(x=>x.id===id);if(m&&m.sinArchivo)return hojaSinArchivo(id);location.hash="#leer/"+id}
+function abrirLibro(id){const m=LIBROS.find(x=>x.id===id);if(m&&m.sinArchivo)return hojaSinArchivo(id);location.hash=(m&&m.tipo==="pdf"?"#pdf/":"#leer/")+id}
 async function quitarDeAqui(m){
   const b=await DB.get("archivos",m.id),mb=b&&b.size?Math.max(1,Math.round(b.size/1048576)):0;
   const h=abrirHoja("¿Quitar solo de este dispositivo?",`<p>Se borra de aquí el archivo de <b>«${esc(m.titulo)}»</b>${mb?` (${mb} MB)`:""} para liberar sitio.</p>
@@ -379,7 +379,7 @@ async function hojaSinArchivo(id){
     <p>Este libro está en tu biblioteca, pero <b>su archivo no está en este dispositivo</b>. ${n?`Sus ${n} subrayado${n===1?"":"s"}, las notas y la página por la que vas están guardados`:"La página por la que vas está guardada"}: al elegir el archivo, sigues donde lo dejaste.</p>
     ${ubicHtml(m,true)}
     <p class="hint">Búscalo ahí al tocar «Elegir el archivo» (en el selector también puedes escribir su nombre en la lupa). Tiene que ser el mismo archivo: otra edición del libro no vale.</p>
-    <div class="lista-b"><label class="btn block primario">Elegir el archivo<input type="file" accept=".epub,application/epub+zip" id="f-este" hidden></label>
+    <div class="lista-b"><label class="btn block primario">Elegir el archivo<input type="file" accept=".epub,.pdf,application/epub+zip,application/pdf" id="f-este" hidden></label>
     <div id="sa-srv"></div>
     ${n?`<button class="btn block" data-x="resumen">Resumen de subrayados (${n})</button>`:""}
     <button class="btn block" data-x="opciones">Más opciones</button></div>
@@ -404,7 +404,7 @@ async function unirArchivo(m,f){
   if(id===m.id){const ok=await anadirLibro(f);if(ok===m.id)location.hash="#leer/"+m.id;return}
   const h=abrirHoja("Ese archivo no es este libro",`<p><b>«${esc(f.name)}»</b> no es exactamente el archivo de <b>«${esc(m.titulo)}»</b>: puede ser otra edición, o el mismo libro retocado.</p>
     <p class="hint">Los subrayados van unidos al archivo exacto, para que cada uno caiga en su sitio. Si eliges otro archivo, entra en la biblioteca como un libro aparte, sin estos subrayados.</p>`,
-    `<label class="btn block primario">Elegir otro archivo<input type="file" accept=".epub,application/epub+zip" id="f-otro" hidden></label>
+    `<label class="btn block primario">Elegir otro archivo<input type="file" accept=".epub,.pdf,application/epub+zip,application/pdf" id="f-otro" hidden></label>
      <button class="btn block" data-x="aparte" style="margin-top:8px">Añadirlo como libro aparte</button>
      <button class="btn block" data-cerrar="1" style="margin-top:8px">Cancelar</button>`);
   h.querySelector("#f-otro").addEventListener("change",async e=>{const g=e.target.files[0];e.target.value="";if(g){cerrarHoja(true);await unirArchivo(m,g)}});
@@ -435,6 +435,7 @@ async function anadirLibro(file,o={}){
   const h=abrirHoja("Preparando el libro",`<p id="imp-t">Leyendo «${esc(file.name)}»…</p><div class="barra-p" style="height:8px"><i id="imp-b" style="width:3%"></i></div>`,null);
   try{
     const buf=await file.arrayBuffer();
+    if(typeof esPDF==="function"&&esPDF(buf)){cerrarHoja(true);return anadirPDF(file,buf,o)}   // 3.0: los PDF van por su camino
     const id=await hashDe(buf);
     const ya=await DB.get("libros",id);
     if(ya&&!ya.sinArchivo){cerrarHoja(true);if(!o.silencio)toast("Ese libro ya estaba en la biblioteca");return id}
@@ -464,7 +465,9 @@ async function anadirLibro(file,o={}){
 // Igual que anadirLibro, sin ventanas ni avisos: la usa la sincronización para traer libros de otro dispositivo
 async function anadirLibroFondo(file){
   try{
-    const buf=await file.arrayBuffer(),id=await hashDe(buf);
+    const buf=await file.arrayBuffer();
+    if(typeof esPDF==="function"&&esPDF(buf))return anadirPDF(file,buf,{fondo:true,silencio:true});
+    const id=await hashDe(buf);
     const ya=await DB.get("libros",id);
     if(ya&&!ya.sinArchivo)return id;
     const r=await EPUB.importar(buf,()=>{}),por=await EPUB.portada(r.libro);
@@ -511,7 +514,7 @@ function fichaDe(l,bl){
     anadido:l.anadido||Date.now(),...(+l.alta?{alta:+l.alta}:{}),ultimo:l.ultimo||0,pos:l.pos||{cap:0,off:0},prog:l.prog||0,
     resumen:l.resumen||{intro:"",agrupar:"capitulos",notas:true},
     marcadores:(l.marcadores||[]).filter(x=>x&&!(bl[x.id]&&bl[x.id]>=(x.mod||x.fecha||0))),colecciones:l.colecciones||[],
-    paraLeer:!!l.paraLeer,terminado:l.terminado||0,estT:+l.estT||0,abierto:!!l.abierto,tiempo:+l.tiempo||0,...ubicDe(l),cua:normCua(l.cua)||undefined,sinArchivo:true});
+    paraLeer:!!l.paraLeer,terminado:l.terminado||0,estT:+l.estT||0,abierto:!!l.abierto,tiempo:+l.tiempo||0,...ubicDe(l),cua:normCua(l.cua)||undefined,...(l.tipo==="pdf"?{tipo:"pdf",nPag:+l.nPag||0}:{}),sinArchivo:true});
 }
 // Quitar solo el archivo de este dispositivo (para liberar sitio): el libro sigue en la biblioteca con todo lo suyo
 async function quitarArchivo(id){

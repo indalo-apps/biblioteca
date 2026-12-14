@@ -63,7 +63,7 @@ async function carpHuella(x){
 // Libros sin archivo: se buscan en la carpeta por nombre de archivo o por tamaño, y se comprueba la huella antes de unir
 async function carpUnirFichas(){
   const fichas=(await DB.todos("libros")).filter(m=>m.sinArchivo);if(!fichas.length)return 0;
-  const lista=(CARP.lista||await carpListar()).filter(x=>x.tipo==="epub");let n=0;
+  const lista=CARP.lista||await carpListar();let n=0;
   for(const m of fichas){
     const cand=lista.filter(x=>(m.archivo&&x.nombre===m.archivo)||(m.tam&&x.tam===m.tam));
     for(const x of cand){
@@ -196,12 +196,12 @@ async function carpVer(){
   const libros=await DB.todos("libros"),idx=carpIdx();
   const ids=new Set(libros.filter(m=>!m.sinArchivo).map(m=>m.id)),fichas=new Set(libros.filter(m=>m.sinArchivo).map(m=>m.id));
   const porNombre=new Map(libros.filter(m=>m.archivo&&m.tam).map(m=>[m.archivo+"|"+m.tam,m.id]));
-  const estado=x=>{if(x.tipo==="pdf")return "pdf";const id=idx[carpClave(x)]||porNombre.get(x.nombre+"|"+x.tam);return id&&ids.has(id)?"esta":id&&fichas.has(id)?"ficha":""};
+  const estado=x=>{const id=idx[carpClave(x)]||porNombre.get(x.nombre+"|"+x.tam);return id&&ids.has(id)?"esta":id&&fichas.has(id)?"ficha":""};
   const grupos=new Map();lista.forEach((x,i)=>{const k=x.ruta.join(" › ")||"(en la carpeta principal)";if(!grupos.has(k))grupos.set(k,[]);grupos.get(k).push(i)});
   const mb=n=>n>=1048576?(n/1048576).toFixed(n>=10485760?0:1).replace(".",",")+" MB":Math.max(1,Math.round(n/1024))+" KB";
   const fila=i=>{const x=lista[i],s=estado(x);
     return `<li class="carp-f" data-n="${esc(plano(x.nombre))}"><div><b>${esc(x.nombre.replace(/\.(epub|pdf)$/i,""))}</b><div class="hint">${x.tipo.toUpperCase()} · ${mb(x.tam)}</div></div>
-      ${s==="esta"?`<span class="carp-e">✓ En tu biblioteca</span>`:s==="pdf"?`<span class="carp-e">Los PDF llegan más adelante</span>`:`<button class="btn" data-cadd="${i}">${s==="ficha"?"Unir":"Añadir"}<span class="sr"> «${esc(x.nombre)}»</span></button>`}</li>`};
+      ${s==="esta"?`<span class="carp-e">✓ En tu biblioteca</span>`:`<button class="btn" data-cadd="${i}">${s==="ficha"?"Unir":"Añadir"}<span class="sr"> «${esc(x.nombre)}»</span></button>`}</li>`};
   const cuerpo=lista.length?`<p class="hint">${lista.filter(x=>x.tipo==="epub").length} libros EPUB${lista.some(x=>x.tipo==="pdf")?" y "+lista.filter(x=>x.tipo==="pdf").length+" PDF":""} en «${esc(CARP.nombre)}». Toca «Añadir» para tenerlo en la biblioteca.</p>
     <label class="lab" for="carp-q">Buscar en la carpeta</label><input type="search" id="carp-q" autocomplete="off" placeholder="Título o parte del nombre">
     ${[...grupos].map(([k,is])=>`<details class="carp-g"${grupos.size<=3?" open":""}><summary>${esc(k)} <span class="hint">(${is.length})</span></summary><ul class="carp-ul">${is.map(fila).join("")}</ul></details>`).join("")}`
@@ -211,7 +211,7 @@ async function carpVer(){
   if(q)q.addEventListener("input",()=>{const v=plano(q.value.trim());h.querySelectorAll(".carp-g").forEach(g=>{let n=0;g.querySelectorAll(".carp-f").forEach(li=>{const si=!v||li.dataset.n.includes(v);li.hidden=!si;if(si)n++});g.hidden=!n;if(v)g.open=true})});
   h.addEventListener("click",async e=>{const b=e.target.closest("[data-cadd]");if(!b)return;const x=lista[+b.dataset.cadd];b.disabled=true;
     try{const f=await x.h.getFile();const id=await anadirLibro(new File([f],x.nombre,{type:"application/epub+zip"}),{silencio:true,fondo:true});
-      if(id){const idx2=carpIdx();idx2[carpClave(x)]=id;store.set("bib.carp-idx",idx2);b.outerHTML=`<span class="carp-e">✓ En tu biblioteca</span>`;try{await carpApuntaUbic()}catch(e){}await renderBiblio();carpCambio();toast("«"+x.nombre.replace(/\.epub$/i,"")+"» en tu biblioteca")}
+      if(id){const idx2=carpIdx();idx2[carpClave(x)]=id;store.set("bib.carp-idx",idx2);b.outerHTML=`<span class="carp-e">✓ En tu biblioteca</span>`;try{await carpApuntaUbic()}catch(e){}await renderBiblio();carpCambio();toast("«"+x.nombre.replace(/\.(epub|pdf)$/i,"")+"» en tu biblioteca")}
       else{b.disabled=false;toast("No se ha podido añadir ese libro")}}
     catch(err){b.disabled=false;toast("No se ha podido leer el archivo")}});
 }

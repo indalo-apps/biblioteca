@@ -51,7 +51,7 @@ with sync_playwright() as p:
     det.locator("summary").click(); pg.wait_for_timeout(200)
     pg.click("#sheet [data-diag=copiar]"); pg.wait_for_timeout(300)
     t = pg.evaluate("()=>navigator.clipboard.readText()")
-    ok(t.startswith("Biblioteca 2.3") and "parón de" in t and "prueba.bloqueo" in t, f"«Copiar registro» lo copia ({t[:80]!r}…)")
+    ok(t.startswith("Biblioteca ") and "parón de" in t and "prueba.bloqueo" in t, f"«Copiar registro» lo copia ({t[:80]!r}…)")
     if os.path.exists(AXE):
         pg.add_script_tag(path=AXE)
         v = pg.evaluate("()=>axe.run('#sheet',{runOnly:['wcag2a','wcag2aa','wcag21aa','wcag22aa','best-practice']}).then(r=>r.violations.map(v=>v.id))")

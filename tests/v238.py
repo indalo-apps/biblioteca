@@ -11,6 +11,7 @@ def ok(c, m):
     if not c: fallos.append(m)
 def axe(pg, sel, donde):
     if not os.path.exists(AXE): print("  (sin axe: " + AXE + ")"); return
+    pg.wait_for_timeout(450)   # que acabe de abrirse la hoja (con la animación a medias, los colores aún no son los finales)
     pg.add_script_tag(path=AXE)
     v = pg.evaluate("s=>axe.run(s).then(r=>r.violations.map(v=>v.id+': '+v.nodes.length))", sel)
     ok(not v, f"axe sin avisos en {donde} {v}")

@@ -79,7 +79,7 @@ with sync_playwright() as p:
     pg.click("[data-carp=ver]"); pg.wait_for_timeout(800)
     t = pg.text_content("#sheet")
     ok("Libros › Ensayo" in t and "Libros › Otros" in t and "Revistas" in t, "agrupa por subcarpetas")
-    ok("En tu biblioteca" in t and "Los PDF llegan más adelante" in t and pg.locator("[data-cadd]").count() == 1, "marca lo que ya está, los PDF y lo que se puede añadir")
+    ok("En tu biblioteca" in t and "Los PDF llegan más adelante" not in t and pg.locator("[data-cadd]").count() == 2, "marca lo que ya está y lo que se puede añadir (3.0: también los PDF)")
     pg.evaluate("()=>document.querySelectorAll('.carp-g').forEach(g=>g.open=true)")
     axe(pg, "libros de la carpeta")
     pg.fill("#carp-q", "otra"); pg.wait_for_timeout(200)

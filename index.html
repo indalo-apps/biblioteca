@@ -9,14 +9,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-version" content="2.38">
+<meta name="app-version" content="3.0">
 <meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121214" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Biblioteca">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data: blob:; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data: blob:; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -39,7 +39,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Biblioteca: un libro abierto con una frase subrayada en amarillo">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="app.css?r=3712ae79">
+<link rel="stylesheet" href="app.css?r=69b82a53">
 </head>
 <body>
 <div id="barra-act" hidden role="status">Actualizando a la versión nueva…</div>
@@ -65,7 +65,7 @@
     <header class="cab">
       <h1 id="v-titulo">Inicio</h1>
       <div class="cab-b">
-        <label class="btn primario" id="b-anadir"><span data-i="mas"></span><span>Añadir libro</span><input type="file" id="f-libro" accept=".epub,application/epub+zip" multiple hidden></label>
+        <label class="btn primario" id="b-anadir"><span data-i="mas"></span><span>Añadir libro</span><input type="file" id="f-libro" accept=".epub,.pdf,application/epub+zip,application/pdf" multiple hidden></label>
         <button class="btn" id="b-elegir" hidden>Elegir</button>
         <button class="btn icono redondo" id="b-filtro" aria-label="Filtrar" hidden><span data-i="filtro"></span><span id="b-filtro-n" class="cnt" aria-hidden="true"></span></button>
         <button class="btn icono redondo" id="b-vista" aria-label="Ordenar y ver como"><span aria-hidden="true">···</span></button>
@@ -155,34 +155,35 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="imprimir" aria-hidden="true"></div>
 
-<script src="jszip.min.js?r=3712ae79"></script>
-<script src="epub.js?r=3712ae79"></script>
-<script src="lector.js?r=3712ae79"></script>
-<script src="resumen.js?r=3712ae79"></script>
-<script src="orden.js?r=3712ae79"></script>
-<script src="seguridad.js?r=3712ae79"></script>
-<script src="organizar.js?r=3712ae79"></script>
-<script src="datos.js?r=3712ae79"></script>
-<script src="cuaderno.js?r=3712ae79"></script>
-<script src="saltocap.js?r=3712ae79"></script>
-<script src="explorar.js?r=3712ae79"></script>
-<script src="app.js?r=3712ae79"></script>
-<script src="estante.js?r=3712ae79"></script>
-<script src="leer.js?r=3712ae79"></script>
-<script src="opciones.js?r=3712ae79"></script>
-<script src="arranque.js?r=3712ae79"></script>
-<script src="tarjeta.js?r=3712ae79"></script>
-<script src="notas.js?r=3712ae79"></script>
-<script src="paneles.js?r=3712ae79"></script>
-<script src="extras.js?r=3712ae79"></script>
-<script src="papelera.js?r=3712ae79"></script>
-<script src="limpieza.js?r=3712ae79"></script>
-<script src="ajustes.js?r=3712ae79"></script>
-<script src="inicio.js?r=3712ae79"></script>
-<script src="vocab.js?r=3712ae79"></script>
-<script src="nube.js?r=3712ae79"></script>
-<script src="carpeta.js?r=3712ae79"></script>
-<script src="apple.js?r=3712ae79"></script>
-<script src="diag.js?r=3712ae79"></script>
+<script src="jszip.min.js?r=69b82a53"></script>
+<script src="epub.js?r=69b82a53"></script>
+<script src="lector.js?r=69b82a53"></script>
+<script src="resumen.js?r=69b82a53"></script>
+<script src="orden.js?r=69b82a53"></script>
+<script src="seguridad.js?r=69b82a53"></script>
+<script src="organizar.js?r=69b82a53"></script>
+<script src="datos.js?r=69b82a53"></script>
+<script src="cuaderno.js?r=69b82a53"></script>
+<script src="saltocap.js?r=69b82a53"></script>
+<script src="explorar.js?r=69b82a53"></script>
+<script src="app.js?r=69b82a53"></script>
+<script src="estante.js?r=69b82a53"></script>
+<script src="leer.js?r=69b82a53"></script>
+<script src="opciones.js?r=69b82a53"></script>
+<script src="arranque.js?r=69b82a53"></script>
+<script src="tarjeta.js?r=69b82a53"></script>
+<script src="notas.js?r=69b82a53"></script>
+<script src="paneles.js?r=69b82a53"></script>
+<script src="extras.js?r=69b82a53"></script>
+<script src="papelera.js?r=69b82a53"></script>
+<script src="limpieza.js?r=69b82a53"></script>
+<script src="ajustes.js?r=69b82a53"></script>
+<script src="inicio.js?r=69b82a53"></script>
+<script src="vocab.js?r=69b82a53"></script>
+<script src="nube.js?r=69b82a53"></script>
+<script src="carpeta.js?r=69b82a53"></script>
+<script src="apple.js?r=69b82a53"></script>
+<script src="visorpdf.js?r=69b82a53"></script>
+<script src="diag.js?r=69b82a53"></script>
 </body>
 </html>

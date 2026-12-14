@@ -67,6 +67,7 @@ const TXTDB={db:null,
 // texto de cada capítulo de un libro, sacado igual que en «Buscar en el libro» (mismas posiciones para ir al sitio)
 async function textoLibro(m,alAvisar){
   const r=await TXTDB.get(m.id);if(r)return r.caps;
+  if(m.tipo==="pdf")return null;   // 3.0: buscar dentro de los PDF, más adelante (se busca desde el propio PDF)
   const f=await DB.get("archivos",m.id);if(!f)return null;
   alAvisar&&alAvisar();
   try{const lib=await EPUB.abrir(await f.arrayBuffer()),caps=[];

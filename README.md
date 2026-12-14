@@ -1,6 +1,6 @@
 # Biblioteca
 
-Lector de libros EPUB para el iPhone, hecho como app web instalable (PWA). Sirve para leer tus propios libros, **subrayar con el dedo sin que salga ningún menú** y sacar todo lo subrayado como un resumen del libro ya editado.
+Lector de libros EPUB y PDF para el iPhone, hecho como app web instalable (PWA). Sirve para leer tus propios libros, **subrayar con el dedo sin que salga ningún menú** y sacar todo lo subrayado como un resumen del libro ya editado.
 
 **App publicada:** https://indalo-apps.github.io/biblioteca/
 
@@ -37,7 +37,7 @@ Usa la API de resaltado CSS (iOS 17.2 o más); en navegadores sin ella, los subr
 
 ## Sacar una versión nueva
 
-1. Cambiar la versión en `index.html` (`app-version`), `version.json` y `NOVEDADES` de `app.js`.
+1. Cambiar la versión en `index.html` (`app-version`) y `NOVEDADES` de `app.js` (`version.json` lo pone `sellar.js`).
 2. Ejecutar `node herramientas/sellar.js` (sella las versiones de los archivos y la caché de `sw.js`).
 3. Pasar las pruebas: `bash tests/todas.sh` las pasa todas (sirve la carpeta, arranca el servidor de sincronización local para las que lo necesitan y dice cuáles fallan). GitHub las pasa también solo en cada PR y en cada cambio de `main` (`.github/workflows/pruebas.yml`).
 4. Commit con mensaje que empiece por la versión (`v1.1: …`) y push a `main`.
@@ -53,6 +53,8 @@ Carlos Moreno Otto.
 ## Fuentes
 
 [JSZip](https://stuk.github.io/jszip/) 3.10.1 (MIT), para leer y escribir archivos zip (EPUB, .docx y copias).
+
+[PDF.js](https://mozilla.github.io/pdf.js/) 6.5.438 de Mozilla (Apache 2.0), versión `legacy`, en la carpeta `pdfjs/` con sus CMaps, letras estándar (Foxit y Liberation) y descodificadores en wasm (OpenJPEG, JBIG2, qcms), cada uno con su licencia. Se carga solo al usar un PDF; la CSP admite `'wasm-unsafe-eval'` por esos descodificadores.
 
 El botón de diccionario abre el *Diccionario de la lengua española* de la RAE (dle.rae.es), o Wiktionary para libros en otros idiomas.
 
@@ -71,3 +73,5 @@ Esta app es una ayuda para leer y puede contener errores. En caso de error o dud
 - **Colores en el aviso de subrayado (2.32, `avisoSub`, `recienSub` y `colorRecien` en `app.js`):** el aviso «Subrayado guardado · Deshacer» lleva un cuadradito por color (con su forma; el elegido, con ✓ y aro); al tocar uno cambia de color lo recién subrayado (lo nuevo o lo que ha crecido, no los trozos recortados de otros subrayados) y el aviso sigue 5 s más. «Deshacer» lo deja como estaba antes del gesto. En el iPhone los cuadraditos van en una segunda fila; en pantallas anchas, al lado.
 - **Portadas de Apple Books (2.33, `buscaAB` y `portadaAB` en `datos.js`):** «Buscar», en Datos del libro, pregunta a la vez a Open Library (ISBN o título y autor) y al buscador público de Apple Books (`itunes.apple.com/search`, solo título y autor, tienda del país del idioma del libro; no admite ISBN ni pide clave). Los resultados de Apple Books van después, rotulados «Apple Books · solo la portada»: tocar uno cambia solo la portada (600 px, reducida como las demás) y no toca los datos. Si falla una de las dos fuentes, salen los de la otra y se dice cuál no ha respondido. Google Books se descartó: sin clave da cuota 0 y sus imágenes no llevan CORS. Prueba: `tests/v233.py`.
 - **Muchos libros y Limpiar la biblioteca (2.38, `limpieza.js`):** en la biblioteca, a partir de la ficha 24 la portada se pone cuando se acerca a la pantalla (`PORT_OBS`, `portadaHtml(m,dif)`); Inicio enseña 20 libros por fila con «Ver todos» (`INI_MAX`, `iniVerTodos`); Notas usa un índice que se rehace solo al cambiar la lista (`ngIdx`, `ngLibro` con Map, `ngPlano` con el texto para buscar, preparado poco a poco). Con 600 libros y 20.000 subrayados (CPU ×4): abrir Todo de 2,3 s a 0,5 s; abrir Notas de 4,1 s a 1,0 s; repintar Notas de 1,4 s a 0,2 s. «Limpiar la biblioteca» (Ajustes y «Ordenar y ver»): libros repetidos (`limpTitulo` + `claveAutor`; «Quitar» con dos toques, guarda los subrayados: `quitarLibroYa`), libros sin portada (busca en Open Library y Apple Books, marca solo las de título parecido y pone las marcadas con `cambiaEd`), autores escritos de varias maneras (se unen cambiando `ed.f.autor`) y libros sin archivo por carpeta (`ubic`, con `unirVarios`). El servidor ya no acepta subir libros (`PUT /libro` da 410 salvo con `--var PERMITIR_SUBIR:1`, que usan las pruebas). Prueba: `tests/v238.py`.
+- **El código de la app en partes (2.39):** lo que era `app.js` (180 KB) va ahora en cinco archivos que se cargan seguidos y comparten las variables globales: `app.js` (novedades, utilidades, preferencias, base de datos y hojas), `estante.js` (biblioteca, Inicio, ordenar, colecciones y añadir libros), `leer.js` (el lector), `opciones.js` (resumen, rutas, Ajustes y copias) y `arranque.js` (instalar, actualizarse y arrancar). Cargar más tarde vocabulario, tarjeta, Apple o JSZip no se ha hecho: medido con la CPU ×4, el arranque no cambia (es ruido, 0,4 a 0,7 s en las dos formas).
+- **Libros en PDF (3.0, `visorpdf.js`):** `anadirLibro` y `anadirLibroFondo` mandan los PDF (`esPDF`, «%PDF» al principio) a `anadirPDF`: huella, título y autor de los metadatos (o el nombre del archivo), portada con la primera página, `tipo:"pdf"`, `nPag` y `pos = {cap:0, off: página desde 0}`; así la copia, la sincronización, «Seguir leyendo», «Quitar solo de este dispositivo» y unir el archivo de un libro en gris funcionan igual. Lector propio (`#pdf/<id>`; `#leer/<id>` de un PDF también va ahí): toques a los lados, deslizar, teclado, barra de páginas, índice del PDF (`getOutline`) y miniaturas, marcadores (con `bib.borradas` al quitar), buscar en el texto (`getTextContent`, sin tildes ni mayúsculas, con lo encontrado resaltado), página entera o al ancho, tamaño y colores invertidos (`bib.pdf-vista`), minutos de lectura y «Terminado» en la última página. Prepara la página siguiente y guarda como mucho la anterior y la siguiente. La carpeta conectada ya añade y une PDF. Sin subrayar todavía (segunda entrega). «Buscar en todo» no mira dentro de los PDF. Prueba: `tests/v300.py` (también con la CSP de verdad).

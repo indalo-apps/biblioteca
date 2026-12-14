@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["3.0",["📄 Libros en PDF: añádelos como los EPUB (con «Añadir libro», desde tu carpeta o eligiendo su archivo cuando salen en gris). Llevan su portada, su título y su autor, y una marca «PDF» en la biblioteca.","📖 Al leer un PDF: pasa página tocando a los lados, deslizando o con las flechas; índice del PDF y miniaturas de las páginas; marcadores; buscar en el texto (lo encontrado se resalta); tamaño (página entera, al ancho, más grande) y colores invertidos para leer de noche. Recuerda la página en todos tus dispositivos.","Subrayar en los PDF llega en la próxima entrega."]],
   ["2.38",["⚡ Más rápida con muchos libros: la biblioteca pone las portadas a medida que bajas, en vez de todas a la vez, y Notas abre y busca varias veces más deprisa aunque tengas miles de subrayados.","🧹 Limpiar la biblioteca (en Ajustes y en «Ordenar y ver»): libros repetidos, libros sin portada (busca las portadas en Open Library y Apple Books y pones solo las que marques), autores escritos de varias maneras para unirlos en una, y libros sin archivo en este dispositivo agrupados por carpeta."]],
   ["2.37",["📱 Con el iPhone en horizontal, el texto ocupa todo el ancho de la pantalla: ya no quedan grandes huecos a los lados y caben más palabras en cada página."]],
   ["2.36.2",["🛟 Si al publicar una versión nueva algún archivo llega vacío, la app no se instala a medias: sigue con la versión anterior y vuelve a intentarlo."]],
