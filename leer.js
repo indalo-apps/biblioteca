@@ -10,7 +10,7 @@ const etiquetaPos=(cap,off)=>etiquetaDe(L,cap,off);
 // página aproximada y resto de lectura de un libro cualquiera (no solo el abierto)
 const CUMS=new WeakMap();
 function cumMeta(m){if(m.cum&&m.cum.length===m.nCap)return m.cum;let c=CUMS.get(m);if(!c){c=cumDe(m);CUMS.set(m,c)}return c}
-const pagDeMeta=(m,cap,off)=>Math.floor(((cumMeta(m)[cap]||0)+(off||0))/(m.cpp||1500))+1;
+const pagDeMeta=(m,cap,off)=>m&&m.tipo==="pdf"?(+cap||0)+1:Math.floor(((cumMeta(m)[cap]||0)+(off||0))/(m.cpp||1500))+1;
 const restoLibro=m=>Math.max(0,(m.total||0)-((cumMeta(m)[(m.pos||{}).cap||0]||0)+((m.pos||{}).off||0)));
 /* Ritmo de lectura: caracteres por segundo medidos al pasar página (solo pasos seguidos de 4 a 150 s, sin saltos).
    Mientras no hay 4 minutos medidos se usa un ritmo medio de unas 180 palabras por minuto. */

@@ -989,3 +989,23 @@ a.btn{color:var(--fg);text-decoration:none}
 .vp-ck input{width:24px;height:24px;flex:none;accent-color:var(--ac)}
 .lib-pdf{position:absolute;left:4px;top:4px;background:rgba(20,20,22,.78);color:#fff;font:700 10.5px/1 system-ui,sans-serif;letter-spacing:.04em;padding:3px 5px;border-radius:4px;pointer-events:none}
 #estante.lista .lib-pdf{font-size:9px;padding:2px 3px;left:2px;top:2px}
+/* 3.1 · subrayar en PDF */
+#vp-sub{position:absolute;inset:0;pointer-events:none;z-index:1}
+#vp-sub i{position:absolute;border-radius:2px}
+#vp-sub i.fon{mix-blend-mode:multiply}
+#vp-sub i.lin{border-bottom:2.5px solid;border-radius:0}
+#vp-sub i.bor{background:repeating-linear-gradient(45deg,rgba(120,120,120,.35) 0 4px,transparent 4px 8px);outline:1px dashed rgba(90,90,90,.7)}
+#vp-sub i.flash{outline:2px solid #e07a00;outline-offset:1px}
+#visor-pdf.noche #vp-sub i.fon{mix-blend-mode:normal;opacity:.6}
+#vp-marcas{z-index:2}
+#vp-colores{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 57px);z-index:6;display:flex;flex-wrap:wrap;align-items:stretch;gap:.3rem;padding:.4rem max(.5rem,env(safe-area-inset-right)) .4rem max(.5rem,env(safe-area-inset-left));background:var(--bg);border-top:1px solid color-mix(in srgb,var(--fg) 13%,transparent)}
+#vp-colores[hidden]{display:none}
+#vp-colores .col{color:var(--fg);flex:1 1 52px}
+#vp-colores .col[aria-checked=true]{border-color:var(--fg);background:color-mix(in srgb,var(--fg) 10%,var(--bg))}
+#vp-colores .vp-listo{flex:1 1 70px;min-height:58px}
+@media(min-width:760px){#vp-colores{left:50%;right:auto;transform:translateX(-50%);border:1px solid color-mix(in srgb,var(--fg) 13%,transparent);border-radius:16px;bottom:calc(env(safe-area-inset-bottom) + 66px);flex-wrap:nowrap;width:min(720px,94vw)}}
+#visor-pdf.marcando #vp-z{padding-bottom:calc(env(safe-area-inset-bottom) + 190px)}
+@media(min-width:760px){#visor-pdf.marcando #vp-z{padding-bottom:150px}}
+.vp-cita{margin:0 0 .8rem;padding:.6rem .8rem;border-left:3px solid var(--line);font-size:.98rem;line-height:1.45}
+.vp-cita small{display:block;color:var(--mut);margin-top:.3rem}
+.vp-si{text-align:left}

@@ -22,7 +22,7 @@ function modelo(libro,marcas,o){
     return c;
   };
   // ubic: dónde está la cita. Agrupando por tipo, el apartado (la cabecera no lo dice); con «ubicación», además el % del libro
-  const item=(m,t)=>{const p=pct(m);let ubic=o.agrupar==="colores"&&t?t.label:"";if(o.ubicacion&&p!=null)ubic=(ubic?ubic+" · ":"")+p+" %";
+  const item=(m,t)=>{const p=pct(m);let ubic=o.agrupar==="colores"&&t?t.label:"";if(o.ubicacion&&libro.tipo==="pdf")ubic=(ubic?ubic+" · ":"")+"pág. "+((+m.cap||0)+1);else if(o.ubicacion&&p!=null)ubic=(ubic?ubic+" · ":"")+p+" %";
     return {id:m.id,incl:vale(m),marcado:m.incluir!==false,tipoFuera:exc.has(m.color),texto:m.textoRes||m.texto,retocado:!!m.textoRes,nota:o.notas?(m.nota||""):"",color:m.color,etiqueta:etiquetas?etiquetaDe(m.color):"",donde:t?t.label:"",ubic}};
   const secciones=[];
   if(o.agrupar==="colores"){
