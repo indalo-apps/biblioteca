@@ -150,9 +150,9 @@ function abrirAjustes(){
     <p class="hint">Autor: Carlos Moreno Otto.<br>© 2026 Carlos Moreno Otto. Todos los derechos reservados. Uso personal y educativo gratuito.</p>
     <div class="fila"><a class="btn" href="https://github.com/indalo-apps/biblioteca/issues" target="_blank" rel="noopener"><span data-i="sobre"></span>Contacto y sugerencias</a><button class="btn" data-x="privacidad"><span data-i="candado"></span>Privacidad</button></div>
     <h3>Fuentes</h3>
-    <p class="hint">Letra Literata: de TypeTogether para Google Fonts, licencia SIL Open Font License 1.1 (va dentro de la app, solo con las letras latinas).</p><p class="hint">Libros en PDF: PDF.js 6.5 de Mozilla (licencia Apache 2.0), con sus letras estándar (Foxit y Liberation) y sus descodificadores de imágenes (OpenJPEG, JBIG2 y qcms), cada uno con su licencia en la carpeta pdfjs. Se carga solo al usar un PDF.</p><p class="hint">«PDF con tus subrayados»: pdf-lib 1.17 de Andrew Dillon (licencia MIT, en la carpeta pdflib). Se carga solo al usarlo.</p><p class="hint">Lectura de archivos .zip: JSZip 3.10 (licencia MIT). Los libros son tuyos: la app no incluye ni descarga ninguno. El botón de diccionario abre el <i>Diccionario de la lengua española</i> de la RAE (dle.rae.es), o Wiktionary en libros de otros idiomas. Las definiciones en inglés de Vocabulario vienen de Free Dictionary API (dictionaryapi.dev, licencia CC BY-SA 3.0, textos de Wiktionary); los enlaces de traducción llevan a WordReference. La búsqueda de Datos del libro usa los datos y las portadas de <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a> (Internet Archive) y, para las portadas que le faltan, las de Apple Books (buscador público de Apple; las portadas son de sus editoriales).</p>
+    <p class="hint">Letra Literata: de TypeTogether para Google Fonts, licencia SIL Open Font License 1.1 (va dentro de la app, solo con las letras latinas).</p><p class="hint">Libros en PDF: PDF.js 6.5 de Mozilla (licencia Apache 2.0), con sus letras estándar (Foxit y Liberation) y sus descodificadores de imágenes (OpenJPEG, JBIG2 y qcms), cada uno con su licencia en la carpeta pdfjs. Se carga solo al usar un PDF.</p><p class="hint">«PDF con tus subrayados» y los cómics CBZ (se pasan a PDF al abrirlos): pdf-lib 1.17 de Andrew Dillon (licencia MIT, en la carpeta pdflib). Se carga solo al usarlo.</p><p class="hint">Lectura de archivos .zip: JSZip 3.10 (licencia MIT). Los libros son tuyos: la app no incluye ni descarga ninguno. El botón de diccionario abre el <i>Diccionario de la lengua española</i> de la RAE (dle.rae.es), o Wiktionary en libros de otros idiomas. Las definiciones en inglés de Vocabulario vienen de Free Dictionary API (dictionaryapi.dev, licencia CC BY-SA 3.0, textos de Wiktionary); los enlaces de traducción llevan a WordReference. La búsqueda de Datos del libro usa los datos y las portadas de <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a> (Internet Archive) y, para las portadas que le faltan, las de Apple Books (buscador público de Apple; las portadas son de sus editoriales).</p>
     <h3>Aviso</h3>
-    <p class="hint">Esta app es una ayuda de lectura y puede contener errores. Si vas a citar un texto, comprueba la cita en el libro original. Solo abre EPUB sin protección (sin DRM).</p>
+    <p class="hint">Esta app es una ayuda de lectura y puede contener errores. Si vas a citar un texto, comprueba la cita en el libro original. Abre libros EPUB sin protección (sin DRM), PDF, texto (TXT y Markdown) y cómics CBZ.</p>
     <h3>Versión</h3>
     <div class="fila"><button class="btn" data-x="buscar"><span data-i="actualizar"></span>Buscar actualizaciones</button><button class="btn" data-x="novedades">Ver novedades</button></div><p class="hint" id="a-act" role="status">Se actualiza sola cuando hay una versión nueva.</p>
     ${typeof diagAjustesHTML==="function"?diagAjustesHTML():""}`),
@@ -184,7 +184,7 @@ function abrirAjustes(){
 async function datosCopia(){
   const libros=(await DB.todos("libros")).map(m=>({id:m.id,titulo:m.titulo,autor:m.autor,idioma:m.idioma||"",archivo:m.archivo||"",
     tam:m.tam||0,nCap:m.nCap||0,longs:m.longs||[],total:m.total||0,toc:tocCorto(m.toc),autorOrden:m.autorOrden||"",editorial:m.editorial||"",anio:m.anio||0,serie:m.serie||"",serieN:m.serieN||0,
-    pos:m.pos,prog:m.prog,resumen:m.resumen,ultimo:m.ultimo,...(m.alta?{alta:m.alta}:{}),marcadores:m.marcadores||[],colecciones:m.colecciones||[],paraLeer:!!m.paraLeer,terminado:m.terminado||0,estT:m.estT||0,abierto:!!m.abierto,anadido:m.anadido||0,tiempo:m.tiempo||0,posD:m.posD||"",posN:m.posN||"",...ubicDe(m),ed:m.ed||null,cua:m.cua||null}));
+    pos:m.pos,prog:m.prog,resumen:m.resumen,ultimo:m.ultimo,...(m.alta?{alta:m.alta}:{}),marcadores:m.marcadores||[],colecciones:m.colecciones||[],paraLeer:!!m.paraLeer,terminado:m.terminado||0,estT:m.estT||0,abierto:!!m.abierto,anadido:m.anadido||0,tiempo:m.tiempo||0,posD:m.posD||"",posN:m.posN||"",...ubicDe(m),ed:m.ed||null,cua:m.cua||null,...(m.tipo==="pdf"?{tipo:"pdf",nPag:m.nPag||0}:{}),...(m.fmt?{fmt:m.fmt}:{})}));
   return {app:"biblioteca",version:5,fecha:new Date().toISOString(),libros,marcas:await DB.todos("marcas"),borradas:store.get("bib.borradas",{}),quitados:store.get("bib.quitados",{}),fuera:store.get("bib.fuera",{}),
     colecciones:store.get("bib.colecciones",[]),colFuera:store.get("bib.col-fuera",{}),colAlta:store.get("bib.col-alta",{}),vistas:vistasTodas(),lectura:store.get("bib.lectura",{}),objetivo:store.get("bib.objetivo",null),ritmo:store.get("bib.ritmo",null),subrayado:PREF.lector.sub,
     vocab:store.get("bib.vocab",[]),vocabBorr:store.get("bib.vocab-borr",{}),cita:store.get("bib.cita",null),letra:typeof letraParaCopia==="function"?letraParaCopia():null,copiaCarp:store.get("bib.copia-carp",0)};
@@ -195,7 +195,7 @@ async function exportarCopia(completa){
     abrirHoja("Preparando la copia",`<p>Juntando ${j.libros.length} libro${j.libros.length===1?"":"s"} y sus subrayados…</p>`,null);
     try{
       const z=new JSZip();z.file("biblioteca.json",JSON.stringify(j));
-      for(const l of j.libros){const b=await DB.get("archivos",l.id);if(b)z.file("libros/"+l.id+(l.tipo==="pdf"?".pdf":".epub"),b)}
+      for(const l of j.libros){const b=await DB.get("archivos",l.id);if(b)z.file("libros/"+l.id+(l.fmt&&/^(txt|md|cbz)$/.test(l.fmt)?"."+l.fmt:l.tipo==="pdf"?".pdf":".epub"),b)}
       const blob=await z.generateAsync({type:"blob",mimeType:"application/zip",compression:"STORE"});
       cerrarHoja(true);ok=await entregar(blob,"Biblioteca copia completa "+f+".zip");
     }catch(e){cerrarHoja(true);toast("No se ha podido hacer la copia");return}
@@ -314,8 +314,8 @@ async function importarCopia(f){
       try{j=JSON.parse(await z.file(rj).async("string"))}catch(e){throw new Error(NOCOPIA)}
       if(!j||j.app!=="biblioteca")throw new Error(NOCOPIA);
       const ya=new Set((await DB.todos("libros")).map(l=>l.id));
-      for(const ruta of rutas.filter(r=>r.startsWith(pre+"libros/")&&/\.(epub|pdf)$/i.test(r)&&!r.slice(pre.length+7).includes("/"))){
-        const id=ruta.slice(pre.length+7).replace(/\.(epub|pdf)$/i,"");if(ya.has(id))continue;
+      for(const ruta of rutas.filter(r=>r.startsWith(pre+"libros/")&&/\.(epub|pdf|txt|md|cbz)$/i.test(r)&&!r.slice(pre.length+7).includes("/"))){
+        const id=ruta.slice(pre.length+7).replace(/\.(epub|pdf|txt|md|cbz)$/i,"");if(ya.has(id))continue;
         const l=(j.libros||[]).find(x=>x.id===id),b=await z.file(ruta).async("blob");
         if(await anadirLibro(new File([b],((l&&l.titulo)||id)+".epub",{type:"application/epub+zip"}),{silencio:true}))nl++;
       }

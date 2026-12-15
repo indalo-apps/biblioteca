@@ -41,7 +41,7 @@ async function carpListar(){
     for await(const [nombre,hh] of dir.entries()){
       if(nombre.startsWith(".")||nombre.startsWith("~$"))continue;
       if(hh.kind==="directory"){if(nombre!==CARP_SUB&&nombre!=="_escaneados originales")await anda(hh,ruta.concat(nombre),n+1);continue}   // 3.2: los originales que deja pdf_con_texto
-      const tipo=/\.epub$/i.test(nombre)?"epub":/\.pdf$/i.test(nombre)?"pdf":"";if(!tipo)continue;
+      const tipo=/\.epub$/i.test(nombre)?"epub":/\.pdf$/i.test(nombre)?"pdf":/\.cbz$/i.test(nombre)?"cbz":/\.(txt|md|markdown)$/i.test(nombre)?"txt":"";if(!tipo)continue;
       let f=null;try{f=await hh.getFile()}catch(e){}
       out.push({ruta,nombre,tipo,h:hh,tam:f?f.size:0,fm:f?f.lastModified:0});
     }
@@ -51,6 +51,10 @@ async function carpListar(){
   CARP.lista=out;CARP.listaT=Date.now();
   return out;
 }
+// «12 libros EPUB, 3 PDF y 1 cómic» (3.4: también texto y cómics)
+function carpCuenta(l){const n=t=>l.filter(x=>x.tipo===t).length,p=[];const ne=n("epub"),np=n("pdf"),nt=n("txt"),nc=n("cbz");
+  if(ne||!l.length)p.push(`${ne} libro${ne===1?"":"s"} EPUB`);if(np)p.push(`${np} PDF`);if(nt)p.push(`${nt} de texto`);if(nc)p.push(`${nc} cómic${nc===1?"":"s"}`);
+  return p.length>1?p.slice(0,-1).join(", ")+" y "+p[p.length-1]:p[0]}
 // huellas ya calculadas: ruta|tamaño|fecha → id del libro (así no se vuelve a leer un archivo que no ha cambiado)
 const carpClave=x=>x.ruta.concat(x.nombre).join("/")+"|"+x.tam+"|"+x.fm;
 const carpIdx=()=>store.get("bib.carp-idx",{});
@@ -173,8 +177,7 @@ function carpAjustesHTML(){
     <ul class="hint carp-l"><li>une sola a su libro cada archivo que te falte aquí, con sus subrayados;</li><li>te deja ver lo que hay en la carpeta y añadir libros desde ahí;</li><li>guarda en <b>${CARP_SUB}</b>, dentro de la carpeta, un resumen legible (.md) y una copia (.json) de los subrayados de cada libro, y los pone al día sola.</li></ul>
     <button class="btn block" data-carp="conectar"><span data-i="carpeta"></span>Conectar la carpeta</button>`;
   const ok=CARP.permiso==="granted",u=store.get("bib.carp-ultima",0),L0=CARP.lista||[];
-  const ne=L0.filter(x=>x.tipo==="epub").length,np=L0.filter(x=>x.tipo==="pdf").length;
-  return t+`<p class="hint">Conectada: <b>${esc(CARP.nombre||"tu carpeta")}</b>${CARP.lista?` · ${ne} libro${ne===1?"":"s"} EPUB${np?` y ${np} PDF`:""}`:""}${u?` · subrayados guardados en «${CARP_SUB}» ${new Date(u).toDateString()===new Date().toDateString()?"hoy a las "+new Date(u).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"}):"el "+new Date(u).toLocaleDateString("es-ES",{day:"numeric",month:"long"})}`:""}.</p>
+  return t+`<p class="hint">Conectada: <b>${esc(CARP.nombre||"tu carpeta")}</b>${CARP.lista?` · ${carpCuenta(L0)}`:""}${u?` · subrayados guardados en «${CARP_SUB}» ${new Date(u).toDateString()===new Date().toDateString()?"hoy a las "+new Date(u).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"}):"el "+new Date(u).toLocaleDateString("es-ES",{day:"numeric",month:"long"})}`:""}.</p>
     ${ok?"":`<p class="hint">El navegador pide permiso otra vez para usar la carpeta.</p><button class="btn block primario" data-carp="permiso">Dar permiso a la carpeta</button>`}
     <div class="lista-b">${ok?`<button class="btn block" data-carp="ver">Ver los libros de la carpeta</button><button class="btn block" data-carp="escribir">Guardar ahora los subrayados en «${CARP_SUB}»</button>`:""}
     <button class="btn block" data-carp="cambiar">Elegir otra carpeta</button><button class="btn block" data-carp="quitar">Desconectar la carpeta</button></div>`;
@@ -200,18 +203,18 @@ async function carpVer(){
   const grupos=new Map();lista.forEach((x,i)=>{const k=x.ruta.join(" › ")||"(en la carpeta principal)";if(!grupos.has(k))grupos.set(k,[]);grupos.get(k).push(i)});
   const mb=n=>n>=1048576?(n/1048576).toFixed(n>=10485760?0:1).replace(".",",")+" MB":Math.max(1,Math.round(n/1024))+" KB";
   const fila=i=>{const x=lista[i],s=estado(x);
-    return `<li class="carp-f" data-n="${esc(plano(x.nombre))}"><div><b>${esc(x.nombre.replace(/\.(epub|pdf)$/i,""))}</b><div class="hint">${x.tipo.toUpperCase()} · ${mb(x.tam)}</div></div>
+    return `<li class="carp-f" data-n="${esc(plano(x.nombre))}"><div><b>${esc(x.nombre.replace(/\.(epub|pdf|txt|md|markdown|cbz)$/i,""))}</b><div class="hint">${x.tipo.toUpperCase()} · ${mb(x.tam)}</div></div>
       ${s==="esta"?`<span class="carp-e">✓ En tu biblioteca</span>`:`<button class="btn" data-cadd="${i}">${s==="ficha"?"Unir":"Añadir"}<span class="sr"> «${esc(x.nombre)}»</span></button>`}</li>`};
-  const cuerpo=lista.length?`<p class="hint">${lista.filter(x=>x.tipo==="epub").length} libros EPUB${lista.some(x=>x.tipo==="pdf")?" y "+lista.filter(x=>x.tipo==="pdf").length+" PDF":""} en «${esc(CARP.nombre)}». Toca «Añadir» para tenerlo en la biblioteca.</p>
+  const cuerpo=lista.length?`<p class="hint">${carpCuenta(lista)} en «${esc(CARP.nombre)}». Toca «Añadir» para tenerlo en la biblioteca.</p>
     <label class="lab" for="carp-q">Buscar en la carpeta</label><input type="search" id="carp-q" autocomplete="off" placeholder="Título o parte del nombre">
     ${[...grupos].map(([k,is])=>`<details class="carp-g"${grupos.size<=3?" open":""}><summary>${esc(k)} <span class="hint">(${is.length})</span></summary><ul class="carp-ul">${is.map(fila).join("")}</ul></details>`).join("")}`
-    :`<p>No hay libros EPUB ni PDF en «${esc(CARP.nombre)}».</p>`;
+    :`<p>No hay libros (EPUB, PDF, TXT, Markdown o CBZ) en «${esc(CARP.nombre)}».</p>`;
   const zona=h.querySelector("[role=status]");if(zona)zona.outerHTML=`<div id="carp-v">${cuerpo}</div>`;
   const q=h.querySelector("#carp-q");
   if(q)q.addEventListener("input",()=>{const v=plano(q.value.trim());h.querySelectorAll(".carp-g").forEach(g=>{let n=0;g.querySelectorAll(".carp-f").forEach(li=>{const si=!v||li.dataset.n.includes(v);li.hidden=!si;if(si)n++});g.hidden=!n;if(v)g.open=true})});
   h.addEventListener("click",async e=>{const b=e.target.closest("[data-cadd]");if(!b)return;const x=lista[+b.dataset.cadd];b.disabled=true;
     try{const f=await x.h.getFile();const id=await anadirLibro(new File([f],x.nombre,{type:"application/epub+zip"}),{silencio:true,fondo:true});
-      if(id){const idx2=carpIdx();idx2[carpClave(x)]=id;store.set("bib.carp-idx",idx2);b.outerHTML=`<span class="carp-e">✓ En tu biblioteca</span>`;try{await carpApuntaUbic()}catch(e){}await renderBiblio();carpCambio();toast("«"+x.nombre.replace(/\.(epub|pdf)$/i,"")+"» en tu biblioteca")}
+      if(id){const idx2=carpIdx();idx2[carpClave(x)]=id;store.set("bib.carp-idx",idx2);b.outerHTML=`<span class="carp-e">✓ En tu biblioteca</span>`;try{await carpApuntaUbic()}catch(e){}await renderBiblio();carpCambio();toast("«"+x.nombre.replace(/\.(epub|pdf|txt|md|markdown|cbz)$/i,"")+"» en tu biblioteca")}
       else{b.disabled=false;toast("No se ha podido añadir ese libro")}}
     catch(err){b.disabled=false;toast("No se ha podido leer el archivo")}});
 }

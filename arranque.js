@@ -98,8 +98,12 @@ addEventListener("focus",()=>buscarVersion());addEventListener("pageshow",()=>bu
   if(vista&&vista!==VERSION)await segCopia("actualizacion",vista);   // copia de lo de antes, antes de que la versión nueva toque nada
   store.set("bib.version",VERSION);
   setTimeout(()=>segDiaria(),3000);
-  if(typeof alAbrirApp==="function")await alAbrirApp();   // 2.21: ir directamente al último libro
+  const atajo=typeof atajoInicial==="function"?atajoInicial():null;   // 3.4: accesos directos del icono
+  if(atajo==="seguir")await atajoSeguir();
+  else if(!atajo&&typeof alAbrirApp==="function")await alAbrirApp();   // 2.21: ir directamente al último libro
   await ruta();
+  if(atajo&&atajo!=="seguir"&&!location.hash)irVista(atajo);
+  if(typeof abrirConArchivos==="function")abrirConArchivos();   // 3.4: abrir libros con doble clic en el ordenador
   migrarFichas().catch(()=>{}).then(migrarTam).catch(()=>{}).then(()=>carpInicio()).catch(()=>{}).then(migrarPortadas).then(migrarMeta).catch(()=>{}).then(migrarAutores).catch(()=>{});
   if(vista&&verCmp(VERSION,vista)>0)setTimeout(()=>verNovedades(vista),600);
   buscarVersion();

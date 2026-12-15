@@ -1063,3 +1063,53 @@ a.btn{color:var(--fg);text-decoration:none}
 .vt-ver:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 #visor-pdf.vp-texto.marcando #vp-z{touch-action:none}
 #visor-pdf.vp-texto #vp-pie{background:var(--lbg);color:var(--lmut)}
+/* ===== 3.4: Inicio y aspecto ===== */
+/* «Seguir leyendo»: tarjetas anchas, como en Libros */
+.fila-sl{align-items:stretch;gap:.9rem}
+.ini-sl{flex:none;width:min(86vw,26rem);scroll-snap-align:start;display:flex;gap:1rem;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:.9rem;align-items:stretch}
+.fila-sl .ini-sl:only-child{width:min(100%,34rem)}
+.ini-sl .lib-p{width:92px;flex:none;aspect-ratio:2/3;align-items:center}
+.ini-sl-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:.35rem}
+.ini-sl-t .ini-m{margin-top:0}
+.ini-sl-t .ini-m b{font-size:1rem}
+.ini-sl-d{margin:0;font-size:.85rem;color:var(--mut);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.ini-sl-p{display:flex;flex-direction:column;gap:.3rem;margin-top:auto}
+.ini-sl-p .barra-p{height:6px;border-radius:3px;margin:0}
+.ini-sl-p small{font-size:.8rem;color:var(--mut);font-weight:600}
+.ini-sl-b{align-self:flex-start;min-height:40px;padding:0 1.1em;border-radius:20px}
+@media(min-width:900px){.ini-sl{width:26rem}.ini-sl .lib-p{width:104px}}
+/* Objetivos en el iPhone: una tarjeta debajo de otra, sin cortar las frases */
+@media(max-width:699px){
+  .obj{grid-template-columns:1fr;gap:.6rem}
+  .obj-c{padding:.8rem 1rem;gap:.9rem}
+  .obj-ring{width:72px;height:72px}
+  .obj-c small.sin-racha{display:block}
+  .obj-c.vert{gap:.5rem}
+  .obj-c.vert .obj-lt p{margin:0}
+  .obj-c.vert .obj-l{display:flex;gap:.3rem}
+  .obj-c.vert .obj-l img,.obj-c.vert .obj-l i{width:26px}
+}
+/* «Nuevo»: discreto (un punto y la palabra), sin competir con el título */
+.nuevo{display:inline-flex;align-items:center;gap:.35em;background:none!important;color:var(--ac)!important;font-size:.76rem;font-weight:700;letter-spacing:0;padding:0;border-radius:0}
+.nuevo::before{content:"";width:.5em;height:.5em;border-radius:50%;background:currentColor;flex:none}
+/* Pestañas que no caben: se desvanecen por el lado que sigue (hay más si se desliza) */
+.chips.corta{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 2.6rem),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 2.6rem),transparent)}
+.chips.corta-i{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 2.6rem),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 2.6rem),transparent)}
+.chips.corta.corta-i{-webkit-mask-image:linear-gradient(to right,transparent,#000 2.6rem,#000 calc(100% - 2.6rem),transparent);mask-image:linear-gradient(to right,transparent,#000 2.6rem,#000 calc(100% - 2.6rem),transparent)}
+/* «La última vez…» */
+.ultvez{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 3.2rem);z-index:7;width:min(94vw,32rem);max-height:calc(100% - 7rem);overflow:auto;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:20px;box-shadow:0 10px 34px rgba(0,0,0,.28);touch-action:pan-y;-webkit-user-select:text;user-select:text}
+.uv-c{padding:.8rem 1rem 1rem}
+.uv-h{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.uv-h h2{margin:0;font:700 1.15rem/1.2 "New York",ui-serif,Georgia,serif}
+.uv-h h2 small{font:600 .85rem/1 system-ui,-apple-system,sans-serif;color:var(--mut)}
+.uv-h .btn{border:0;background:none;margin-right:-.5rem}
+.uv-d{margin:.1rem 0 .5rem;color:var(--mut);font-size:.85rem;font-weight:600}
+.uv-x{margin:0 0 .6rem;font:400 1rem/1.5 ui-serif,Georgia,serif;border-left:3px solid var(--line);padding-left:.75rem;color:var(--fg)}
+.uv-s{margin:.6rem 0 .3rem;font-size:.85rem;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.uv-l{list-style:none;margin:0 0 .6rem;padding:0;display:flex;flex-direction:column;gap:.25rem}
+.uv-l .fila-m{display:flex;flex-direction:column;align-items:flex-start;gap:.2rem;text-align:left;width:100%}
+.uv-l small{color:var(--mut);font-size:.78rem}
+.uv-b{display:flex;gap:.5rem;flex-wrap:wrap}
+.uv-b .btn.primario{flex:1}
+@media(prefers-reduced-motion:no-preference){.ultvez{animation:uvSube .22s ease-out}@keyframes uvSube{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}}
+.lib-pdf[data-f]::after{content:attr(data-f)}

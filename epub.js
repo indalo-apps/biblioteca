@@ -116,12 +116,12 @@ function leerMeta(opf){
 }
 // Solo los datos del libro, sin leer los capítulos (para completar libros añadidos antes de la 2.6)
 async function soloMeta(datos){
-  const Z=new Zip(await JSZip.loadAsync(datos));
+  const Z=new Zip(await (typeof zipDe==="function"?zipDe(datos):JSZip.loadAsync(datos)));
   const cont=xml(await Z.texto("META-INF/container.xml"));if(!cont)return null;
   const opf=xml(await Z.texto(at(hijos(cont,"rootfile")[0],"full-path")));return opf?leerMeta(opf):null;
 }
 async function abrir(datos){
-  const JS=await JSZip.loadAsync(datos);const Z=new Zip(JS);
+  const JS=await (typeof zipDe==="function"?zipDe(datos):JSZip.loadAsync(datos));const Z=new Zip(JS);
   const cont=xml(await Z.texto("META-INF/container.xml"));
   if(!cont)throw new Error("Este archivo no es un libro EPUB.");
   const rf=hijos(cont,"rootfile")[0];const opfRuta=at(rf,"full-path");
