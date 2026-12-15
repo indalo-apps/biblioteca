@@ -71,7 +71,12 @@ function alPagina(p){
   const imp=impresaDe(p.cap,p.off);
   $("#lt-run-bot").textContent=sobrio?(imp||String(pg)):`${imp?"Pág. "+imp:pg+" de "+tot} · ${pct} %${quedan?" · "+quedan:""}`;
   $("#lt-titulo").textContent=L.titulo;
-  if(!PROG.mov){const r=$("#lt-prog");r.value=fin?1000:Math.round(1000*(L.cum[p.cap]+p.off)/Math.max(1,L.total));r.setAttribute("aria-valuetext",`Página ${pg} de ${tot}, ${pct} %, ${lab}${tLib?`, quedan unos ${tLib} para acabar el libro`:""}`);$("#lt-prog-t").textContent=$("#lector").classList.contains("fija")?`${imp?"Página "+imp+" de la edición impresa":"Página "+pg+" de "+tot} · ${quedan}${tLib?" · libro: "+tLib:""}`:pct+" %"+(tLib?" · "+tLib:"")}
+  if(!PROG.mov){const r=$("#lt-prog");r.value=fin?1000:Math.round(1000*(L.cum[p.cap]+p.off)/Math.max(1,L.total));r.setAttribute("aria-valuetext",`Página ${pg} de ${tot}, ${pct} %, ${lab}${tLib?`, quedan unos ${tLib} para acabar el libro`:""}`);
+    // 3.5: barra por capítulos (nombre y número del capítulo arriba; lo que queda del capítulo y del libro abajo)
+    $("#lt-prog-t").textContent=$("#lector").classList.contains("fija")?`${imp?"Página "+imp+" de la edición impresa":"Página "+pg+" de "+tot}${tLib?" · libro: "+tLib:""}`:`${pct} % del libro${tLib?" · "+tLib:""}`;
+    const ce=innerWidth<520,qc=fin?"Fin del libro":q>1?`Quedan ${q}${ce?"":" páginas"} en el capítulo`:q===1?`Queda 1${ce?"":" página"} en el capítulo`:ce?"Última del capítulo":"Última página del capítulo";
+    $("#lt-cap-q").textContent=qc+(tCap&&!fin?` · ${tCap}`:"");
+    pintaCapBarra(p.cap,p.off)}
   pintaCinta();pintaMapa();pintaCapNav();
   anuncia(`Página ${pg} de ${tot}. ${lab}`);
   if(fin&&!L.terminado&&Date.now()-ultSalto>1500){L.terminado=Date.now();L.paraLeer=false;L.estT=L.terminado;{const idF=L.id;setTimeout(()=>ofreceCierre(idF,"Has terminado el libro. Ahora está en «Terminados»."),900)}}
@@ -83,9 +88,14 @@ function posDeValor(v){
   for(let i=0;i<L.nCap;i++){if(L.cum[i]<=g&&(L.longs[i]>0||c===0))c=i}
   return {cap:c,off:Math.max(0,Math.min(L.longs[c],Math.round(g-L.cum[c])))};
 }
-$("#lt-prog").addEventListener("input",e=>{if(!L)return;PROG.mov=true;const v=+e.target.value,p=posDeValor(v),lab=etiquetaPos(p.cap,p.off);
-  $("#lt-prog-t").textContent=$("#lector").classList.contains("fija")?`Página ${Math.min(pagTotal(),pagDe(p.cap,p.off))} de ${pagTotal()}`:Math.round(v/10)+" %";$("#lt-titulo").textContent=lab;e.target.setAttribute("aria-valuetext",`${Math.round(v/10)} %, ${lab}`)});
-$("#lt-prog").addEventListener("change",async e=>{if(!L)return;const p=posDeValor(+e.target.value);PROG.mov=false;await irA(p.cap,p.off)});
+$("#lt-prog").addEventListener("input",e=>{if(!L)return;PROG.mov=true;const v=+e.target.value,p=posDeValor(v),lab=etiquetaPos(p.cap,p.off),pg=Math.min(pagTotal(),pagDe(p.cap,p.off));
+  $("#lt-prog-t").textContent=$("#lector").classList.contains("fija")?`Página ${pg} de ${pagTotal()}`:Math.round(v/10)+" % del libro";$("#lt-titulo").textContent=lab;e.target.setAttribute("aria-valuetext",`${Math.round(v/10)} %, ${lab}`);
+  pintaCapBarra(p.cap,p.off);
+  // 3.5: globo encima del dedo con el capítulo y la página
+  const g=$("#lt-globo"),c=capActual(p.cap,p.off);g.textContent=(c&&c.label?corto(c.label,40)+" · ":"")+"pág. "+pg;g.hidden=false;
+  const w=e.target.getBoundingClientRect().width,x=Math.max(0,Math.min(w,w*v/1000));g.style.left=x+"px"});
+$("#lt-prog").addEventListener("change",async e=>{if(!L)return;const p=posDeValor(+e.target.value);PROG.mov=false;$("#lt-globo").hidden=true;await irA(p.cap,p.off)});
+["pointerup","pointercancel","blur"].forEach(n=>$("#lt-prog").addEventListener(n,()=>{setTimeout(()=>{if(!PROG.mov)$("#lt-globo").hidden=true},50)}));
 /* ---- saltos con vuelta: índice, búsqueda, marcapáginas, enlaces, deslizador ---- */
 let VOLVER=null;
 function setVolver(){if(!lector||lector.cap<0)return;VOLVER={cap:lector.cap,off:lector.offActual()};$("#lt-volver").hidden=false}
@@ -100,16 +110,35 @@ async function volver(){const v=VOLVER;quitaVolver();if(!v)return;await irA(v.ca
 $("#lt-volver").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;if(b.dataset.a==="volver")volver();else quitaVolver()});
 /* ---- marcapáginas ---- */
 function marcaAqui(){if(!L||!lector||lector.cap<0||!lector.tok)return null;return (L.marcadores||[]).find(x=>x.cap===lector.cap&&lector.paginaDe(x.off)===lector.pag)||null}
-/* Mapa en la barra de abajo (2.14): rayitas sobre el deslizador donde hay subrayados; más altas donde hay más */
+/* Mapa en la barra de abajo (2.14): rayitas sobre el deslizador donde hay subrayados; más altas donde hay más.
+   3.5: cada rayita lleva el color de sus subrayados (el que más hay en ese trozo; «Subrayado» en su color de línea) */
 function pintaMapa(){
   const el=$("#lt-mapa");if(!el||!L||!L.cum)return;
   const ms=[];MARC.forEach(l=>l.forEach(m=>ms.push(m)));
-  const k=ms.length+":"+ms.reduce((a,m)=>a+m.cap*7919+m.ini,0)+":"+L.total;if(el._k===k)return;el._k=k;
-  const N=90,b=new Array(N).fill(0),tot=Math.max(1,L.total);
-  ms.forEach(m=>{b[Math.min(N-1,Math.floor(N*((L.cum[m.cap]||0)+m.ini)/tot))]++});
-  const mx=Math.max(1,...b);
-  el.innerHTML=b.map((n,i)=>n?`<i style="left:${(100*(i+.5)/N).toFixed(2)}%;height:${Math.round(35+65*n/mx)}%"></i>`:"").join("");
+  const k=ms.length+":"+ms.reduce((a,m)=>a+m.cap*7919+m.ini+(m.color||"").length,0)+":"+ms.map(m=>m.color).join("").length+":"+L.total;if(el._k===k)return;el._k=k;
+  const N=120,b=new Array(N).fill(0),cs=new Array(N).fill(null).map(()=>({})),tot=Math.max(1,L.total);
+  ms.forEach(m=>{const i=Math.min(N-1,Math.floor(N*((L.cum[m.cap]||0)+m.ini)/tot));b[i]++;cs[i][m.color]=(cs[i][m.color]||0)+1});
+  const mx=Math.max(1,...b),col=i=>{const c=Object.entries(cs[i]).sort((a,b)=>b[1]-a[1])[0];if(!c)return "";try{return colorInfo(c[0]).css}catch(e){return ""}};
+  el.innerHTML=b.map((n,i)=>n?`<i style="left:${(100*(i+.5)/N).toFixed(2)}%;height:${Math.round(45+55*n/mx)}%;--c:${col(i)}"></i>`:"").join("");
   el.hidden=!ms.length;
+}
+/* 3.5: la barra partida por capítulos (los de capitulosNav, los mismos de las flechas « »), cada trozo tan largo como su
+   capítulo y relleno hasta donde vas; arriba el nombre del capítulo y «Capítulo N de M» */
+function capActual(cap,off){const l=capitulosNav();let i=-1;for(let k=0;k<l.length;k++){if(antesDe(l[k],cap,off))i=k;else break}return i>=0?{...l[i],i,n:l.length}:null}
+function pintaCapBarra(cap,off){
+  const el=$("#lt-segs");if(!el||!L||!L.cum)return;
+  const l=capitulosNav(),tot=Math.max(1,L.total),abs=(L.cum[cap]||0)+off;
+  const ini=l.map(c=>(L.cum[c.cap]||0)+c.off);
+  const k=L.id+":"+l.length+":"+tot;
+  if(el._k!==k){el._k=k;
+    const muchos=l.length>160||l.length<2;
+    el.classList.toggle("una",muchos);el.style.setProperty("--hueco",l.length>90?"1px":l.length>40?"2px":"3px");
+    el.innerHTML=muchos?`<span style="flex:1"><i></i></span>`:l.map((c,i)=>{const fin=i+1<ini.length?ini[i+1]:tot,w=Math.max(.0001,(fin-ini[i])/tot);return `<span style="flex:${w.toFixed(5)}"><i></i></span>`}).join("");
+    el._ini=muchos?[0]:ini;el._fin=muchos?[tot]:ini.map((x,i)=>i+1<ini.length?ini[i+1]:tot)}
+  const sp=el.children;for(let i=0;i<sp.length;i++){const a=el._ini[i],b=el._fin[i],f=b>a?Math.max(0,Math.min(1,(abs-a)/(b-a))):(abs>=b?1:0);sp[i].firstChild.style.width=(f*100).toFixed(2)+"%";sp[i].classList.toggle("aqui",abs>=a&&abs<b)}
+  const c=capActual(cap,off);
+  $("#lt-cap-n").textContent=c&&c.label?c.label:etiquetaPos(cap,off);
+  $("#lt-cap-i").textContent=c&&l.length>=2?`Capítulo ${c.i+1} de ${l.length}`:"";
 }
 function pintaCinta(){const m=!!marcaAqui();$("#lt-cinta").hidden=!m;$("#lt-top [data-a=marcador]").setAttribute("aria-pressed",String(m))}
 /* Un marcador quitado se apunta en «bib.borradas» (como los subrayados) para que una copia de otro dispositivo no lo devuelva */
