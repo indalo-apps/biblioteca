@@ -397,7 +397,8 @@ function pintaRes(h){
     return `<li><button class="fila-m" data-k="${k}"><span class="bq-t">${a>0?"…":""}${esc(sp(t.slice(a,r.ini)))}<mark>${esc(t.slice(r.ini,r.fin))}</mark>${esc(sp(t.slice(r.fin,b)))}${b<t.length?"…":""}<small>${esc(etiquetaPos(r.cap,r.ini))}</small></span><span class="nt-p">${pagDe(r.cap,r.ini)}</span></button></li>`}).join("");
 }
 document.addEventListener("keydown",e=>{
-  if(e.target.closest&&e.target.closest("textarea,input"))return;
+  // 3.3: en una casilla o un botón de opción, Escape sí cierra la hoja (solo se queda en los campos de texto)
+  if(e.target.closest&&e.target.closest("textarea,input:not([type=checkbox]):not([type=radio]):not([type=range])"))return;
   if(e.key==="Escape"){if(!$("#sheet").hidden)cerrarHoja();else if(!$("#lector").hidden)location.hash="";return}
   if($("#lector").hidden||!$("#sheet").hidden||!lector)return;
   if(e.key==="ArrowRight"||e.key==="PageDown"||(e.key===" "&&!e.shiftKey)){e.preventDefault();lector.sig()}

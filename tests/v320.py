@@ -52,6 +52,7 @@ with sync_playwright() as p:
     pg.goto(URL); pg.wait_for_timeout(800); pg.evaluate("()=>store.set('bib.inst-oculto',1)")
     pg.set_input_files("#f-libro", PDF); espera(pg, "()=>DB.todos('libros').then(l=>l.some(x=>x.tipo==='pdf'))"); pg.wait_for_timeout(500)
     pid = pg.evaluate("()=>LIBROS.find(x=>x.tipo==='pdf').id")
+    pg.evaluate("p=>{const g=store.get('bib.pdf-recorte',{});g[p]=0;store.set('bib.pdf-recorte',g)}", pid)   # 3.3: sin recortar los márgenes (la prueba mide en la página entera)
     abre(pg, pid)
     espera(pg, "()=>VP.toc&&VP.toc.length")
     caps = pg.evaluate("()=>vpCaps().map(t=>t.pag)")
@@ -233,6 +234,7 @@ with sync_playwright() as p:
     espera(pg, """async()=>{const k=(await caches.keys()).find(x=>x.startsWith('biblioteca-pdfjs-'));if(!k)return false;const c=await caches.open(k);return (await c.keys()).length>=180}""", 60)
     ok(True, "la app pide guardar PDF.js entero en su caché")
     pid = pg.evaluate("()=>LIBROS.find(x=>x.tipo==='pdf').id")
+    pg.evaluate("p=>{const g=store.get('bib.pdf-recorte',{});g[p]=0;store.set('bib.pdf-recorte',g)}", pid)   # 3.3: sin recortar los márgenes (la prueba mide en la página entera)
     # sin conexión y con la página recargada (PDF.js no está en memoria): sale de su caché
     ctx.set_offline(True); pg.reload(); pg.wait_for_timeout(1500)
     pg.evaluate(f"()=>{{location.hash='#pdf/{pid}'}}")

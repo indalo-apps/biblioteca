@@ -43,6 +43,7 @@ with sync_playwright() as p:
     ok(m["n"] == 30, f"30 páginas ({m['n']})")
     ok(m["por"], "portada hecha con la primera página")
     pid = m["id"]
+    pg.evaluate("p=>{const g=store.get('bib.pdf-recorte',{});g[p]=0;store.set('bib.pdf-recorte',g)}", pid)   # 3.3: sin recortar los márgenes (la prueba mide en la página entera)
     pg.evaluate("()=>irVista('todo')"); pg.wait_for_timeout(500)
     ok(pg.evaluate(f"()=>!!document.querySelector('.lib[data-id=\"{pid}\"] .lib-pdf')"), "en la biblioteca lleva la marca «PDF»")
     ok("PDF" in pg.evaluate(f"()=>document.querySelector('.lib[data-id=\"{pid}\"] .lib-p').getAttribute('aria-label')"), "y el lector de pantalla dice que es un PDF")
@@ -129,10 +130,10 @@ with sync_playwright() as p:
     w1 = pg.evaluate("()=>parseFloat(document.querySelector('#vp-hoja canvas').style.width)")
     ok(w1 > w0 * 1.2, f"«+» agranda la página ({w0:.0f} → {w1:.0f} px)")
     ok(pg.evaluate("()=>{const z=document.querySelector('#vp-z');return z.scrollWidth>z.clientWidth}"), "y se puede mover con el dedo")
-    pg.click("label.vp-ck")
+    pg.click("label.vp-ck:has(#vp-noche)")
     ok(pg.evaluate("()=>document.querySelector('#visor-pdf').classList.contains('noche')"), "colores invertidos")
     axe(pg, ".sheet", "Tamaño y colores")
-    pg.click("[data-vz='0']"); pg.click("label.vp-ck"); pg.wait_for_timeout(500); pg.click(".sheet .xbtn"); pg.wait_for_timeout(200)
+    pg.click("[data-vz='0']"); pg.click("label.vp-ck:has(#vp-noche)"); pg.wait_for_timeout(500); pg.click(".sheet .xbtn"); pg.wait_for_timeout(200)
 
     print("  -- terminar y salir --")
     pg.evaluate("()=>vpIr(29)"); espera_pag(pg, 29); pg.wait_for_timeout(1200)

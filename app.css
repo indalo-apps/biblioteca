@@ -948,11 +948,11 @@ a.btn{color:var(--fg);text-decoration:none}
 
 /* 3.0 · lector de PDF (visorpdf.js) */
 #visor-pdf{position:fixed;inset:0;z-index:20;overflow:hidden;background:color-mix(in srgb,var(--bg) 82%,#7f7f7f);color:var(--fg)}
-#vp-z{position:absolute;inset:0;overflow:auto;display:flex;padding:calc(env(safe-area-inset-top) + 6px) 6px calc(env(safe-area-inset-bottom) + 6px);touch-action:pan-x pan-y pinch-zoom;outline:none;-webkit-user-select:none;user-select:none}
+#vp-z{position:absolute;inset:0;overflow:auto;display:flex;padding:calc(env(safe-area-inset-top) + 6px) 6px calc(env(safe-area-inset-bottom) + 6px);touch-action:pan-x pan-y;outline:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 @media(min-width:600px){#vp-z{padding:20px 24px}}
 #vp-hoja{position:relative;margin:auto;flex:none;display:flex;align-items:flex-start;gap:2px}
 /* 3.2: cada página es un .vp-pg con su lienzo y sus capas (lo buscado y los subrayados) */
-.vp-pg{position:relative;flex:none;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25),0 10px 30px rgba(0,0,0,.18)}
+.vp-pg{position:relative;flex:none;overflow:hidden;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25),0 10px 30px rgba(0,0,0,.18)}
 .vp-pg canvas{display:block}
 #visor-pdf.vp-cont #vp-hoja{flex-direction:column;align-items:center;gap:12px}
 #visor-pdf.vp-cont .vp-pg{box-shadow:0 1px 3px rgba(0,0,0,.22)}
@@ -1039,3 +1039,27 @@ a.btn{color:var(--fg);text-decoration:none}
 .vp-cita{margin:0 0 .8rem;padding:.6rem .8rem;border-left:3px solid var(--line);font-size:.98rem;line-height:1.45}
 .vp-cita small{display:block;color:var(--mut);margin-top:.3rem}
 .vp-si{text-align:left}
+
+/* 3.3 · márgenes recortados: las capas se desplazan lo mismo que el lienzo (pdfmas.js) */
+.vp-marcas,.vp-sub{transform:translate(calc(-1 * var(--ox,0px)),calc(-1 * var(--oy,0px)))}
+#vp-hoja{transform-origin:0 0}
+/* 3.3 · «Leer como texto» */
+#visor-pdf.vp-texto{background:var(--lbg);color:var(--lfg)}
+#visor-pdf.vp-texto #vp-z{padding-left:0;padding-right:0;display:block}
+#visor-pdf.vp-texto #vp-hoja{display:block;width:100%;margin:0}
+.vp-tx{padding:0 max(1.1rem,env(safe-area-inset-right)) 0 max(1.1rem,env(safe-area-inset-left))}
+.vt-c{max-width:38em;margin:0 auto;font-family:var(--lf);font-size:var(--fs);line-height:var(--lh);font-weight:var(--lw);text-align:var(--al);hyphens:auto;-webkit-hyphens:auto;overflow-wrap:break-word;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.vt-c p{margin:0 0 .85em}
+.vt-c p.vt-tit{font-weight:700;font-size:1.12em;line-height:1.3;text-align:left;hyphens:manual;-webkit-hyphens:manual;margin:1.1em 0 .6em}
+.vt-c span{border-radius:2px}
+.vt-c .vt-fl{outline:2px solid #e07a00;outline-offset:1px}
+.vt-c .vt-sn{outline:2.5px solid #e07a00;outline-offset:1px;background:rgba(255,170,40,.28)}
+.vt-c .vt-bor{background:repeating-linear-gradient(45deg,rgba(120,120,120,.35) 0 4px,transparent 4px 8px)}
+.vt-c .vt-vacio{color:var(--lmut);font-style:italic;text-align:left}
+.vt-pag{max-width:38em;margin:0 auto;display:flex;align-items:center;gap:.5rem;color:var(--lmut);font:500 .8rem/1 system-ui,-apple-system,sans-serif}
+.vt-pag::before,.vt-pag::after{content:"";flex:1;border-top:1px solid color-mix(in srgb,var(--lmut) 40%,transparent)}
+.vt-ver{min-height:44px;min-width:44px;border:0;background:none;color:inherit;font:inherit;padding:0 .7rem;cursor:pointer;border-radius:10px}
+.vt-ver:hover{background:color-mix(in srgb,var(--lmut) 14%,transparent);color:var(--lfg)}
+.vt-ver:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+#visor-pdf.vp-texto.marcando #vp-z{touch-action:none}
+#visor-pdf.vp-texto #vp-pie{background:var(--lbg);color:var(--lmut)}
