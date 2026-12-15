@@ -313,6 +313,7 @@ function vpScrollCont(){
 }
 function vpSeccion(i){if(!VP.toc)return "";let s="";for(const t of VP.toc)if(t.pag>=0&&t.pag<=i&&t.nivel===0)s=t.label;return s}
 function vpEstado(){
+  if(VP.asas&&VP.asas._p!==VP.pag)vpQuitaAsas();
   const i=VP.pag,n=VP.n,g=VP.vista==="dos"?vpGrupo(i):[i],ult=g[g.length-1],sec=vpSeccion(i);
   const nom=g.length>1?`Páginas ${g[0]+1} y ${ult+1} de ${n}`:`Página ${i+1} de ${n}`;
   const r=$("#vp-r");r.value=i+1;r.setAttribute("aria-valuetext",`${nom}${sec?", "+sec:""}`);
@@ -695,7 +696,7 @@ async function vpPintaSubs(i,prev){
   const el=VP.els.get(i),cont=el&&el.querySelector(".vp-sub");if(!cont)return;
   if(!VP.doc||!el.querySelector("canvas")){cont.innerHTML="";return}
   let r;try{r=await vpGeo(i)}catch(e){return}if(!r||!VP.doc)return;
-  const l=(VP.marcas.get(i)||[]).slice();let h="";
+  const l=(VP.marcas.get(i)||[]).filter(m=>!VP.oculta||m.id!==VP.oculta);let h="";
   const caja=(b,cls,st)=>`<i class="${cls}" style="left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;width:${b.w.toFixed(1)}px;height:${b.h.toFixed(1)}px;${st}"></i>`;
   for(const m of l){const c=colorInfo(m.color),fl=VP.flash===m.id?" flash":"";
     for(const b of vpCajas(r,m.ini,m.fin))h+=m.color==="linea"?caja(b,"lin"+fl,`border-bottom-color:${c.css}`):caja(b,"fon"+fl,`background:${c.fondo}`)}
@@ -716,7 +717,58 @@ async function vpSubraya(i,a,b,borrar){
   const antes=(VP.marcas.get(i)||[]).map(m=>({...m}));
   const nueva=fusionar(antes.map(m=>({...m})),VP.id,i,a,b,borrar?null:VP.color,vpSacar(r.t));
   await vpGuardaPagina(i,nueva,antes);vpPintaSubs(i);
-  toast(borrar?"Subrayado borrado":"Subrayado guardado",{label:"Deshacer",fn:async()=>{const ahora=VP.marcas.get(i)||[];await vpGuardaPagina(i,antes,ahora);vpPintaSubs(i)}});
+  toast(borrar?"Subrayado borrado":"Subrayado guardado",{label:"Deshacer",fn:async()=>{vpQuitaAsas();const ahora=VP.marcas.get(i)||[];await vpGuardaPagina(i,antes,ahora);vpPintaSubs(i)}});
+  return borrar?null:(VP.marcas.get(i)||[]).find(m=>m.color===VP.color&&m.ini<=a&&m.fin>=b)||null;
+}
+/* 3.7: el subrayado en curso, en su propia capa (los demás no se vuelven a pintar en cada movimiento del dedo) */
+function vpPrev(g,prev){
+  if(!g)return;
+  if(VP.vista==="texto"){const sec=VP.els.get(g.i);if(!sec)return;
+    if(!g.sp||!g.sp[0]||!g.sp[0].isConnected)g.sp=[...sec.querySelectorAll(".vt-c [data-o]")];
+    if(prev){let fondo="";try{fondo=prev.borrar?"rgba(220,60,60,.35)":prev.color==="linea"?"transparent":(lectorOscuro()?colorInfo(prev.color).fondoN:colorInfo(prev.color).fondo)}catch(_){}
+      sec.style.setProperty("--pc",fondo);sec.classList.toggle("pr-lin",prev.color==="linea"&&!prev.borrar);sec.classList.toggle("pr-bor",!!prev.borrar)}
+    for(const sp of g.sp){const o=+sp.dataset.o,on=!!prev&&o>=prev.ini&&o<prev.fin;if(sp.classList.contains("vt-pr")!==on)sp.classList.toggle("vt-pr",on)}
+    return}
+  const el=VP.els.get(g.i);if(!el)return;
+  let c=el.querySelector(".vp-prev");if(!c){c=document.createElement("div");c.className="vp-sub vp-prev";c.setAttribute("aria-hidden","true");el.appendChild(c)}
+  if(!prev||!g.r||!g.r.geo){c.innerHTML="";return}
+  const k=colorInfo(prev.color);let h="";
+  for(const b of vpCajas(g.r,prev.ini,prev.fin)){const st=`left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;width:${b.w.toFixed(1)}px;height:${b.h.toFixed(1)}px;`;
+    h+=prev.borrar?`<i class="bor" style="${st}"></i>`:prev.color==="linea"?`<i class="lin" style="${st}border-bottom-color:${k.css}"></i>`:`<i class="fon" style="${st}background:${k.fondo}"></i>`}
+  c.innerHTML=h;
+}
+/* 3.7: tiradores en los dos extremos del subrayado recién hecho (en la pantalla; se quitan al mover la página o tocar fuera) */
+function vpAsas(m){
+  vpQuitaAsas();const s=$("#visor-pdf");if(!s||!m)return;
+  let r0=null,r1=null;
+  if(VP.vista==="texto"){const sec=VP.els.get(m.cap);if(!sec)return;const sp=[...sec.querySelectorAll(`[data-mid="${CSS.escape(m.id)}"]`)].filter(x=>!x.classList.contains("vt-s"));
+    if(!sp.length)return;const a=[...sp[0].getClientRects()],b=[...sp[sp.length-1].getClientRects()];r0=a[0];r1=b[b.length-1]}
+  else{const el=VP.els.get(m.cap),R=vpGeoListo(m.cap);if(!R||!el)return;const c=el.getBoundingClientRect(),ox=parseFloat(el.style.getPropertyValue("--ox"))||0,oy=parseFloat(el.style.getPropertyValue("--oy"))||0;
+    const l=vpCajas(R,m.ini,m.fin);if(!l.length)return;const f=l[0],u=l[l.length-1];
+    r0={left:f.x+c.left-ox,top:f.y+c.top-oy,height:f.h};r1={right:u.x+u.w+c.left-ox,top:u.y+c.top-oy,height:u.h}}
+  if(!r0||!r1)return;
+  const box=document.createElement("div");box.className="asas fijas";let col="#f5b400";try{col=colorInfo(m.color).css||col}catch(_){}box.style.setProperty("--c",col);
+  const asa=(cual,x,y,h)=>{const b=document.createElement("button");b.type="button";b.className="asa asa-"+cual;b.tabIndex=-1;
+    b.setAttribute("aria-label",cual==="ini"?"Mover el principio del subrayado":"Mover el final del subrayado");
+    b.style.cssText=`left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;--h:${h.toFixed(1)}px`;
+    b.addEventListener("pointerdown",e=>{const mm=vpTodas().find(y=>y.id===m.id);if(mm&&VP.cogeAsa)VP.cogeAsa(e,cual,mm)});box.appendChild(b)};
+  asa("ini",r0.left,r0.top,r0.height);asa("fin",r1.right,r1.top,r1.height);
+  box._p=VP.pag;s.appendChild(box);VP.asas=box;clearTimeout(VP.asasT);VP.asasT=setTimeout(vpQuitaAsas,12000);
+}
+function vpQuitaAsas(){clearTimeout(VP.asasT);if(VP.asas){VP.asas.remove();VP.asas=null}}
+// la geometría de una página si ya está calculada (vpGeo la guarda en VP.txt)
+function vpGeoListo(i){const r=VP.txt.get(i);return r&&r.geo?r:null}
+// 3.7: cambia el principio o el final de un subrayado (tiradores); se queda con su id, color, nota y lo demás
+async function vpAjustaMarca(i,m,x,y){
+  const r=await vpTexto(i);let [a,b]=vpAjusta(r.t,x,y);if(b<=a)return null;
+  const antes=(VP.marcas.get(i)||[]).map(z=>({...z}));if(m.ini===a&&m.fin===b){vpPintaSubs(i);return m}
+  const resto=antes.filter(z=>z.id!==m.id).map(z=>({...z}));
+  const nueva=fusionar(resto,VP.id,i,a,b,m.color,vpSacar(r.t));
+  const n=nueva.find(z=>z.color===m.color&&z.ini<=a&&z.fin>=b);
+  if(n){const nota=[m.nota,n.nota].filter(Boolean).join("\n"),extra={...m};delete extra.ini;delete extra.fin;delete extra.texto;delete extra.textoRes;Object.assign(n,extra,{id:m.id,nota,mod:Date.now()})}
+  await vpGuardaPagina(i,nueva,antes);vpPintaSubs(i);
+  toast("Subrayado cambiado",{label:"Deshacer",fn:async()=>{vpQuitaAsas();const ahora=VP.marcas.get(i)||[];await vpGuardaPagina(i,antes,ahora);vpPintaSubs(i)}});
+  return n||null;
 }
 // el subrayado bajo un punto
 function vpMarcaEn(r,i,x,y){const l=VP.marcas.get(i)||[];
@@ -784,30 +836,62 @@ function vpEnlazaSub(s){
   // 3.3: en «Leer como texto» la letra se busca en las palabras del texto (vtLetra); en las páginas, en su geometría
   const tx=()=>VP.vista==="texto";
   const pagDe=e=>tx()?vtPagDe(e):vpPagDe(e);
-  const letra=(e,pg,r)=>{if(tx())return vtLetra(e,pg.i);const [x,y]=vpPunto(e,pg);return vpLetra(r,x,y)};
+  // 3.7: con el dedo, la letra se coge un poco por encima del punto de contacto (fluido.js)
+  const pto=e=>({clientX:e.clientX,clientY:dedoY(e),target:e.target,pointerType:e.pointerType});
+  const letra=(e,pg,r)=>{e=pto(e);if(tx())return vtLetra(e,pg.i);const [x,y]=vpPunto(e,pg);return vpLetra(r,x,y)};
+  let raf=0,lpN=0;
   // el pellizco (pdfmas.js) cancela lo que hubiera empezado un dedo
-  VP.cancelaGesto=()=>{clearTimeout(lp);if(auto){clearInterval(auto);auto=0}if(g){const i=g.i;g=null;VP.subrayando=false;vpPintaSubs(i)}};
+  VP.cancelaGesto=()=>{clearTimeout(lp);lpN++;ESPERA.quita();LUPA.quita();if(raf){cancelAnimationFrame(raf);raf=0}if(auto){clearInterval(auto);auto=0}
+    if(g){const x=g;g=null;VP.subrayando=false;vpPrev(x,null);if(x.asa)VP.oculta=null;vpPintaSubs(x.i)}};
   const empieza=async(e,pg)=>{if(VP.pinza)return;const r=tx()?await vpTexto(pg.i):await vpGeo(pg.i);if(!r||VP.pinza)return;const k=letra(e,pg,r);if(k<0){g=null;return}
-    g={i:pg.i,el:pg.el,pg,r,a:k,b:k,id:e.pointerId,activo:true,borrar:VP.modo==="borrar",y:e.clientY};VP.subrayando=true;try{z.setPointerCapture(e.pointerId)}catch(_){}
-    if(navigator.vibrate&&VP.modo==="off")try{navigator.vibrate(8)}catch(_){}
-    const [a,b]=vpAjusta(r.t,k,k);vpPintaSubs(pg.i,{ini:a,fin:b,color:VP.color,borrar:g.borrar})};
-  z.addEventListener("pointerdown",e=>{if(e.isPrimary===false||VP.pinza){VP.cancelaGesto();return}const pg=VP.doc&&pagDe(e);if(!pg)return;VP.supr=false;
+    g={i:pg.i,el:pg.el,pg,r,a:k,b:k,id:e.pointerId,activo:true,borrar:VP.modo==="borrar",y:e.clientY,x0:e.clientX,y0:e.clientY,color:VP.color,tipo:e.pointerType};VP.subrayando=true;try{z.setPointerCapture(e.pointerId)}catch(_){}
+    if(VP.modo==="off")vibra();
+    const [a,b]=vpAjusta(r.t,k,k);vpPrev(g,{ini:a,fin:b,color:g.color,borrar:g.borrar})};
+  // 3.7: tiradores del subrayado recién hecho: al cogerlos, el gesto sigue desde el otro extremo
+  VP.cogeAsa=async(e,cual,m)=>{
+    e.stopPropagation();e.preventDefault();vpQuitaAsas();
+    const pg={i:m.cap,el:VP.els.get(m.cap)};if(!pg.el)return;
+    const r=tx()?await vpTexto(m.cap):await vpGeo(m.cap);if(!r)return;
+    const fijo=cual==="ini"?Math.max(m.ini,m.fin-1):m.ini;
+    VP.oculta=m.id;vpPintaSubs(m.cap);
+    g={i:m.cap,el:pg.el,pg,r,a:fijo,b:cual==="ini"?m.ini:m.fin-1,id:e.pointerId,activo:true,borrar:false,y:e.clientY,x0:e.clientX,y0:e.clientY,color:m.color,asa:cual,marca:m,tipo:e.pointerType};
+    VP.subrayando=true;VP.supr=true;try{z.setPointerCapture(e.pointerId)}catch(_){}
+    vibra();const [a,b]=vpAjusta(r.t,g.a,g.b);vpPrev(g,{ini:a,fin:b,color:g.color})};
+  z.addEventListener("scroll",()=>{if(VP.asas&&!VP.subrayando)vpQuitaAsas()},{passive:true});
+  z.addEventListener("pointerdown",e=>{if(VP.asas&&!(e.target.closest&&e.target.closest(".asa")))vpQuitaAsas();
+    if(e.isPrimary===false||VP.pinza){VP.cancelaGesto();return}const pg=VP.doc&&pagDe(e);if(!pg)return;VP.supr=false;
     if(VP.modo!=="off"){e.preventDefault();VP.supr=true;empieza(e,pg);return}
-    const x0=e.clientX,y0=e.clientY;clearTimeout(lp);
-    lp=setTimeout(()=>{VP.supr=true;VP.color=PREF.lector.color||VP.color;empieza(e,pg)},480);
-    const cancela=ev=>{if(Math.hypot(ev.clientX-x0,ev.clientY-y0)>10){clearTimeout(lp);z.removeEventListener("pointermove",cancela)}};
-    z.addEventListener("pointermove",cancela);z.addEventListener("pointerup",()=>{clearTimeout(lp);z.removeEventListener("pointermove",cancela)},{once:true})},true);
+    const x0=e.clientX,y0=e.clientY;clearTimeout(lp);const n=++lpN;
+    lp=setTimeout(()=>{ESPERA.quita();VP.supr=true;VP.color=PREF.lector.color||VP.color;empieza(e,pg)},480);
+    // 3.7: mientras se mantiene, la palabra se va coloreando
+    (async()=>{let rects=null;const p=pto(e);
+      if(tx()){const x=document.elementFromPoint(p.clientX,p.clientY),sp=x&&x.closest?x.closest("[data-o]"):null;if(sp&&!sp.classList.contains("vt-s"))rects=[...sp.getClientRects()]}
+      else{const r=await vpGeo(pg.i).catch(()=>null);if(!r||n!==lpN)return;const [x,y]=vpPunto(p,pg),k=vpLetra(r,x,y);if(k<0)return;const [a,b]=vpAjusta(r.t,k,k);
+        const c=pg.el.getBoundingClientRect(),ox=parseFloat(pg.el.style.getPropertyValue("--ox"))||0,oy=parseFloat(pg.el.style.getPropertyValue("--oy"))||0;
+        rects=vpCajas(r,a,b).map(q=>({left:q.x+c.left-ox,top:q.y+c.top-oy,width:q.w,height:q.h}))}
+      if(rects&&n===lpN&&!g)ESPERA.muestra(rects,PREF.lector.color||VP.color,480)})();
+    const cancela=ev=>{if(Math.hypot(ev.clientX-x0,ev.clientY-y0)>10){clearTimeout(lp);lpN++;ESPERA.quita();z.removeEventListener("pointermove",cancela)}};
+    z.addEventListener("pointermove",cancela);z.addEventListener("pointerup",()=>{clearTimeout(lp);lpN++;ESPERA.quita();z.removeEventListener("pointermove",cancela)},{once:true})},true);
   const mueve=e=>{if(!g)return;const k=letra(e,g.pg,g.r);if(k<0)return;g.b=k;
-    const [a,b]=vpAjusta(g.r.t,g.a,g.b);vpPintaSubs(g.i,{ini:a,fin:b,color:VP.color,borrar:g.borrar})};
-  z.addEventListener("pointermove",e=>{if(!g||e.pointerId!==g.id)return;e.preventDefault();g.y=e.clientY;g.ult=e;mueve(e);
+    const [a,b]=vpAjusta(g.r.t,g.a,g.b);vpPrev(g,{ini:a,fin:b,color:g.color,borrar:g.borrar});
+    if(g.tipo==="touch"){const zl=trozoLupa(g.r.t,a,b,k);LUPA.muestra(e.clientX,e.clientY,zl.texto,zl.sel,{color:g.color,borrar:g.borrar,fuente:tx()?getComputedStyle(g.el).fontFamily:""})}};
+  // 3.7: como mucho una vez por imagen
+  z.addEventListener("pointermove",e=>{if(!g||e.pointerId!==g.id)return;e.preventDefault();g.y=e.clientY;g.ult=e;
+    if(!raf)raf=requestAnimationFrame(()=>{raf=0;if(g&&g.ult)mueve(g.ult)});
     // en la vista continua, cerca del borde de arriba o de abajo la página se mueve sola
     if((VP.vista==="cont"||tx())&&!auto){auto=setInterval(()=>{if(!g){clearInterval(auto);auto=0;return}const R=z.getBoundingClientRect(),m=60;
       const d=g.y<R.top+m?-8:g.y>R.bottom-m?8:0;if(d){z.scrollTop+=d;mueve(g.ult)}},30)}});
-  const fin=async e=>{if(!g||e.pointerId!==g.id)return;const x=g;g=null;VP.subrayando=false;if(auto){clearInterval(auto);auto=0}
-    if(e.type==="pointercancel"){vpPintaSubs(x.i);return}
+  const fin=async e=>{if(!g||e.pointerId!==g.id)return;
+    if(raf){cancelAnimationFrame(raf);raf=0;if(e.type!=="pointercancel")mueve(e)}
+    const x=g;g=null;VP.subrayando=false;if(auto){clearInterval(auto);auto=0}
+    LUPA.quita();vpPrev(x,null);
+    if(e.type==="pointercancel"){if(x.asa)VP.oculta=null;vpPintaSubs(x.i);return}
+    if(x.asa){VP.oculta=null;
+      if(Math.hypot(e.clientX-x.x0,e.clientY-x.y0)<9){vpPintaSubs(x.i);const m=vpTodas().find(y=>y.id===x.marca.id);if(m)vpHojaMarca(m);return}
+      const n=await vpAjustaMarca(x.i,x.marca,x.a,x.b);if(n)vpAsas(n);return}
     if(x.a===x.b&&VP.modo!=="off"){   // un toque en modo Subrayar: si cae en un subrayado, se abre; si no, nada
       const m=tx()?vtMarcaDe(e):(()=>{const [px,py]=vpPunto(e,x.pg);return vpMarcaEn(x.r,x.i,px,py)})();vpPintaSubs(x.i);if(m)vpHojaMarca(m);return}
-    await vpSubraya(x.i,x.a,x.b,x.borrar)};
+    const n=await vpSubraya(x.i,x.a,x.b,x.borrar);if(n&&!x.borrar)vpAsas(n)};
   z.addEventListener("pointerup",fin);z.addEventListener("pointercancel",fin);
   z.addEventListener("contextmenu",e=>{if(e.target.closest("#vp-hoja"))e.preventDefault()});
   z.addEventListener("touchmove",e=>{if(VP.subrayando&&e.cancelable)e.preventDefault()},{passive:false});

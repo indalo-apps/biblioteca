@@ -23,7 +23,9 @@ const chipCol=c=>`<span class="chip ${c.id==="linea"?"linea":""}" style="${c.id=
 const SUB_DEF={int:2,forma:"franja",esq:"redonda",grosor:1,vel:"normal",lapiz:"sub",cols:{},t:0};
 const SUB_INT=[.6,.8,1,1.2,1.45];            // intensidad: de «suave» a «fuerte»
 const SUB_GROSOR=[.07,.12,.18];               // grosor de la línea, en em
-const SUB_VEL={rapida:{largo:250,borde:[380,700]},normal:{largo:380,borde:[520,950]},pausada:{largo:600,borde:[800,1300]}};
+// 3.7: al llegar al borde se pasa de página algo antes (con la barra que se llena para verlo venir); zona del borde más ancha
+const SUB_VEL={rapida:{largo:250,borde:[320,620]},normal:{largo:380,borde:[430,820]},pausada:{largo:600,borde:[700,1150]}};
+const BORDE_Z=34;
 const SUB_ALFA={amarillo:[.55,.34],verde:[.45,.32],rosa:[.45,.32],azul:[.42,.32],borrar:[.3,.3],busca:[.4,.4]};
 function normSub(s){
   const o=Object.assign({},SUB_DEF,s&&typeof s==="object"?s:{});
@@ -168,7 +170,7 @@ class Lector{
   maqueta(){
     this.medidas();
     const c=this.cols.style;
-    const capa=this.cols.querySelector(".capa-m");if(capa)capa.innerHTML="";
+    this.cols.querySelectorAll(".capa-m,.capa-b").forEach(c=>{c.innerHTML=""});this.capaK=null;
     this.continuo=!!this.pref.continuo;
     this.view.classList.toggle("continuo",this.continuo);
     if(this.continuo){c.transition="none";c.width=this.VW+"px";c.height="auto";c.columnWidth="auto";c.columnGap="normal";c.columns="auto"}
@@ -250,6 +252,36 @@ class Lector{
   recortar(a,b){const t=this.texto();while(a<b&&/\s/.test(t[a]))a++;while(b>a&&/\s/.test(t[b-1]))b--;return [a,b]}
 
   /* ---------- posiciones ---------- */
+  /* 3.7: tiradores para alargar o acortar un subrayado recién hecho. Van en la capa de las columnas (se mueven con la página);
+     se quitan al tocar fuera, al pasar de página o a los 12 s. */
+  ponAsas(m){
+    this.quitaAsas();if(!m||m._i==null||!this.cols||this.modo==="borrar")return;
+    let r0,r1;try{const a=[...this.rangoOff(m._i,Math.min(m._f,m._i+1)).getClientRects()],b=[...this.rangoOff(Math.max(m._i,m._f-1),m._f).getClientRects()];r0=a[0];r1=b[b.length-1]}catch(_){return}
+    if(!r0||!r1)return;
+    const cb=this.cols.getBoundingClientRect(),c=document.createElement("div");c.className="asas";
+    let col="#f5b400";try{col=colorInfo(m.color).css||col}catch(_){}
+    c.style.setProperty("--c",col);
+    const asa=(cual,x,y,h)=>{const b=document.createElement("button");b.type="button";b.className="asa asa-"+cual;b.dataset.asa=cual;b.tabIndex=-1;
+      b.setAttribute("aria-label",cual==="ini"?"Mover el principio del subrayado":"Mover el final del subrayado");
+      b.style.cssText=`left:${(x-cb.left).toFixed(1)}px;top:${(y-cb.top).toFixed(1)}px;--h:${h.toFixed(1)}px`;
+      b.addEventListener("pointerdown",e=>this.cogeAsa(e,cual));c.appendChild(b)};
+    asa("ini",r0.left,r0.top,r0.height);asa("fin",r1.right,r1.top,r1.height);
+    this.cols.appendChild(c);this.asas={el:c,id:m.id,cap:this.cap,pag:this.pag};
+    clearTimeout(this.asasT);this.asasT=setTimeout(()=>this.quitaAsas(),12000);
+  }
+  quitaAsas(){clearTimeout(this.asasT);if(this.asas){this.asas.el.remove();this.asas=null}}
+  cogeAsa(e,cual){
+    e.stopPropagation();e.preventDefault();
+    const as=this.asas;if(!as||!this.tok)return;const m=this.marcas.find(x=>x.id===as.id);if(!m){this.quitaAsas();return}
+    const tokDe=off=>{let lo=0,hi=this.tok.len-1;while(lo<hi){const k=(lo+hi+1)>>1;if(this.tok.s[k]<=off)lo=k;else hi=k-1}return lo};
+    const t0=tokDe(m._i),t1=tokDe(Math.max(m._i,m._f-1));
+    this.quitaAsas();clearTimeout(this.asasT);
+    try{this.view.setPointerCapture(e.pointerId)}catch(_){}
+    this.ocultaId=m.id;
+    this.g={x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,ty:dedoY(e),t0:Date.now(),mov:true,a:cual==="ini"?t1:t0,sel:[t0,t1],id:e.pointerId,m:"sub",partes:[],
+      asa:cual,fijo:cual==="ini"?t1:t0,marca:m,color:m.color,tipo:e.pointerType};
+    vibra();this.pintar();this.actualizaSel();
+  }
   rangoOff(a,b){
     const T=this.T,f=x=>{let lo=0,hi=T.ini.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(T.ini[m]<=x)lo=m;else hi=m-1}return lo};
     const r=document.createRange(),k=f(a),k2=f(Math.max(a,b-1));
@@ -309,6 +341,7 @@ class Lector{
 
   /* ---------- páginas ---------- */
   mover(anima){
+    if(this.asas&&(this.asas.pag!==this.pag||this.asas.cap!==this.cap))this.quitaAsas();
     if(this.continuo){this.pt=null;return}
     const c=this.cols.style;
     c.transition=anima&&!matchMedia("(prefers-reduced-motion: reduce)").matches?"transform .2s ease":"none";
@@ -363,16 +396,23 @@ class Lector{
   }
   pintar(borrador){
     if(!this.T)return;
+    // 3.7: mientras el dedo arrastra solo se pinta lo nuevo, en su propia capa; los demás subrayados se quedan como están
+    if(borrador&&this.simple&&this.capaK===this.cap+":"+this.marcasK){this.pintarBorrador(borrador);return}
+    if(this.simple){this.marcasK=(this.marcasK||0);this.capaK=this.cap+":"+this.marcasK}
     const por={};COLORES.forEach(c=>{por[c.id]=[]});por.borrar=[];por.busca=[];
-    this.marcas.forEach(m=>{if(m._i!=null&&m._f>m._i)(por[m.color]||por.amarillo).push(this.rangoOff(m._i,m._f))});
-    if(borrador&&borrador.fin>borrador.ini)(borrador.borrar?por.borrar:(por[borrador.color]||por.amarillo)).push(this.rangoOff(borrador.ini,borrador.fin));
+    this.marcas.forEach(m=>{if(m._i!=null&&m._f>m._i&&(!this.ocultaId||m.id!==this.ocultaId))(por[m.color]||por.amarillo).push(this.rangoOff(m._i,m._f))});
+    if(!this.simple&&borrador&&borrador.fin>borrador.ini)(borrador.borrar?por.borrar:(por[borrador.color]||por.amarillo)).push(this.rangoOff(borrador.ini,borrador.fin));
     if(this.busca&&this.busca.cap===this.cap&&this.busca.fin>this.busca.ini)por.busca.push(this.rangoOff(this.busca.ini,this.busca.fin));
-    if(this.simple)return this.pintarSimple(por);
+    if(this.simple){this.pintarSimple(por);this.pintarBorrador(borrador);return}
     Object.keys(por).forEach(k=>{if(por[k].length)CSS.highlights.set("m-"+k,new Highlight(...por[k]));else CSS.highlights.delete("m-"+k)});
   }
-  pintarSimple(por){ // cajas de color detrás del texto, en una capa dentro del propio bloque de columnas
-    let capa=this.cols.querySelector(".capa-m");
-    if(!capa){capa=document.createElement("div");capa.className="capa-m";capa.setAttribute("aria-hidden","true");this.cols.appendChild(capa)}
+  pintarBorrador(b){
+    const por={};if(b&&b.fin>b.ini)por[b.borrar?"borrar":(COLORES.some(c=>c.id===b.color)?b.color:"amarillo")]=[this.rangoOff(b.ini,b.fin)];
+    this.pintarSimple(por,"capa-b");
+  }
+  pintarSimple(por,cl="capa-m"){ // cajas de color detrás del texto, en una capa dentro del propio bloque de columnas
+    let capa=this.cols.querySelector("."+cl);
+    if(!capa){capa=document.createElement("div");capa.className=cl;capa.setAttribute("aria-hidden","true");this.cols.appendChild(capa)}
     const b=this.cols.getBoundingClientRect(),fs=parseFloat(getComputedStyle(this.cols).fontSize)||20,pad=fs*0.14,cajas=[],sb=this.sub;
     // Una sola caja por renglón y por subrayado, como en Libros: se juntan los trozos de un mismo renglón
     // (palabras, guion de corte, cursivas…) para que no queden muescas ni zonas más oscuras donde se solapan.
@@ -427,7 +467,7 @@ class Lector{
   }
   limpiarPintura(){
     if(window.CSS&&CSS.highlights)["borrar","busca",...COLORES.map(c=>c.id)].forEach(k=>CSS.highlights.delete("m-"+k));
-    const capa=this.cols.querySelector(".capa-m");if(capa)capa.remove();
+    this.cols.querySelectorAll(".capa-m,.capa-b").forEach(c=>c.remove());this.capaK=null;
   }
   marcaEn(off){return this.marcas.find(m=>m._i!=null&&off>=m._i&&off<m._f)||null}
 
@@ -468,22 +508,30 @@ class Lector{
     try{this.view.setPointerCapture(e.pointerId)}catch(_){}
     this.vl=this.view.getBoundingClientRect().left;
     this.giros=0;
-    const g=this.g={x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,t0:Date.now(),mov:false,a:null,sel:null,id:e.pointerId,m:this.modo,partes:[],arr:false,vert:false,largo:false};
-    if(g.m!=="off"){const h=this.cercano(e.clientX,e.clientY);if(h&&h.d<110)g.a=h.i}
+    const ty=dedoY(e);
+    const g=this.g={x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,ty,t0:Date.now(),mov:false,a:null,sel:null,id:e.pointerId,m:this.modo,partes:[],arr:false,vert:false,largo:false,tipo:e.pointerType};
+    // 3.7: con los tiradores a la vista, un toque fuera de ellos solo los quita
+    if(this.asas){this.quitaAsas();g.nada=true}
+    if(g.m!=="off"){const h=this.cercano(e.clientX,ty);if(h&&h.d<110)g.a=h.i}
     else if(e.pointerType==="pen"&&this.sub.lapiz!=="dedo"){
       // Apple Pencil (2.14): arrastrar subraya (o borra) al momento, sin mantener ni entrar en el modo; un toque sigue siendo un toque
       const h=this.dentro(e.clientX,e.clientY,22),el=document.elementFromPoint(e.clientX,e.clientY);
       if(h&&!(el&&el.closest&&el.closest("a"))){g.m=this.sub.lapiz==="borrar"?"borrar":"sub";g.a=h.i;g.lapiz=true}
     }
     else{
-      const h=this.dentro(e.clientX,e.clientY,22);
+      const h=this.dentro(e.clientX,ty,22);
       const el=document.elementFromPoint(e.clientX,e.clientY);
-      if(h&&!(el&&el.closest&&el.closest("a")))g.lt=setTimeout(()=>{
-        if(this.g!==g||g.mov||this.cargando)return;
-        g.m="sub";g.largo=true;g.a=h.i;g.mov=true;this.actualizaSel();
-        try{navigator.vibrate&&navigator.vibrate(8)}catch(_){}
-        if(this.cb.largo)this.cb.largo();
-      },SUB_VEL[this.sub.vel].largo);
+      const ms=SUB_VEL[this.sub.vel].largo;
+      if(h&&!(el&&el.closest&&el.closest("a"))){
+        // 3.7: mientras se mantiene, la palabra se va coloreando (un toque corto no llega a verse)
+        try{ESPERA.muestra([...this.rangoTok(h.i).getClientRects()],this.color,ms)}catch(_){}
+        g.lt=setTimeout(()=>{
+          ESPERA.quita();
+          if(this.g!==g||g.mov||this.cargando)return;
+          g.m="sub";g.largo=true;g.a=h.i;g.mov=true;this.actualizaSel();
+          vibra();
+          if(this.cb.largo)this.cb.largo();
+        },ms)}
     }
     if(e.pointerType!=="mouse")e.preventDefault();
   }
@@ -491,9 +539,11 @@ class Lector{
     const g=this.g;if(!g||e.pointerId!==g.id)return;
     g.x=e.clientX;g.y=e.clientY;
     const dx=g.x-g.x0,dy=g.y-g.y0;
-    if(!g.mov&&Math.hypot(dx,dy)>(g.lapiz?3:9)){g.mov=true;clearTimeout(g.lt)}
+    g.ty=dedoY(e);
+    if(!g.mov&&Math.hypot(dx,dy)>(g.lapiz?3:9)){g.mov=true;clearTimeout(g.lt);ESPERA.quita()}
     if(this.cargando||this.salto)return;
-    if(g.m!=="off"){if(g.mov&&g.a!=null){this.actualizaSel();this.vigilaBorde()}return}
+    // 3.7: como mucho una vez por imagen (con muchos movimientos seguidos, solo cuenta el último)
+    if(g.m!=="off"){if(g.mov&&g.a!=null&&!this.raf)this.raf=requestAnimationFrame(()=>{this.raf=0;if(this.g!==g)return;this.actualizaSel();this.vigilaBorde()});return}
     if(this.continuo)return; // el desplazamiento lo hace el propio navegador
     if(!g.mov||g.vert)return;
     if(!g.arr){if(Math.abs(dx)>Math.abs(dy)*1.1)g.arr=true;else{g.vert=true;return}}
@@ -504,10 +554,16 @@ class Lector{
   }
   actualizaSel(){
     const g=this.g;if(!g||g.a==null||!this.tok||!this.tok.len)return;
-    const h=this.cercano(g.x,g.y);if(!h)return;
-    const i0=Math.min(g.a,h.i),i1=Math.max(g.a,h.i);g.sel=[i0,i1];
-    const a=this.tok.s[i0],b=this.tok.e[i1];
-    this.pintar({ini:a,fin:g.m==="borrar"?b:this.sinPuntFinal(a,b),color:this.color,borrar:g.m==="borrar"});
+    const h=this.cercano(g.x,g.ty!=null?g.ty:g.y);if(!h)return;
+    let i0,i1;
+    if(g.asa){i0=g.asa==="ini"?Math.min(h.i,g.fijo):g.fijo;i1=g.asa==="ini"?g.fijo:Math.max(h.i,g.fijo)}
+    else{i0=Math.min(g.a,h.i);i1=Math.max(g.a,h.i)}
+    g.sel=[i0,i1];
+    const a=this.tok.s[i0],b=this.tok.e[i1],fin=g.m==="borrar"?b:this.sinPuntFinal(a,b),color=g.asa?g.color:this.color;
+    this.pintar({ini:a,fin,color,borrar:g.m==="borrar"});
+    // 3.7: lupa encima del dedo (con el dedo; con el ratón o el Pencil se ve bien sin ella)
+    if(g.tipo==="touch"&&this.sub.lupa!==false){try{const T=this.texto(),z=trozoLupa(T,a,fin,(this.tok.s[h.i]+this.tok.e[h.i])>>1);
+      LUPA.muestra(g.x,g.y,z.texto,z.sel,{color,borrar:g.m==="borrar",fuente:getComputedStyle(this.cols).fontFamily})}catch(_){}}
   }
   vigilaBorde(){
     const g=this.g;if(!g)return;const r=this.view.getBoundingClientRect();
@@ -520,20 +576,21 @@ class Lector{
         if(this.view.scrollTop!==antes){this.actualizaSel();this.vigilaBorde()}},40);
       return;
     }
-    const d=g.x>r.right-26?1:(g.x<r.left+26?-1:0);
-    if(!d){clearTimeout(this.at);this.at=null;return}
+    const Z=BORDE_Z,d=g.x>r.right-Z?1:(g.x<r.left+Z?-1:0);
+    if(!d||g.asa){clearTimeout(this.at);this.at=null;BORDE.quita();return}
     if(this.at)return;
     const bv=SUB_VEL[this.sub.vel].borde,espera=this.giros?bv[1]:bv[0];
+    BORDE.muestra(d,r,espera);   // 3.7: se ve que va a pasar de página
     this.at=setTimeout(async()=>{
-      this.at=null;const g2=this.g;if(!g2||g2.a==null)return;
-      const r2=this.view.getBoundingClientRect();const d2=g2.x>r2.right-26?1:(g2.x<r2.left+26?-1:0);
+      this.at=null;BORDE.quita();const g2=this.g;if(!g2||g2.a==null)return;
+      const r2=this.view.getBoundingClientRect();const d2=g2.x>r2.right-Z?1:(g2.x<r2.left+Z?-1:0);
       if(d2!==d)return;
       let ok=false;
       if(d>0&&this.pag<this.npag-1){this.pag++;this.mover(true);ok=true}
       else if(d<0&&this.pag>0){this.pag--;this.mover(true);ok=true}
       else if(d>0?this.cap+1<this.libro.spine.length:this.cap>0)ok=await this.cruzarCap(d,g2);
       if(!ok)return;
-      this.giros=(this.giros||0)+1;
+      this.giros=(this.giros||0)+1;vibra();
       await new Promise(r=>setTimeout(r,230));
       this.emitir();if(this.g===g2){this.actualizaSel();this.vigilaBorde()}
     },espera);
@@ -556,19 +613,32 @@ class Lector{
     this.salto=p;
     try{return await p}finally{this.salto=null}
   }
-  cancela(){const g=this.g;if(g)clearTimeout(g.lt);clearTimeout(this.at);this.at=null;this.g=null;if(g&&g.arr)this.mover(true);this.pintar()}
+  cancela(){const g=this.g;if(g)clearTimeout(g.lt);clearTimeout(this.at);this.at=null;this.g=null;this.finGesto();if(g&&g.asa){this.ocultaId=null}if(g&&g.arr)this.mover(true);this.pintar()}
+  finGesto(){if(this.raf){cancelAnimationFrame(this.raf);this.raf=0}ESPERA.quita();LUPA.quita();BORDE.quita()}
   async arriba(e){
     const g=this.g;if(!g||e.pointerId!==g.id)return;
     clearTimeout(this.at);this.at=null;clearTimeout(g.lt);
+    // 3.7: el último movimiento, aunque aún no se hubiera pintado
+    if(this.raf){cancelAnimationFrame(this.raf);this.raf=0;if(g.m!=="off"&&g.mov&&g.a!=null&&!this.salto){g.x=e.clientX;g.y=e.clientY;g.ty=dedoY(e);this.actualizaSel()}}
+    this.finGesto();
     if(this.salto){try{await this.salto}catch(_){}}
     if(this.g===g)this.g=null;
     try{this.view.releasePointerCapture(e.pointerId)}catch(_){}
     const x=e.clientX,y=e.clientY,dx=x-g.x0,dy=y-g.y0;
     // Subrayar o borrar con el dedo
+    // 3.7: soltar un tirador: el subrayado se queda con su nuevo principio o final
+    if(g.asa&&Math.hypot(e.clientX-g.x0,e.clientY-g.y0)<9){   // un toque en un tirador: como tocar el subrayado
+      this.ocultaId=null;this.pintar();const m=this.marcas.find(x=>x.id===g.marca.id);if(m&&this.cb.toqueMarca)this.cb.toqueMarca(m);return}
+    if(g.asa){const m=g.marca;this.ocultaId=null;
+      if(g.sel&&this.cb.ajustar){const ini=this.tok.s[g.sel[0]],fin=this.sinPuntFinal(ini,this.tok.e[g.sel[1]]);await this.cb.ajustar(this.cap,m.id,ini,fin)}
+      this.pintar();const n=this.marcas.find(x=>x.id===m.id)||this.marcaEn(this.tok.s[g.sel?g.sel[0]:0]);if(n)this.ponAsas(n);return}
     if(g.m!=="off"&&g.mov&&g.sel&&g.a!=null){
       const ini=this.tok.s[g.sel[0]],fin=this.tok.e[g.sel[1]];
       if(this.cb.aplicar)await this.cb.aplicar(this.cap,ini,fin,g.m==="borrar"?null:this.color,{antes:g.partes});
-      this.pintar();return;
+      this.pintar();
+      // 3.7: tiradores en los dos extremos para corregirlo sin rehacerlo
+      if(g.m!=="borrar"&&!g.partes.length){const m=this.marcaEn(ini);if(m)this.ponAsas(m)}
+      return;
     }
     if(g.m!=="off"&&(g.mov||g.largo)){if(g.partes.length&&this.cb.aviso)this.cb.aviso(g.partes,g.m==="borrar");this.pintar();return}
     if(g.lapiz)this.pintar();   // un toque con el Pencil: se quita la muestra y sigue como un toque normal
@@ -592,6 +662,7 @@ class Lector{
       if((this.continuo||(f>=0.28&&f<=0.72))&&this.cb.imagen(im))return}
     const h=this.dentro(x,y);
     if(h){const m=this.marcaEn(this.tok.s[h.i]);if(m){if(this.cb.toqueMarca)this.cb.toqueMarca(m);return}}
+    if(g.nada)return;   // 3.7: el toque que quita los tiradores no pasa página ni abre las barras
     if(this.modo!=="off")return;
     if(this.continuo){if(this.cb.centro)this.cb.centro();return}
     const st=this.stage.getBoundingClientRect(),f=(x-st.left)/st.width;
