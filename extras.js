@@ -313,7 +313,7 @@ function pantallaAaEnlaza(h){
 /* ---------- abrir directamente donde ibas ---------- */
 function alAbrirAjustesHTML(){
   return `<h3>Al abrir la app</h3><div class="seg" role="group" aria-label="Al abrir la app"><button data-alabrir="biblioteca" aria-pressed="${PREF.alAbrir!=="libro"}">Ver la biblioteca</button><button data-alabrir="libro" aria-pressed="${PREF.alAbrir==="libro"}">Ir al último libro</button></div>
-    <p class="hint">Con «Ir al último libro», la app se abre en el libro que leíste por última vez, por donde ibas. Si en este dispositivo no está su archivo, verás la biblioteca.</p>`;
+    <p class="hint">Con «Ir al último libro», la app se abre en el libro que leíste por última vez, por donde ibas. Si en este dispositivo no está su archivo, verás la biblioteca.</p>${typeof ultVezAjustesHTML==="function"?ultVezAjustesHTML():""}`;
 }
 function alAbrirEnlaza(h){
   h.addEventListener("click",e=>{const b=e.target.closest("[data-alabrir]");if(!b)return;PREF.alAbrir=b.dataset.alabrir;guardaPref();

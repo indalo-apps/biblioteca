@@ -70,6 +70,7 @@ async function textoLibro(m,alAvisar){
   const f=await DB.get("archivos",m.id);if(!f)return null;
   alAvisar&&alAvisar();
   // 3.2: en los PDF, un «capítulo» por página, con el mismo texto que usa el lector (las posiciones valen para ir al sitio)
+  if(m.tipo==="pdf"&&m.fmt==="cbz")return [];
   if(m.tipo==="pdf"){try{const caps=await textoPDF(f,(i,n)=>alAvisar&&alAvisar(i,n));await TXTDB.put({id:m.id,v:1,caps});return caps}catch(e){return null}}
   try{const lib=await EPUB.abrir(await f.arrayBuffer()),caps=[];
     for(let i=0;i<lib.spine.length;i++){const {raiz}=await EPUB.capitulo(lib,i,false);caps.push(EPUB.textoNodos(raiz).texto())}

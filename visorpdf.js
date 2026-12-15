@@ -20,6 +20,7 @@ function esPDF(buf){const u=new Uint8Array(buf,0,Math.min(1024,buf.byteLength));
   for(let i=0;i+3<u.length;i++)if(u[i]===37&&u[i+1]===80&&u[i+2]===68&&u[i+3]===70)return true;return false}
 const esLibroPDF=m=>!!m&&m.tipo==="pdf";
 async function docPDF(buf){
+  if(typeof bytesPDF==="function")buf=await bytesPDF(buf);   // 3.4: un cómic CBZ se pasa a PDF
   const P=await pdfjs();
   // copia: PDF.js se queda con los bytes (los pasa al worker)
   const t=P.getDocument({data:new Uint8Array(buf.slice(0)),cMapUrl:PDFJS_DIR+"cmaps/",cMapPacked:true,standardFontDataUrl:PDFJS_DIR+"standard_fonts/",
@@ -37,7 +38,7 @@ async function portadaPDF(doc){
 }
 async function metaPDF(doc,nombre){
   let t="",a="";try{const md=await doc.getMetadata(),i=md&&md.info||{};t=String(i.Title||"").trim();a=String(i.Author||"").trim()}catch(e){}
-  const archivo=String(nombre||"").replace(/\.pdf$/i,"").replace(/[_]+/g," ").trim();
+  const archivo=String(nombre||"").replace(/\.(pdf|cbz)$/i,"").replace(/[_]+/g," ").trim();
   // muchos PDF traen de título el nombre del programa o del archivo («Microsoft Word - x.docx»): entonces vale más el nombre del archivo
   if(!t||/^(untitled|sin título|microsoft word|documento\d*|\S+\.(docx?|pdf|indd|tex))/i.test(t))t=archivo||"PDF sin título";
   return {titulo:t.slice(0,300),autor:limpiaAutor(a.slice(0,300))};
@@ -57,7 +58,7 @@ async function anadirPDF(file,buf,o={}){
     quitaFuera(id);
     const q=store.get("bib.quitados",{}),prev=q[id];
     if(prev){Object.assign(rec,{pos:prev.pos||rec.pos,prog:prev.prog||0,marcadores:prev.marcadores||[],colecciones:prev.colecciones||[],paraLeer:!!prev.paraLeer,terminado:prev.terminado||0,estT:prev.estT||0,cua:normCua(prev.cua)||undefined});delete q[id];store.set("bib.quitados",q)}
-    rec.archivo=file.name||"";rec.tam=buf.byteLength;
+    rec.archivo=file.name||"";rec.tam=buf.byteLength;if(!esPDF(buf))rec.fmt="cbz";
     if(ya)Object.assign(rec,usuarioDe(ya));aplicaEd(rec);
     await DB.put("archivos",new Blob([buf],{type:"application/pdf"}),id);
     await DB.put("libros",rec);
@@ -81,7 +82,7 @@ const VP={doc:null,m:null,id:"",pag:0,n:0,tok:0,vistas:new Map(),els:new Map(),p
 const vpPref=()=>Object.assign({ajuste:"pagina",zoom:1,noche:false,dos:true,portadaSola:true,cont:false,recorte:true,texto:false,fs:0},store.get("bib.pdf-vista",{}));
 function vpGuardaPref(p){store.set("bib.pdf-vista",p)}
 // qué se enseña ahora: «cont» (todas seguidas), «dos» (dos páginas, con la pantalla apaisada y ancha) o «pag»
-function vpCalculaVista(){const p=vpPref(),z=$("#vp-z");if(p.texto)return "texto";if(p.cont)return "cont";
+function vpCalculaVista(){const p=vpPref(),z=$("#vp-z");if(p.texto&&!vpEsComic())return "texto";if(p.cont)return "cont";
   return p.dos&&z&&z.clientWidth>z.clientHeight&&z.clientWidth>=700?"dos":"pag"}
 // las páginas que van juntas en la vista de dos: la primera sola (la portada) y luego de dos en dos, o de dos en dos desde la primera
 function vpGrupo(i){i=Math.max(0,Math.min(VP.n-1,i|0));if(VP.vista!=="dos")return [i];
@@ -128,7 +129,7 @@ function vpHTML(){
 }
 async function abrirVisorPDF(id){
   vpHTML();
-  const tok=++VP.tok,m=await DB.get("libros",id);
+  const tok=++VP.tok,m=await DB.get("libros",id),antesUlt=m?m.ultimo||0:0;   // 3.4: para «La última vez…»
   if(!m){toast("Ese libro ya no está en la biblioteca");location.hash="";return false}
   if(m.sinArchivo){location.hash="";TRAS_RUTA=id;return false}
   const blob=await DB.get("archivos",id);if(!blob){toast("No está el archivo de este PDF");location.hash="";return false}
@@ -165,9 +166,11 @@ async function abrirVisorPDF(id){
   if(typeof BUSCA_EN!=="undefined"&&BUSCA_EN&&BUSCA_EN.libro===id){const q=BUSCA_EN.q;BUSCA_EN=null;VP.ultBusca=q;setTimeout(()=>{if(VP.tok===tok)vpHojaBuscar($("#visor-pdf [data-v=buscar]"))},300)}
   vpMiraEscaneado(tok);
   if(typeof vpRecCalcula==="function")vpRecCalcula(tok);
+  if(!sal&&typeof ultimaVezPDF==="function")ultimaVezPDF(m,antesUlt,p0);
   return true;
 }
 function cerrarVisorPDF(){
+  if(typeof uvQuita==="function")uvQuita();
   const s=document.getElementById("visor-pdf");if(!s||s.hidden)return;
   vpGuardaPos(true);VP.tok++;
   if(VP.tarea)try{VP.tarea.cancel()}catch(e){}
@@ -284,7 +287,7 @@ async function vpIr(i,o={}){
   const antes=VP.pag;
   if(o.salto&&antes!==i&&VP.volver==null&&!o.primera){VP.volver=antes;vpPintaVolver()}
   if(!o.salto&&!o.repinta&&!o.primera)vpRitmo(antes,i);
-  VP.pag=i;VP.act=Date.now();
+  VP.pag=i;VP.act=Date.now();if(typeof uvAlPasar==="function")uvAlPasar("p"+i);
   if(VP.vista==="cont"||VP.vista==="texto"){
     const tx=VP.vista==="texto",el=tx?vtEl(i):vpEl(i),z=$("#vp-z"),pt=parseFloat(getComputedStyle(z).paddingTop)||0;
     VP.ignoraScroll=Date.now();vpTouch();
@@ -304,7 +307,7 @@ function vpScrollCont(){
   if((VP.vista!=="cont"&&VP.vista!=="texto")||!VP.doc||Date.now()-(VP.ignoraScroll||0)<120)return;
   const z=$("#vp-z"),y=z.scrollTop+z.clientHeight*.35;
   let lo=0,hi=VP.n-1;while(lo<hi){const m=(lo+hi+1)>>1;const el=VP.els.get(m);if(el&&el.offsetTop<=y)lo=m;else hi=m-1}
-  if(lo!==VP.pag){const a=VP.pag;vpRitmo(a,lo);VP.pag=lo;VP.act=Date.now();vpEstado();vpGuardaPos()}
+  if(lo!==VP.pag){const a=VP.pag;vpRitmo(a,lo);VP.pag=lo;if(typeof uvAlPasar==="function")uvAlPasar("p"+lo);VP.act=Date.now();vpEstado();vpGuardaPos()}
 }
 function vpSeccion(i){if(!VP.toc)return "";let s="";for(const t of VP.toc)if(t.pag>=0&&t.pag<=i&&t.nivel===0)s=t.label;return s}
 function vpEstado(){
@@ -515,10 +518,11 @@ async function vpPintaResaltes(i){
 }
 /* --- tamaño, vista y pantalla --- */
 function vpHojaVer(btn){
-  const pr=vpPref(),pant=typeof pantallaAaHTML==="function",tx=!!pr.texto,fs=vtFs();
-  const h=abrirHoja("Tamaño, vista y pantalla",`<label class="vp-ck"><input type="checkbox" id="vp-texto"${tx?" checked":""} aria-describedby="vp-texto-h"> <span>Leer como texto</span></label>
-    <p class="hint" id="vp-texto-h">El texto del PDF, sin las páginas, con tu letra, tu tamaño y tu tema, como un libro EPUB. Los subrayados son los mismos en las dos vistas. Las tablas, las columnas y las imágenes se ven mejor en la página: toca «Pág.» encima de cada una para verla.</p>
-    ${tx?`<div class="hint" id="vp-zz" style="margin-top:.8rem">Tamaño de la letra</div>
+  const pr=vpPref(),pant=typeof pantallaAaHTML==="function",tx=!!pr.texto&&!vpEsComic(),fs=vtFs();
+  const com=vpEsComic();
+  const h=abrirHoja("Tamaño, vista y pantalla",`${com?"":`<label class="vp-ck"><input type="checkbox" id="vp-texto"${tx?" checked":""} aria-describedby="vp-texto-h"> <span>Leer como texto</span></label>
+    <p class="hint" id="vp-texto-h">El texto del PDF, sin las páginas, con tu letra, tu tamaño y tu tema, como un libro EPUB. Los subrayados son los mismos en las dos vistas. Las tablas, las columnas y las imágenes se ven mejor en la página: toca «Pág.» encima de cada una para verla.</p>`}
+    ${tx&&!com?`<div class="hint" id="vp-zz" style="margin-top:.8rem">Tamaño de la letra</div>
     <div class="fila vp-zoom" role="group" aria-labelledby="vp-zz"><button class="btn" data-vz="-1" aria-label="Letra más pequeña">−</button><span id="vp-zp" aria-live="polite">${fs} px</span><button class="btn" data-vz="1" aria-label="Letra más grande">+</button></div>
     <p class="hint">La letra, el interlineado y el tema son los del lector de EPUB (Aa en un libro EPUB). También puedes pellizcar para cambiar el tamaño.</p>`
     :`<div class="hint" id="vp-aj" style="margin-top:.8rem">Ajustar la página</div>
@@ -545,7 +549,7 @@ function vpHojaVer(btn){
   const noche=h.querySelector("#vp-noche");if(noche)noche.addEventListener("change",e=>{const p=vpPref();p.noche=e.target.checked;vpGuardaPref(p);vpAplicaNoche()});
   const rec=h.querySelector("#vp-rec");if(rec)rec.addEventListener("change",e=>{const p=vpPref();p.recorte=e.target.checked;vpGuardaPref(p);VP.vistas.forEach((r,k)=>vpSuelta(k));vpRepinta()});
   // 3.3: «Leer como texto»: se cambia la vista y se vuelve a abrir esta hoja con sus ajustes
-  h.querySelector("#vp-texto").addEventListener("change",e=>{const p=vpPref();p.texto=e.target.checked;vpGuardaPref(p);cerrarHoja(true);vpRepinta();setTimeout(()=>vpHojaVer(btn),60)});
+  h.querySelector("#vp-texto")&&h.querySelector("#vp-texto").addEventListener("change",e=>{const p=vpPref();p.texto=e.target.checked;vpGuardaPref(p);cerrarHoja(true);vpRepinta();setTimeout(()=>vpHojaVer(btn),60)});
   const vista=()=>{const p=vpPref();p.cont=h.querySelector("#vp-cont").checked;p.dos=h.querySelector("#vp-dos").checked;p.portadaSola=h.querySelector("#vp-sola").checked;vpGuardaPref(p);
     h.querySelector("#vp-dos").disabled=p.cont||p.texto;h.querySelector("#vp-sola").disabled=p.cont||p.texto||!p.dos;vpRepinta()};
   ["#vp-cont","#vp-dos","#vp-sola"].forEach(s=>h.querySelector(s).addEventListener("change",vista));
@@ -770,7 +774,9 @@ function vpEnlazaSub(s){
    Un PDF hecho de fotos de las páginas no tiene texto: no se puede subrayar ni buscar. Se avisa una vez y se explica qué hacer:
    pasarle el reconocimiento de texto (OCR) en el ordenador (herramientas/pdf_con_texto.py) y cambiar aquí el archivo por el
    nuevo, que se queda con la página, los marcadores, las colecciones, las notas del libro y los datos. */
+const vpEsComic=()=>!!(VP.m&&VP.m.fmt==="cbz");
 async function vpMiraEscaneado(tok){
+  if(vpEsComic()){VP.escaneado=true;return}   // 3.4: un cómic no tiene texto (ni hace falta avisar)
   const n=Math.min(VP.n,6);let letras=0;
   for(let i=0;i<n;i++){let r;try{r=await vpTexto(i)}catch(e){continue}if(tok!==VP.tok)return;letras+=r.t.replace(/\s+/g,"").length}
   VP.escaneado=letras<30;
@@ -779,6 +785,7 @@ async function vpMiraEscaneado(tok){
   toast("Este PDF es un escaneo: no se puede subrayar ni buscar.",{label:"Qué hacer",fn:()=>vpHojaEscaneado()});
 }
 function vpHojaEscaneado(btn){
+  if(vpEsComic()){toast("Un cómic no tiene texto: no se puede subrayar ni buscar en él.");return}
   const h=abrirHoja("PDF escaneado",`<p>«${esc(VP.m?VP.m.titulo:"Este PDF")}» está hecho de fotos de las páginas: no tiene texto, así que no se puede subrayar ni buscar en él. Se puede leer normalmente.</p>
     <p><b>Para poder subrayarlo:</b></p>
     <ol class="vp-pasos"><li>En el ordenador, pásale el reconocimiento de texto (OCR). Lo hace la herramienta <b>pdf_con_texto</b> de Biblioteca con todos los PDF escaneados de tu carpeta Biblioteca (también puedes pedírselo a Claude). Las páginas se ven igual; solo se les añade el texto.</li>

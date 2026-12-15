@@ -9,7 +9,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-version" content="3.3">
+<meta name="app-version" content="3.4">
 <meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121214" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -26,7 +26,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <title>Biblioteca · Mis libros y subrayados</title>
 <meta name="author" content="Carlos Moreno Otto">
-<meta name="description" content="Tu biblioteca de libros EPUB en el móvil: lector con páginas, subrayado con el dedo sin menús y un resumen de lo subrayado listo para Word. Autor: Carlos Moreno Otto.">
+<meta name="description" content="Tu biblioteca de libros EPUB, PDF, de texto y cómics en el móvil: lector con páginas, subrayado con el dedo sin menús y un resumen de lo subrayado listo para Word. Autor: Carlos Moreno Otto.">
 <meta name="copyright" content="© 2026 Carlos Moreno Otto. Todos los derechos reservados.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="es_ES">
@@ -39,7 +39,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Biblioteca: un libro abierto con una frase subrayada en amarillo">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="app.css?r=015846e4">
+<link rel="stylesheet" href="app.css?r=aed49939">
 </head>
 <body>
 <div id="barra-act" hidden role="status">Actualizando a la versión nueva…</div>
@@ -65,7 +65,7 @@
     <header class="cab">
       <h1 id="v-titulo">Inicio</h1>
       <div class="cab-b">
-        <label class="btn primario" id="b-anadir"><span data-i="mas"></span><span>Añadir libro</span><input type="file" id="f-libro" accept=".epub,.pdf,application/epub+zip,application/pdf" multiple hidden></label>
+        <label class="btn primario" id="b-anadir"><span data-i="mas"></span><span>Añadir libro</span><input type="file" id="f-libro" accept=".epub,.pdf,.txt,.md,.markdown,.cbz,application/epub+zip,application/pdf,text/plain,text/markdown,application/vnd.comicbook+zip,application/x-cbz" multiple hidden></label>
         <button class="btn" id="b-elegir" hidden>Elegir</button>
         <button class="btn icono redondo" id="b-filtro" aria-label="Filtrar" hidden><span data-i="filtro"></span><span id="b-filtro-n" class="cnt" aria-hidden="true"></span></button>
         <button class="btn icono redondo" id="b-vista" aria-label="Ordenar y ver como"><span aria-hidden="true">···</span></button>
@@ -155,36 +155,38 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="imprimir" aria-hidden="true"></div>
 
-<script src="jszip.min.js?r=015846e4"></script>
-<script src="epub.js?r=015846e4"></script>
-<script src="lector.js?r=015846e4"></script>
-<script src="resumen.js?r=015846e4"></script>
-<script src="orden.js?r=015846e4"></script>
-<script src="seguridad.js?r=015846e4"></script>
-<script src="organizar.js?r=015846e4"></script>
-<script src="datos.js?r=015846e4"></script>
-<script src="cuaderno.js?r=015846e4"></script>
-<script src="saltocap.js?r=015846e4"></script>
-<script src="explorar.js?r=015846e4"></script>
-<script src="app.js?r=015846e4"></script>
-<script src="estante.js?r=015846e4"></script>
-<script src="leer.js?r=015846e4"></script>
-<script src="opciones.js?r=015846e4"></script>
-<script src="arranque.js?r=015846e4"></script>
-<script src="tarjeta.js?r=015846e4"></script>
-<script src="notas.js?r=015846e4"></script>
-<script src="paneles.js?r=015846e4"></script>
-<script src="extras.js?r=015846e4"></script>
-<script src="papelera.js?r=015846e4"></script>
-<script src="limpieza.js?r=015846e4"></script>
-<script src="ajustes.js?r=015846e4"></script>
-<script src="inicio.js?r=015846e4"></script>
-<script src="vocab.js?r=015846e4"></script>
-<script src="nube.js?r=015846e4"></script>
-<script src="carpeta.js?r=015846e4"></script>
-<script src="apple.js?r=015846e4"></script>
-<script src="visorpdf.js?r=015846e4"></script>
-<script src="pdfmas.js?r=015846e4"></script>
-<script src="diag.js?r=015846e4"></script>
+<script src="jszip.min.js?r=aed49939"></script>
+<script src="epub.js?r=aed49939"></script>
+<script src="formatos.js?r=aed49939"></script>
+<script src="lector.js?r=aed49939"></script>
+<script src="resumen.js?r=aed49939"></script>
+<script src="orden.js?r=aed49939"></script>
+<script src="seguridad.js?r=aed49939"></script>
+<script src="organizar.js?r=aed49939"></script>
+<script src="datos.js?r=aed49939"></script>
+<script src="cuaderno.js?r=aed49939"></script>
+<script src="saltocap.js?r=aed49939"></script>
+<script src="explorar.js?r=aed49939"></script>
+<script src="app.js?r=aed49939"></script>
+<script src="estante.js?r=aed49939"></script>
+<script src="leer.js?r=aed49939"></script>
+<script src="opciones.js?r=aed49939"></script>
+<script src="arranque.js?r=aed49939"></script>
+<script src="tarjeta.js?r=aed49939"></script>
+<script src="notas.js?r=aed49939"></script>
+<script src="paneles.js?r=aed49939"></script>
+<script src="extras.js?r=aed49939"></script>
+<script src="papelera.js?r=aed49939"></script>
+<script src="limpieza.js?r=aed49939"></script>
+<script src="ajustes.js?r=aed49939"></script>
+<script src="inicio.js?r=aed49939"></script>
+<script src="vocab.js?r=aed49939"></script>
+<script src="nube.js?r=aed49939"></script>
+<script src="carpeta.js?r=aed49939"></script>
+<script src="apple.js?r=aed49939"></script>
+<script src="visorpdf.js?r=aed49939"></script>
+<script src="pdfmas.js?r=aed49939"></script>
+<script src="ultimavez.js?r=aed49939"></script>
+<script src="diag.js?r=aed49939"></script>
 </body>
 </html>

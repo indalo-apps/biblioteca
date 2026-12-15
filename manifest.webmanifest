@@ -1,13 +1,13 @@
 {
   "name": "Biblioteca · Mis libros y subrayados",
   "short_name": "Biblioteca",
-  "description": "Tus libros EPUB en el móvil, con subrayado con el dedo y resumen de lo subrayado.",
+  "description": "Tus libros EPUB, PDF, de texto y cómics, con subrayado con el dedo y resumen de lo subrayado.",
   "start_url": "./",
   "scope": "./",
   "id": "./",
   "display": "standalone",
   "background_color": "#f6f4ef",
-  "theme_color": "#F8AF22",
+  "theme_color": "#f6f4ef",
   "lang": "es",
   "categories": ["books", "education"],
   "icons": [
@@ -15,5 +15,24 @@
     {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
     {"src": "icon-1024.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any"},
     {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "file_handlers": [
+    {
+      "action": "./",
+      "accept": {
+        "application/epub+zip": [".epub"],
+        "application/pdf": [".pdf"],
+        "text/plain": [".txt"],
+        "text/markdown": [".md", ".markdown"],
+        "application/vnd.comicbook+zip": [".cbz"]
+      },
+      "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"}],
+      "launch_type": "single-client"
+    }
+  ],
+  "shortcuts": [
+    {"name": "Seguir leyendo", "short_name": "Seguir", "url": "./?ver=seguir", "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"}]},
+    {"name": "Notas", "url": "./?ver=notas", "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"}]},
+    {"name": "Buscar", "url": "./?ver=buscar", "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"}]}
   ]
 }

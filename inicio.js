@@ -10,7 +10,23 @@ function citasDeHoy(ms,n){
   const h=s=>{let x=2166136261;for(let i=0;i<s.length;i++){x^=s.charCodeAt(i);x=Math.imul(x,16777619)}return x>>>0};
   return l.map(m=>[h(hoy+"·"+vez+"·"+m.id),m]).sort((a,b)=>a[0]-b[0]).slice(0,n).map(x=>x[1]);
 }
+/* 3.4: «Seguir leyendo» como en Libros: una tarjeta ancha con la portada, por dónde vas, la barra de lo leído, lo que queda y «Seguir» */
+function dondeVas(m){
+  const p=m.pos||{cap:0,off:0};
+  if(m.tipo==="pdf")return m.nPag?`Página ${(+p.off||0)+1} de ${m.nPag}`:"";
+  const t=(m.toc||[]).filter(x=>x.cap<p.cap||(x.cap===p.cap&&(x.off||0)<=p.off)).pop();
+  return t&&t.label&&t.label!=="—"?t.label:"";
+}
+function tarjetaSeguir(m){
+  const r=restoLibro(m),d=dondeVas(m),pr=Math.min(100,m.prog||0),id=esc(m.id);
+  return `<div class="ini-sl"><button class="lib-p${m.sinArchivo?" sin-arch":""}" data-abrir="${id}" aria-label="${esc(etiquetaLibro(m))}" tabindex="-1">${portadaHtml(m)}</button>
+    <div class="ini-sl-t"><div class="ini-m"><div><b>${esc(m.titulo)}</b><small>${esc(m.autor||"")}</small></div><button class="btn mas" data-mas="${id}" aria-label="Más opciones de «${esc(m.titulo)}»">···</button></div>
+      ${d?`<p class="ini-sl-d"><span class="sr">Vas por: </span>${esc(corto(d,70))}</p>`:""}
+      <div class="ini-sl-p"><div class="barra-p" role="progressbar" aria-label="Leído" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pr}"><i style="width:${pr}%"></i></div><small>${pr} %${r?" · quedan "+duracion(r):""}</small></div>
+      <button class="btn primario ini-sl-b" data-abrir="${id}"><span data-i="libros"></span>${m.sinArchivo?"Elegir el archivo":"Seguir"}<span class="sr"> «${esc(m.titulo)}»</span></button></div></div>`;
+}
 function tarjeta(m,grande){
+  if(grande)return tarjetaSeguir(m);
   return `<div class="ini-c${grande?" g":""}"><button class="lib-p${m.sinArchivo?" sin-arch":""}" data-abrir="${esc(m.id)}" aria-label="${esc(etiquetaLibro(m))}">${portadaHtml(m)}</button>
     <div class="ini-m"><div><b>${esc(m.titulo)}</b><small>${esc(m.autor||"")}</small></div><button class="btn mas" data-mas="${esc(m.id)}" aria-label="Más opciones de «${esc(m.titulo)}»">···</button></div>
     ${grande?`<div class="ini-p"><div class="barra-p" aria-hidden="true"><i style="width:${Math.min(100,m.prog||0)}%"></i></div><small>${m.prog||0} %${restoLibro(m)?" · quedan "+duracion(restoLibro(m)):""}</small></div>`:`<div class="ini-p">${estadoHtml(m)}</div>`}</div>`;
@@ -31,13 +47,13 @@ function pintaInicio(){
   const o=LECT.obj(),s=LECT.dias()[hoyK()]||0,frac=Math.min(1,s/(o.min*60)),C=2*Math.PI*42,r=racha();
   // 2.38: con cientos de libros, cada fila enseña los INI_MAX primeros y un «Ver todos» que lleva a la biblioteca en ese orden
   const fila=(t,l,g,ver)=>{if(!l.length)return "";const id="h-"+t.replace(/\W/g,"");
-    return `<section class="ini-sec" aria-labelledby="${id}"><div class="ini-h"><h2 id="${id}">${esc(t)}</h2>${l.length>INI_MAX?`<button class="btn" data-ini-ver="${ver}" aria-describedby="${id}">Ver todos <small>${l.length}</small></button>`:""}</div><div class="fila-h">${l.slice(0,INI_MAX).map(m=>tarjeta(m,g)).join("")}</div></section>`};
+    return `<section class="ini-sec" aria-labelledby="${id}"><div class="ini-h"><h2 id="${id}">${esc(t)}</h2>${l.length>INI_MAX?`<button class="btn" data-ini-ver="${ver}" aria-describedby="${id}">Ver todos <small>${l.length}</small></button>`:""}</div><div class="fila-h${g?" fila-sl":""}">${l.slice(0,INI_MAX).map(m=>tarjeta(m,g)).join("")}</div></section>`};
   const huecos=Math.max(0,Math.min(12,o.libros)-term.length);
   el.innerHTML=fila("Seguir leyendo",leyendo,true,"leyendo")+
     `<section class="ini-sec" aria-labelledby="h-obj"><div class="ini-h"><h2 id="h-obj">Objetivos de lectura</h2><button class="btn" data-ini="objetivo">Ajustar</button></div><div class="obj">
       <div class="obj-c"><div class="obj-ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" class="r0"/><circle cx="50" cy="50" r="42" class="r1" stroke-dasharray="${(C*frac).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)"/></svg><span>${frac>=1?"✓":Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}</span></div>
         <div><b>Lectura de hoy</b><p>${frac>=1?`¡Objetivo cumplido! Has leído ${Math.round(s/60)} minutos.`:`${Math.floor(s/60)} de ${o.min} minutos`}</p><small class="${r?"":"sin-racha"}">${r?`Racha: ${r} día${r===1?"":"s"} seguido${r===1?"":"s"}`:"Lee un poco cada día para empezar una racha."}</small></div></div>
-      <div class="obj-c vert"><div><b>Libros leídos este año</b><p>${term.length} de ${o.libros}</p></div>
+      <div class="obj-c vert"><div class="obj-lt"><b>Libros leídos este año</b><p>${term.length} de ${o.libros}</p></div>
         <div class="obj-l" aria-hidden="true">${term.slice(-12).map(m=>{const u=urlPortada(m);return u?`<img src="${u}" alt="">`:`<i class="falsa-m" style="background:${colorDe(m.id)}"></i>`}).join("")}${"<i class='hueco'></i>".repeat(huecos)}</div></div>
     </div></section>`+
     fila("Para leer",para,false,"para")+fila("Añadidos recientemente",nuevos,false,"nuevos")+
@@ -77,3 +93,11 @@ function abrirObjetivos(){
     if(k==="min")o.min=Math.max(1,Math.min(240,o.min+d*(o.min>=30&&d>0||o.min>30?5:1)));else o.libros=Math.max(1,Math.min(200,o.libros+d));
     store.set("bib.objetivo",o);h.querySelector("#o-min").textContent=o.min+" min";h.querySelector("#o-libros").textContent=o.libros+(o.libros===1?" libro":" libros")});
 }
+
+/* 3.4: las pestañas que no caben se desvanecen por el lado en que hay más (se ve que se pueden deslizar) */
+function chipsBorde(){document.querySelectorAll(".chips:not(.envuelve)").forEach(c=>{const resto=c.scrollWidth-c.clientWidth;
+  c.classList.toggle("corta",resto>4&&c.scrollLeft<resto-4);c.classList.toggle("corta-i",resto>4&&c.scrollLeft>4)})}
+{let pend=0;const pide=()=>{if(!pend)pend=requestAnimationFrame(()=>{pend=0;chipsBorde()})};
+  document.addEventListener("scroll",e=>{if(e.target&&e.target.classList&&e.target.classList.contains("chips"))pide()},true);
+  addEventListener("resize",pide);
+  try{new MutationObserver(pide).observe(document.getElementById("biblio")||document.body,{childList:true,subtree:true})}catch(e){}}

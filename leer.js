@@ -54,6 +54,7 @@ function alPaginaImpresa(){if(!lector||lector.cap<0)return;const imp=impresaDe(l
 const pagTotal=()=>Math.max(1,Math.ceil(L.total/cpp()));
 function alPagina(p){
   if(!L)return;
+  if(typeof uvAlPasar==="function")uvAlPasar(p.cap+":"+p.pag);
   actLect=Date.now();
   L.pos={cap:p.cap,off:p.off};L.ultimo=Date.now();L.abierto=true;if(typeof DISP_ID!=="undefined"){L.posD=DISP_ID;L.posN=DISP}
   const fin=p.cap===L.nCap-1&&p.pag===p.npag-1;
@@ -179,7 +180,7 @@ function crearLector(){
 }
 let TRAS_RUTA=null;   // libro sin archivo al que se quería entrar (desde una nota, un enlace…): al volver a la biblioteca se abre su hoja
 async function abrirLector(id){
-  const meta=await DB.get("libros",id);
+  const meta=await DB.get("libros",id),antesUlt=meta?meta.ultimo||0:0;   // 3.4: para «La última vez…»
   if(!meta){toast("No encuentro ese libro");location.hash="";return false}
   const blob=await DB.get("archivos",id);
   if(!blob){if(meta.sinArchivo)TRAS_RUTA=id;else toast("El archivo del libro ya no está en este dispositivo");location.hash="";return false}
@@ -199,8 +200,10 @@ async function abrirLector(id){
   const ini=typeof posInicial==="function"?posInicial(L):{pos:L.pos||{cap:0,off:0},aviso:null};   // 2.21: si otro dispositivo va por otro sitio, se pregunta
   const p=ini.pos;ultSalto=Date.now();
   await lector.irACap(Math.min(p.cap,L.nCap-1),{off:p.off});
+  const saltoAqui=!!(SALTO&&SALTO.libro===id),buscaAqui=!!(BUSCA_EN&&BUSCA_EN.libro===id);
   if(SALTO&&SALTO.libro===id){const s=SALTO;SALTO=null;await irA(Math.min(s.cap,L.nCap-1),s.ini);senalaMarca(s.cap,s.ini,s.fin)}
   if(BUSCA_EN&&BUSCA_EN.libro===id){BUSQ={q:BUSCA_EN.q,res:[]};BUSCA_EN=null;abrirBuscar()}
+  if(typeof ultimaVezEPUB==="function"&&!ini.aviso&&!saltoAqui&&!buscaAqui)ultimaVezEPUB(L,antesUlt);
   if(typeof extrasAbrir==="function"){extrasAbrir();if(ini.aviso)muestraOtro(ini.aviso)}
   if(!store.get("bib.visto-ayuda",0)){store.set("bib.visto-ayuda",1);toast("Toca el centro de la página para ver las opciones. Para subrayar, mantén el dedo sobre una palabra y arrastra.")}
   $("#lector").focus&&$("#lector").setAttribute("tabindex","-1");
@@ -208,6 +211,7 @@ async function abrirLector(id){
 }
 function cerrarLector(){
   if(!lector||$("#lector").hidden)return;
+  if(typeof uvQuita==="function")uvQuita();
   guardarPos(true);quitaVolver();RIT.prev=null;if(typeof extrasCerrar==="function")extrasCerrar();clearTimeout(buscaR);lector.busca=null;lector.limpiarPintura();lector.liberar();lector.raiz=null;$("#lt-cols").replaceChildren();
   $("#lector").hidden=true;$("#lector").classList.remove("chrome","marcando");document.body.classList.remove("en-lector");
   L=null;LIB=null;
