@@ -201,7 +201,7 @@ function crearLector(){
   if(lector)return;
   lector=new Lector({stage:$("#lt-stage"),view:$("#lt-view"),cols:$("#lt-cols"),
     safe:()=>{const cs=getComputedStyle($("#lt-safe"));return {t:(parseFloat(cs.paddingTop)||0),r:parseFloat(cs.paddingRight)||0,b:parseFloat(cs.paddingBottom)||0,l:parseFloat(cs.paddingLeft)||0}},
-    cb:{pagina:alPagina,marcasDe:cap=>MARC.get(cap)||[],aplicar:aplicarMarca,toqueMarca:editarMarca,centro:()=>{if(!$("#lector").classList.contains("fija"))$("#lector").classList.toggle("chrome")},
+    cb:{pagina:alPagina,marcasDe:cap=>MARC.get(cap)||[],aplicar:aplicarMarca,ajustar:ajustarMarca,toqueMarca:editarMarca,centro:()=>{if(!$("#lector").classList.contains("fija"))$("#lector").classList.toggle("chrome")},
       enlace:seguirEnlace,imagen:im=>typeof tocaImagen==="function"&&tocaImagen(im),fin:()=>toast("Has llegado al final del libro"),
       aviso:(partes,borrar)=>borrar?toast("Subrayado borrado",{label:"Deshacer",fn:()=>restaurar(partes)}):avisoSub("Subrayado guardado",partes)}});
   lector.setSub(PREF.lector.sub);pintaColores();
@@ -283,6 +283,22 @@ async function aplicarMarca(cap,ini,fin,color,o={}){
   if(o.largo&&color&&!store.get("bib.visto-largo",0)){store.set("bib.visto-largo",1);msg=`Subrayado como «${colorInfo(color).nombre}». Toca otro color para cambiarlo.`}
   if(color)avisoSub(msg,todas);else toast(msg,{label:"Deshacer",fn:()=>restaurar(todas)});
   return parte;
+}
+/* 3.7: los tiradores cambian el principio o el final de un subrayado: se queda con su id, color, nota, etiquetas y enlaces.
+   Si al alargarlo pisa otro subrayado, se junta (mismo color) o lo recorta (otro color), como al subrayar encima. */
+async function ajustarMarca(cap,id,ini,fin){
+  const vieja=(MARC.get(cap)||[]).map(m=>({...m})),m=vieja.find(x=>x.id===id);if(!m||fin<=ini)return null;
+  if(m.ini===ini&&m.fin===fin)return null;
+  const resto=vieja.filter(x=>x.id!==id).map(x=>({...x}));
+  let nueva=fusionar(resto,L.id,cap,ini,fin,m.color,(a,b)=>lector.sacar(a,b),(a,b)=>lector.recortar(a,b));
+  const n=nueva.find(x=>x.color===m.color&&x.ini<=ini&&x.fin>=fin);
+  if(n){const nota=[m.nota,n.nota].filter(Boolean).join("\n"),extra={...m};delete extra.ini;delete extra.fin;delete extra.texto;delete extra.textoRes;
+    Object.assign(n,extra,{id:m.id,nota,mod:Date.now()})}
+  const guarda=fijarMarcas(cap,nueva);
+  if(lector.cap===cap)lector.setMarcas(nueva);
+  try{await guarda}catch(e){MARC.set(cap,vieja);pintaMapa();if(lector.cap===cap)lector.setMarcas(vieja);toast("No se ha podido cambiar el subrayado");return null}
+  toast("Subrayado cambiado",{label:"Deshacer",fn:()=>restaurar([{cap,vieja}])});
+  return {cap,vieja};
 }
 /* 2.32: el aviso «Subrayado guardado · Deshacer» trae los cuadraditos de los colores para cambiar al momento el subrayado recién hecho.
    Lo recién hecho = lo que es nuevo o ha crecido respecto a como estaba antes del gesto (los trozos de otros subrayados que el gesto ha recortado no cuentan). */

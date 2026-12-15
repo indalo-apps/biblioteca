@@ -197,7 +197,7 @@ function vtPrepara(r){
 function vtHTML(i,r,prev){
   const t=r.t,{par,hid}=r.vt;
   if(!par.length)return `<p class="vt-vacio">Esta página no tiene texto (es una imagen o un escaneo). Toca «Pág. ${i+1}» para verla.</p>`;
-  const marcas=VP.marcas.get(i)||[],osc=lectorOscuro(),sn=VP.senal&&VP.senal.i===i?VP.senal:null;
+  const marcas=(VP.marcas.get(i)||[]).filter(m=>!VP.oculta||m.id!==VP.oculta),osc=lectorOscuro(),sn=VP.senal&&VP.senal.i===i?VP.senal:null;
   const oculto=(a,b)=>hid.some(([x,y])=>a>=x&&b<=y);
   // 3.6: lo buscado, señalado también en «Leer como texto»
   // (r.p junta los espacios seguidos: pmap pasa de su posición a la del texto de la página)
