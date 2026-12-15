@@ -841,7 +841,7 @@ function vpEnlazaSub(s){
   const letra=(e,pg,r)=>{e=pto(e);if(tx())return vtLetra(e,pg.i);const [x,y]=vpPunto(e,pg);return vpLetra(r,x,y)};
   let raf=0,lpN=0;
   // el pellizco (pdfmas.js) cancela lo que hubiera empezado un dedo
-  VP.cancelaGesto=()=>{clearTimeout(lp);lpN++;ESPERA.quita();LUPA.quita();if(raf){cancelAnimationFrame(raf);raf=0}if(auto){clearInterval(auto);auto=0}
+  VP.cancelaGesto=()=>{clearTimeout(lp);lpN++;ESPERA.quita();if(raf){cancelAnimationFrame(raf);raf=0}if(auto){clearInterval(auto);auto=0}
     if(g){const x=g;g=null;VP.subrayando=false;vpPrev(x,null);if(x.asa)VP.oculta=null;vpPintaSubs(x.i)}};
   const empieza=async(e,pg)=>{if(VP.pinza)return;const r=tx()?await vpTexto(pg.i):await vpGeo(pg.i);if(!r||VP.pinza)return;const k=letra(e,pg,r);if(k<0){g=null;return}
     g={i:pg.i,el:pg.el,pg,r,a:k,b:k,id:e.pointerId,activo:true,borrar:VP.modo==="borrar",y:e.clientY,x0:e.clientX,y0:e.clientY,color:VP.color,tipo:e.pointerType};VP.subrayando=true;try{z.setPointerCapture(e.pointerId)}catch(_){}
@@ -873,8 +873,7 @@ function vpEnlazaSub(s){
     const cancela=ev=>{if(Math.hypot(ev.clientX-x0,ev.clientY-y0)>10){clearTimeout(lp);lpN++;ESPERA.quita();z.removeEventListener("pointermove",cancela)}};
     z.addEventListener("pointermove",cancela);z.addEventListener("pointerup",()=>{clearTimeout(lp);lpN++;ESPERA.quita();z.removeEventListener("pointermove",cancela)},{once:true})},true);
   const mueve=e=>{if(!g)return;const k=letra(e,g.pg,g.r);if(k<0)return;g.b=k;
-    const [a,b]=vpAjusta(g.r.t,g.a,g.b);vpPrev(g,{ini:a,fin:b,color:g.color,borrar:g.borrar});
-    if(g.tipo==="touch"){const zl=trozoLupa(g.r.t,a,b,k);LUPA.muestra(e.clientX,e.clientY,zl.texto,zl.sel,{color:g.color,borrar:g.borrar,fuente:tx()?getComputedStyle(g.el).fontFamily:""})}};
+    const [a,b]=vpAjusta(g.r.t,g.a,g.b);vpPrev(g,{ini:a,fin:b,color:g.color,borrar:g.borrar});};
   // 3.7: como mucho una vez por imagen
   z.addEventListener("pointermove",e=>{if(!g||e.pointerId!==g.id)return;e.preventDefault();g.y=e.clientY;g.ult=e;
     if(!raf)raf=requestAnimationFrame(()=>{raf=0;if(g&&g.ult)mueve(g.ult)});
@@ -884,7 +883,7 @@ function vpEnlazaSub(s){
   const fin=async e=>{if(!g||e.pointerId!==g.id)return;
     if(raf){cancelAnimationFrame(raf);raf=0;if(e.type!=="pointercancel")mueve(e)}
     const x=g;g=null;VP.subrayando=false;if(auto){clearInterval(auto);auto=0}
-    LUPA.quita();vpPrev(x,null);
+    vpPrev(x,null);
     if(e.type==="pointercancel"){if(x.asa)VP.oculta=null;vpPintaSubs(x.i);return}
     if(x.asa){VP.oculta=null;
       if(Math.hypot(e.clientX-x.x0,e.clientY-x.y0)<9){vpPintaSubs(x.i);const m=vpTodas().find(y=>y.id===x.marca.id);if(m)vpHojaMarca(m);return}
