@@ -174,6 +174,7 @@ svg.ic{width:1.35em;height:1.35em;fill:none;stroke:currentColor;stroke-width:1.9
 #lector.chrome~.toast{bottom:calc(env(safe-area-inset-bottom) + 8.4rem)}
 #lector.marcando~.toast{bottom:calc(env(safe-area-inset-bottom) + 8.8rem)}
 [data-t=oscuro] .toast{background:#3a3a40;border:1px solid #55555c}
+.toast{max-width:min(92vw,34rem);width:max-content;white-space:normal;text-align:center}   /* 3.6: un aviso largo se parte en renglones y no se sale de la pantalla */
 .toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 .toast.act{padding-right:.4rem;white-space:normal;width:max-content;text-align:left}   /* 3.2: un aviso largo con botón se parte en dos líneas y el botón no se sale de la pantalla */
 .toast-act{flex:none}
@@ -265,6 +266,10 @@ label.lab{display:block;font-weight:600;margin:.8rem 0 .3rem}
 #lt-run-bot{bottom:calc(env(safe-area-inset-bottom) + 10px)}
 #lt-top,#lt-bot{position:absolute;left:0;right:0;z-index:5;background:var(--lbg);color:var(--lfg);transition:transform .2s,opacity .2s;--raya:color-mix(in srgb,var(--lfg) 13%,transparent)}
 #lt-top{border-bottom:1px solid var(--raya)}#lt-bot{border-top:1px solid var(--raya)}
+/* 3.6: el renglón que queda medio tapado por las barras se funde con ellas en vez de verse cortado */
+#lt-top:after,#lt-bot:before{content:"";position:absolute;left:0;right:0;height:1.6rem;pointer-events:none}
+#lt-top:after{top:100%;background:linear-gradient(var(--lbg),transparent)}
+#lt-bot:before{bottom:100%;background:linear-gradient(transparent,var(--lbg))}
 #lt-top .btn,#lt-bot .btn:not(.primario){background:none;border:0;color:inherit}
 #lt-top{top:0;display:flex;align-items:center;gap:.4rem;padding:calc(env(safe-area-inset-top) + 4px) max(.5rem,env(safe-area-inset-right)) 6px max(.5rem,env(safe-area-inset-left));transform:translateY(-110%);opacity:0;pointer-events:none}
 #lt-titulo{flex:1;min-width:0;text-align:center;font-weight:700;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1133,3 +1138,29 @@ a.btn{color:var(--fg);text-decoration:none}
 #lt-prog::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:0;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 #lt-prog:focus-visible{outline:2px solid var(--foco);outline-offset:2px;border-radius:8px}
 #lt-globo{position:absolute;bottom:calc(100% - 8px);transform:translateX(-50%);z-index:2;padding:.3rem .6rem;border-radius:8px;background:var(--lfg);color:var(--lbg);font-size:.8rem;font-weight:600;white-space:nowrap;pointer-events:none;max-width:min(80vw,22rem);overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+/* 3.6: la barra de abajo del PDF, como la de los EPUB */
+#vp-bot{display:block;--lfg:var(--fg);--lbg:var(--bg);--lmut:var(--mut)}
+#vp-bot .prog-fila{flex-direction:column;align-items:stretch;gap:0;padding:4px .6rem 0;max-width:52rem;margin:0 auto}
+#vp-mapa{position:absolute;left:11px;right:11px;pointer-events:none}
+#vp-t{font-size:.8rem;color:var(--mut)}
+#vp-r{flex:1;width:100%;min-width:0;margin:0;cursor:pointer;accent-color:var(--ac)}
+#vp-mapa i{position:absolute;bottom:0;width:2px;margin-left:-1px;border-radius:1px;background:var(--lmut);opacity:.75}
+#vp-segs{position:absolute;left:11px;right:11px;top:29px;height:6px;display:flex;gap:var(--hueco,3px);pointer-events:none}
+#vp-segs span{position:relative;min-width:1px;height:100%;border-radius:3px;background:color-mix(in srgb,var(--lfg) 15%,var(--lbg));overflow:hidden}
+#vp-segs span.aqui{background:color-mix(in srgb,var(--lfg) 24%,var(--lbg))}
+#vp-segs i{display:block;height:100%;width:0;background:var(--ac)}
+#vp-mapa{top:8px;height:14px}
+#vp-mapa i{width:3px;margin-left:-1.5px;border-radius:1.5px;opacity:1;background:var(--c,var(--lmut));box-shadow:0 0 0 .5px color-mix(in srgb,var(--lfg) 25%,transparent)}
+#vp-r{position:relative;z-index:1;-webkit-appearance:none;appearance:none;background:transparent;height:46px;padding-top:18px;box-sizing:border-box}
+#vp-r::-webkit-slider-runnable-track{height:28px;background:transparent}
+#vp-r::-moz-range-track{height:28px;background:transparent}
+#vp-r::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;margin-top:3px;border-radius:50%;background:#fff;border:0;box-shadow:0 1px 4px rgba(0,0,0,.35),0 0 0 .5px rgba(0,0,0,.12)}
+#vp-r::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:0;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+#vp-r:focus-visible{outline:2px solid var(--foco);outline-offset:2px;border-radius:8px}
+#vp-globo{position:absolute;bottom:calc(100% - 8px);transform:translateX(-50%);z-index:2;padding:.3rem .6rem;border-radius:8px;background:var(--lfg);color:var(--lbg);font-size:.8rem;font-weight:600;white-space:nowrap;pointer-events:none;max-width:min(80vw,22rem);overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+/* 3.6: lo buscado en «Leer como texto»: recuadro además del color */
+.vp-tx .vt-bu{background:#ffd54a;color:#1a1a1a;outline:2px solid var(--ac);outline-offset:1px;border-radius:2px}
+/* 3.6: traducir la frase */
+.trad{margin-top:.6rem}.trad-r:empty{display:none}.trad-r{margin-top:.4rem}
+.trad-t{margin:.2rem 0 .5rem;padding:.5rem .7rem;border-left:3px solid var(--ac);background:color-mix(in srgb,var(--fg) 6%,transparent);border-radius:0 8px 8px 0}
+#vp-mapa i{height:100%}

@@ -118,9 +118,11 @@ function vpHTML(){
       <button class="btn icono vp-cap" id="vp-capsig" data-v="capsig" hidden><span aria-hidden="true">»</span></button>
     </div>
     <footer id="vp-bot">
-      <button class="btn icono" data-v="ant" aria-label="Página anterior"><span data-i="atras"></span></button>
-      <div class="vp-prog"><input type="range" id="vp-r" min="1" max="1" step="1" value="1" aria-label="Página"><span id="vp-t" aria-hidden="true"></span></div>
-      <button class="btn icono" data-v="sig" aria-label="Página siguiente"><span data-i="adelante"></span></button>
+      <div class="prog-fila">
+        <div class="prog-cab" aria-hidden="true"><b id="vp-cap-n"></b><span id="vp-cap-i"></span></div>
+        <div class="prog-w"><div id="vp-mapa" aria-hidden="true" hidden></div><div id="vp-segs" aria-hidden="true"></div><input type="range" id="vp-r" min="1" max="1" step="1" value="1" aria-label="Página"><div id="vp-globo" aria-hidden="true" hidden></div></div>
+        <div class="prog-pie" aria-hidden="true"><span id="vp-cap-q"></span><span id="vp-t"></span></div>
+      </div>
     </footer>
     <div id="vp-anuncio" class="sr" role="status" aria-live="polite"></div>`;
   document.body.appendChild(s);iconos(s);vpEnlaza(s);vpEnlazaSub(s);if(typeof vpMasEnlaza==="function")vpMasEnlaza(s);
@@ -318,8 +320,7 @@ function vpEstado(){
   const mb=$("#visor-pdf [data-v=marcador]"),ya=(VP.m&&VP.m.marcadores||[]).some(x=>+x.off===i);
   mb.setAttribute("aria-pressed",String(ya));mb.setAttribute("aria-label",ya?"Quitar el marcador de esta página":"Marcador en esta página");
   $("#vp-anuncio").textContent=nom;
-  $("#visor-pdf [data-v=ant]").disabled=i<=0;$("#visor-pdf [data-v=sig]").disabled=ult>=n-1;
-  vpPie();
+  vpPie();vpBarra();
 }
 let vpGT=0;
 function vpGuardaPos(ya){clearTimeout(vpGT);const id=VP.id,i=VP.pag,n=VP.n,g=VP.vista==="dos"?vpGrupo(i):[i],ult=g[g.length-1];if(!id||!n)return;
@@ -343,6 +344,47 @@ async function vpMideTamanos(tok){
     if(i%20===19)await new Promise(r=>setTimeout(r,0))}
 }
 
+/* --- 3.6: la barra de abajo del PDF, como la de los EPUB (3.5): nombre del capítulo y «N de M», la barra partida en los
+   capítulos del índice del PDF y rellena hasta donde vas, una rayita de color por los subrayados, lo que queda y el globo --- */
+function vpCapDe(i){const l=vpCaps();let k=-1;for(let j=0;j<l.length;j++){if(l[j].pag<=i)k=j;else break}return k>=0?{...l[k],i:k,n:l.length}:null}
+function vpBarra(){
+  const el=$("#vp-segs");if(!el||!VP.doc)return;
+  const n=Math.max(1,VP.n),l=vpCaps(),g=VP.vista==="dos"?vpGrupo(VP.pag):[VP.pag],u=g[g.length-1];
+  const k=VP.id+":"+n+":"+l.length;
+  if(el._k!==k){el._k=k;const una=l.length<2||l.length>160;
+    const ini=una?[0]:l.map((c,j)=>j===0?0:c.pag),fin=ini.map((x,j)=>j+1<ini.length?ini[j+1]:n);
+    el.classList.toggle("una",una);el.style.setProperty("--hueco",l.length>90?"1px":l.length>40?"2px":"3px");
+    el.innerHTML=ini.map((a,j)=>`<span style="flex:${Math.max(.0001,(fin[j]-a)/n).toFixed(5)}"><i></i></span>`).join("");el._ini=ini;el._fin=fin}
+  const pos=u+1;const sp=el.children;
+  for(let j=0;j<sp.length;j++){const a=el._ini[j],b=el._fin[j],f=Math.max(0,Math.min(1,(pos-a)/Math.max(1,b-a)));sp[j].firstChild.style.width=(f*100).toFixed(2)+"%";sp[j].classList.toggle("aqui",VP.pag>=a&&VP.pag<b)}
+  const c=vpCapDe(VP.pag);
+  $("#vp-cap-n").textContent=c?c.label:(VP.m?VP.m.titulo:"");
+  $("#vp-cap-i").textContent=c&&l.length>=2?`${c.i+1} de ${l.length}`:"";
+  const d=vpDestinosCap(),spg=vpSegPag(),qc=Math.max(0,d.fin-u),ql=Math.max(0,n-1-u),hayCap=l.length>=2&&qc<ql;
+  $("#vp-cap-q").textContent=hayCap?(qc?`Quedan ${qc} pág. en el capítulo${spg?" · "+vpDura(qc*spg):""}`:"Última página del capítulo"):(ql?`Quedan ${ql} pág.${spg?" · "+vpDura(ql*spg):""}`:"Última página");
+  $("#vp-t").textContent=`Pág. ${g.length>1?(g[0]+1)+"-"+(u+1):u+1} de ${n} · ${Math.round(100*(u+1)/n)} %`;
+  vpMapa();
+}
+function vpMapa(){
+  const el=$("#vp-mapa");if(!el||!VP.doc)return;
+  const ms=vpTodas(),n=Math.max(1,VP.n),k=ms.length+":"+ms.reduce((a,m)=>a+m.cap*7919+m.ini+(m.color||"").length,0)+":"+n;if(el._k===k)return;el._k=k;
+  const N=Math.min(120,n),b=new Array(N).fill(0),cs=new Array(N).fill(null).map(()=>({}));
+  ms.forEach(m=>{const i=Math.min(N-1,Math.floor(N*m.cap/n));b[i]++;cs[i][m.color]=(cs[i][m.color]||0)+1});
+  const col=i=>{const c=Object.entries(cs[i]).sort((a,b)=>b[1]-a[1])[0];if(!c)return "";try{return colorInfo(c[0]).css}catch(e){return ""}};
+  el.innerHTML=b.map((x,i)=>x?`<i style="left:${(100*(i+.5)/N).toFixed(2)}%;--c:${col(i)}"></i>`:"").join("");
+  el.hidden=!ms.length;
+}
+function vpGlobo(i){
+  const g=$("#vp-globo"),r=$("#vp-r");if(!g||!r)return;const c=vpCapDe(i);
+  g.textContent=(c?corto(c.label,40)+" · ":"")+"pág. "+(i+1);g.hidden=false;
+  const f=VP.n>1?i/(VP.n-1):0,w=r.clientWidth;g.style.left=(11+f*(w-22))+"px";
+}
+// 3.6: en el iPhone en vertical, la página de un PDF con texto se ve pequeña: la primera vez se ofrece «Leer como texto»
+function vpOfreceTexto(){
+  if(VP.escaneado||vpEsComic()||vpPref().texto||innerWidth>=600||innerHeight<innerWidth)return;
+  if(store.get("bib.pdf-oferta-texto",0))return;store.set("bib.pdf-oferta-texto",Date.now());
+  toast("¿Letra pequeña? Lee este PDF como texto, con tu letra y tu tamaño.",{label:"Probar",fn:()=>{const p=vpPref();p.texto=true;vpGuardaPref(p);vpRepinta()}});
+}
 /* --- 3.2: «Volver a donde estaba», capítulos, tiempo que queda y pie --- */
 function vpPintaVolver(){const v=$("#vp-volver");if(v)v.hidden=VP.volver==null}
 // capítulos: entradas del nivel de arriba del índice del PDF (con su página), sin repetir página
@@ -495,6 +537,7 @@ function vpHojaBuscar(btn){
     ul.innerHTML=res.map(x=>{const r=VP.txt.get(x.i),a=Math.max(0,x.k-50),b=Math.min(r.p.length,x.k+v.length+60),t=r.t.replace(/\s+/g," ");
       return `<li><button class="fila-m" data-vir="${x.i}"><span>${a>0?"…":""}${esc(t.slice(a,x.k))}<mark>${esc(t.slice(x.k,x.k+v.length))}</mark>${esc(t.slice(x.k+v.length,b))}${b<t.length?"…":""}</span><small>Pág. ${x.i+1}</small></button></li>`}).join("");
     for(const k of VP.vistas.keys())vpPintaResaltes(k);
+    if(VP.vista==="texto"&&typeof vtPinta==="function")VP.els.forEach((el,k)=>vtPinta(k));   // 3.6: también en «Leer como texto»
   };
   h.querySelector("[data-vb=ir]").addEventListener("click",busca);
   q.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();busca()}});
@@ -568,8 +611,9 @@ function vpEnlaza(s){
     else if(a==="capant")vpSaltaCap("ant");else if(a==="capsig")vpSaltaCap("sig");
   });
   const r=s.querySelector("#vp-r");
-  r.addEventListener("input",()=>{$("#vp-t").textContent=`${r.value} de ${VP.n}`});
-  r.addEventListener("change",()=>vpIr(+r.value-1,{salto:true}));
+  r.addEventListener("input",()=>vpGlobo(+r.value-1));
+  r.addEventListener("change",()=>{$("#vp-globo").hidden=true;vpIr(+r.value-1,{salto:true})});
+  ["pointerup","pointercancel","blur"].forEach(n=>r.addEventListener(n,()=>setTimeout(()=>{$("#vp-globo").hidden=true},50)));
   const z=s.querySelector("#vp-z");let t0=null;
   z.addEventListener("scroll",()=>{if(VP.vista!=="cont"&&VP.vista!=="texto")return;clearTimeout(VP.scT);VP.scT=setTimeout(vpScrollCont,80)},{passive:true});
   z.addEventListener("pointerdown",e=>{t0={x:e.clientX,y:e.clientY,t:Date.now(),sl:z.scrollLeft,st:z.scrollTop}});
@@ -693,7 +737,7 @@ function vpHojaMarca(m,btn){
     return editorExtra(x,{sug:etqDe(todas),rels,otras})};
   const h=abrirHoja("Subrayado",`<blockquote class="vp-cita"><span class="nt-x${m.color==="linea"?" linea":""}" style="--c:${colorInfo(m.color).css}">${esc(corto(m.texto,600))}</span><small>Pág. ${i+1}</small></blockquote>
     <div class="colores mini" role="radiogroup" aria-label="Color del subrayado">${COLORES.map(k=>`<button class="col" role="radio" aria-checked="${k.id===m.color}" data-vmc="${k.id}">${muestraCol(k)}${k.nombre}</button>`).join("")}</div>
-    <label class="lab" for="vp-nota">Nota</label><textarea id="vp-nota" rows="3" placeholder="Escribe aquí lo que quieras recordar…">${esc(m.nota||"")}</textarea>${dic}
+    <label class="lab" for="vp-nota">Nota</label><textarea id="vp-nota" rows="3" placeholder="Escribe aquí lo que quieras recordar…">${esc(m.nota||"")}</textarea>${dic}${traduceHTML(m.texto,meta&&meta.idioma)}
     <div class="nt-ed" data-id="${esc(m.id)}">${extra()}</div>
     <div class="fila"><button class="btn" data-vm="copiar"><span data-i="copiar"></span>Copiar la cita</button><button class="btn peligro" data-vm="borrar">Borrar</button></div>`,null,async()=>{
       const t=(h.querySelector("#vp-nota")||{}).value;if(t!==undefined&&t!==(m.nota||"")){const l=(VP.marcas.get(i)||[]).map(x=>x.id===m.id?{...x,nota:t}:{...x});await vpGuardaPagina(i,l);vpPintaSubs(i)}},{ancla:btn});
@@ -706,6 +750,7 @@ function vpHojaMarca(m,btn){
   h.addEventListener("keydown",e=>{teclaExtra(e,ctx)});h.addEventListener("change",e=>{cambioExtra(e,ctx)});
   h.addEventListener("click",async e=>{
     if(await clicExtra(e,ctx))return;
+    if(await traduceClic(e,h,m.texto,meta&&meta.idioma,h.querySelector("#vp-nota")))return;   // 3.6
     const dw=e.target.closest(".dic a[data-w]");if(dw&&typeof vocAnadir==="function"){vocAnadir(dw.dataset.w,m,{meta,frase:vpFrase(i,m.ini,m.fin)});return}
     const c=e.target.closest("[data-vmc]");
     if(c){const l=(VP.marcas.get(i)||[]).map(x=>x.id===m.id?{...x,color:c.dataset.vmc}:{...x});m.color=c.dataset.vmc;await vpGuardaPagina(i,l);vpPintaSubs(i);
@@ -780,7 +825,7 @@ async function vpMiraEscaneado(tok){
   const n=Math.min(VP.n,6);let letras=0;
   for(let i=0;i<n;i++){let r;try{r=await vpTexto(i)}catch(e){continue}if(tok!==VP.tok)return;letras+=r.t.replace(/\s+/g,"").length}
   VP.escaneado=letras<30;
-  if(!VP.escaneado)return;
+  if(!VP.escaneado){vpOfreceTexto();return}
   const vistos=store.get("bib.pdf-escaneo",{});if(vistos[VP.id])return;vistos[VP.id]=Date.now();store.set("bib.pdf-escaneo",vistos);
   toast("Este PDF es un escaneo: no se puede subrayar ni buscar.",{label:"Qué hacer",fn:()=>vpHojaEscaneado()});
 }

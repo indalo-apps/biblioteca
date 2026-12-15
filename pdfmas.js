@@ -109,7 +109,28 @@ function vtEstima(){const z=$("#vp-z");let s=0,n=0;for(const h of VP.txH.values(
 function vtMonta(hoja){
   vtAplica();const f=document.createDocumentFragment();for(let i=0;i<VP.n;i++)f.appendChild(vtEl(i));hoja.appendChild(f);
   VP.io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting)vtPon(+e.target.dataset.p).catch(()=>{})},{root:$("#vp-z"),rootMargin:"150% 0px"});
-  VP.els.forEach(el=>VP.io.observe(el));
+  const io=VP.io,tok=VP.tok;
+  // 3.6: antes de poner el texto se buscan las cabeceras y pies que se repiten en las páginas, para no enseñarlos
+  VP.cabsP=vtCabeceras(tok).catch(()=>{}).finally(()=>{VP.cabsP=null;if(tok===VP.tok&&VP.io===io)VP.els.forEach(el=>io.observe(el))});
+}
+/* 3.6: cabeceras y pies repetidos. Se miran hasta 14 páginas repartidas: las dos primeras y las dos últimas líneas de cada
+   una, sin números (el número de página cambia). Las que salen en al menos 3 páginas y en el 30 % de las miradas son
+   cabeceras o pies («Capítulo 2 · Título del libro», «Editorial · 2019») y en «Leer como texto» se ocultan como el número. */
+const vtClave=s=>plano(s).replace(/\d+/g,"#").replace(/[\s·|.\-–—]+/g," ").trim();
+async function vtCabeceras(tok){
+  if(VP.cabsId===VP.id&&VP.cabs)return;
+  VP.cabs=new Set();VP.cabsId=VP.id;
+  const n=VP.n;if(n<4)return;
+  const pags=[];const m=Math.min(14,n-1);for(let k=0;k<m;k++)pags.push(1+Math.floor(k*(n-1)/m));
+  const cuenta=new Map(),medio=new Set();let vistas=0;
+  for(const i of [...new Set(pags)]){let r;try{r=await vpTexto(i)}catch(e){continue}if(tok!==VP.tok)return;
+    const lin=vtLineas(r);if(lin.length<3)continue;vistas++;
+    const ks=new Set();[lin[0],lin[1],lin[lin.length-2],lin[lin.length-1]].forEach(l=>{const k=vtClave(r.t.slice(l.ini,l.fin));if(k.replace(/[# ]/g,"").length>=3&&k.length<=90)ks.add(k)});
+    // una clave que también sale entre las líneas de en medio es texto corriente, no cabecera
+    for(let j=2;j<lin.length-2;j++)medio.add(vtClave(r.t.slice(lin[j].ini,lin[j].fin)));
+    ks.forEach(k=>cuenta.set(k,(cuenta.get(k)||0)+1))}
+  cuenta.forEach((c,k)=>{if(c>=3&&c>=vistas*.3&&!medio.has(k))VP.cabs.add(k)});
+  if(VP.cabs.size)VP.txt.forEach(r=>{if(r)delete r.vt});
 }
 function vtEl(i){
   let el=VP.els.get(i);if(el)return el;
@@ -121,7 +142,7 @@ function vtEl(i){
 async function vtPon(i){
   const sec=vtEl(i);if(sec.dataset.ok)return true;if(sec._p)return sec._p;
   const tok=VP.tok;
-  sec._p=(async()=>{const r=await vpTexto(i);if(tok!==VP.tok)return false;if(!r.vt)r.vt=vtPrepara(r);
+  sec._p=(async()=>{if(VP.cabsP)await VP.cabsP;const r=await vpTexto(i);if(tok!==VP.tok)return false;if(!r.vt)r.vt=vtPrepara(r);
     const z=$("#vp-z"),arriba=sec.isConnected&&sec.offsetTop+sec.offsetHeight<=z.scrollTop+1,antes=sec.offsetHeight;
     sec.querySelector(".vt-c").innerHTML=vtHTML(i,r);sec.style.minHeight="";sec.dataset.ok="1";
     const h=sec.offsetHeight;VP.txH.set(i,h);
@@ -132,8 +153,8 @@ async function vtPon(i){
 // líneas y párrafos de una página: los trozos de PDF.js se juntan en líneas (por su altura en la página) y las líneas en
 // párrafos (por el hueco entre líneas, la sangría, las líneas cortas que acaban en punto y los títulos, que van en letra
 // mayor). Se ocultan el número de página (primera o última línea, si solo es un número) y el guion de fin de línea.
-function vtPrepara(r){
-  const t=r.t,lin=[];let cur=null,eol=true;
+function vtLineas(r){
+  const lin=[];let cur=null,eol=true;
   for(const [ini,it] of r.items){
     const s=it.str||"",tr=it.transform||[1,0,0,1,0,0],h=Math.hypot(tr[2],tr[3])||Math.abs(tr[3])||10,X=tr[4],Y=tr[5],w=it.width||0;
     if(!s.trim()){if(cur&&!eol)cur.fin=ini+s.length;eol=it.hasEOL?true:eol;continue}
@@ -141,6 +162,10 @@ function vtPrepara(r){
     else{cur.fin=ini+s.length;cur.x0=Math.min(cur.x0,X);cur.x1=Math.max(cur.x1,X+w);cur.h=Math.max(cur.h,h)}
     eol=!!it.hasEOL;
   }
+  return lin;
+}
+function vtPrepara(r){
+  const t=r.t,lin=vtLineas(r);
   if(!lin.length)return {par:[],hid:[]};
   const med=a=>{if(!a.length)return 0;const b=a.slice().sort((x,y)=>x-y);return b[b.length>>1]};
   const H=med(lin.map(l=>l.h))||10,gaps=[];
@@ -149,6 +174,8 @@ function vtPrepara(r){
   const txt=l=>t.slice(l.ini,l.fin),hid=[];
   const soloNum=l=>/^\s*[-–—]?\s*\d{1,4}\s*[-–—]?\s*$/.test(txt(l));
   if(lin.length>1){if(soloNum(lin[0]))lin[0].oc=true;if(soloNum(lin[lin.length-1]))lin[lin.length-1].oc=true}
+  // 3.6: cabeceras y pies repetidos (vtCabeceras), solo entre las dos primeras y las dos últimas líneas
+  if(VP.cabs&&VP.cabs.size&&lin.length>2)[0,1,lin.length-2,lin.length-1].forEach(j=>{const l=lin[j];if(l&&l.h<=H*1.18&&VP.cabs.has(vtClave(txt(l))))l.oc=true});
   const vis=lin.filter(l=>!l.oc);lin.filter(l=>l.oc).forEach(l=>hid.push([l.ini,l.fin]));
   const grande=l=>l.h>H*1.18;
   const corta=(A,B)=>{const gap=A.y-B.y,fin=/[.!?:;…»"”)\]]$/.test(txt(A).trimEnd());
@@ -172,6 +199,12 @@ function vtHTML(i,r,prev){
   if(!par.length)return `<p class="vt-vacio">Esta página no tiene texto (es una imagen o un escaneo). Toca «Pág. ${i+1}» para verla.</p>`;
   const marcas=VP.marcas.get(i)||[],osc=lectorOscuro(),sn=VP.senal&&VP.senal.i===i?VP.senal:null;
   const oculto=(a,b)=>hid.some(([x,y])=>a>=x&&b<=y);
+  // 3.6: lo buscado, señalado también en «Leer como texto»
+  // (r.p junta los espacios seguidos: pmap pasa de su posición a la del texto de la página)
+  const bus=[];if(VP.busca&&r.p){
+    if(!r.pmap){const pm=[];let ant=false;for(let k=0;k<t.length;k++){const w=/\s/.test(t[k]);if(w&&ant)continue;pm.push(k);ant=w}r.pmap=pm}
+    const L=VP.busca.length;let k=r.p.indexOf(VP.busca);
+    while(k>=0&&bus.length<200){const a=r.pmap[k],b=r.pmap[k+L-1];if(a!=null&&b!=null)bus.push([a,b+1]);k=r.p.indexOf(VP.busca,k+L)}}
   const cortes=new Set();hid.forEach(([x,y])=>{cortes.add(x);cortes.add(y)});
   const estilo=(o,e,sp)=>{
     const dentro=m=>sp?m.ini<=o&&m.fin>=e:m.ini<e&&m.fin>o;
@@ -180,6 +213,7 @@ function vtHTML(i,r,prev){
     else{const m=marcas.find(dentro);if(m){const c=colorInfo(m.color);mid=m.id;
       st=m.color==="linea"?`text-decoration-line:underline;-webkit-text-decoration-line:underline;text-decoration-color:${c.css};-webkit-text-decoration-color:${c.css};text-decoration-thickness:2px;text-underline-offset:3px`:`background:${osc?c.fondoN:c.fondo}`;if(VP.flash===m.id)cls+=" vt-fl"}}
     if(sn&&dentro(sn))cls+=" vt-sn";
+    if(!sp&&bus.some(([a,b])=>a<e&&b>o))cls+=" vt-bu";
     return (cls?` class="${cls.trim()}${sp?" vt-s":""}"`:sp?` class="vt-s"`:"")+(st?` style="${st}"`:"")+(mid?` data-mid="${esc(mid)}"`:"");
   };
   let h="";
