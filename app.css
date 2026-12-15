@@ -415,8 +415,7 @@ label.lab{display:block;font-weight:600;margin:.8rem 0 .3rem}
 #lector.fija #lt-run-top{font-weight:600}
 #lector.fija #lt-run-bot{font-size:.8rem;font-variant-numeric:tabular-nums}
 #lector.fija .prog-fila{max-width:980px;margin:0 auto}
-#lector.fija .prog-w{flex:1 1 150px;min-width:120px}
-#lector.fija #lt-prog-t{flex:0 1 25em;max-width:none;min-width:12em;white-space:normal;overflow:visible;text-overflow:clip;text-align:left;line-height:1.25}
+
 /* dos páginas: una línea suave en el centro */
 #lt-stage.dos #lt-view::after{content:"";position:absolute;top:0;bottom:0;left:50%;width:1px;background:linear-gradient(transparent,var(--raya,rgba(0,0,0,.1)) 20%,var(--raya,rgba(0,0,0,.1)) 80%,transparent);pointer-events:none;--raya:color-mix(in srgb,var(--lfg) 14%,transparent)}
 /* colores en la barra de subrayar, legibles en cualquier tema */
@@ -1113,3 +1112,24 @@ a.btn{color:var(--fg);text-decoration:none}
 .uv-b .btn.primario{flex:1}
 @media(prefers-reduced-motion:no-preference){.ultvez{animation:uvSube .22s ease-out}@keyframes uvSube{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}}
 .lib-pdf[data-f]::after{content:attr(data-f)}
+/* ===== 3.5: barra de abajo por capítulos, con tus subrayados ===== */
+#lt-bot .prog-fila{flex-direction:column;align-items:stretch;gap:0;padding:4px .6rem 0}
+.prog-cab,.prog-pie{display:flex;justify-content:space-between;align-items:baseline;gap:.8rem;min-width:0;padding:0 11px}
+.prog-cab b{font-size:.95rem;font-weight:700;color:var(--lfg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.prog-cab span,.prog-pie span{flex:none;font-size:.8rem;color:var(--lmut);white-space:nowrap;font-variant-numeric:tabular-nums}
+.prog-pie span:first-child{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#lt-bot #lt-prog-t{flex:none;min-width:0;max-width:none;overflow:visible;text-align:right}
+.prog-w{height:46px}
+#lt-segs{position:absolute;left:11px;right:11px;top:29px;height:6px;display:flex;gap:var(--hueco,3px);pointer-events:none}
+#lt-segs span{position:relative;min-width:1px;height:100%;border-radius:3px;background:color-mix(in srgb,var(--lfg) 15%,var(--lbg));overflow:hidden}
+#lt-segs span.aqui{background:color-mix(in srgb,var(--lfg) 24%,var(--lbg))}
+#lt-segs i{display:block;height:100%;width:0;background:var(--ac)}
+#lt-mapa{top:8px;height:14px}
+#lt-mapa i{width:3px;margin-left:-1.5px;border-radius:1.5px;opacity:1;background:var(--c,var(--lmut));box-shadow:0 0 0 .5px color-mix(in srgb,var(--lfg) 25%,transparent)}
+#lt-prog{position:relative;z-index:1;-webkit-appearance:none;appearance:none;background:transparent;height:46px;padding-top:18px;box-sizing:border-box}
+#lt-prog::-webkit-slider-runnable-track{height:28px;background:transparent}
+#lt-prog::-moz-range-track{height:28px;background:transparent}
+#lt-prog::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;margin-top:3px;border-radius:50%;background:#fff;border:0;box-shadow:0 1px 4px rgba(0,0,0,.35),0 0 0 .5px rgba(0,0,0,.12)}
+#lt-prog::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:0;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+#lt-prog:focus-visible{outline:2px solid var(--foco);outline-offset:2px;border-radius:8px}
+#lt-globo{position:absolute;bottom:calc(100% - 8px);transform:translateX(-50%);z-index:2;padding:.3rem .6rem;border-radius:8px;background:var(--lfg);color:var(--lbg);font-size:.8rem;font-weight:600;white-space:nowrap;pointer-events:none;max-width:min(80vw,22rem);overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 8px rgba(0,0,0,.2)}
