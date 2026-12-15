@@ -138,7 +138,7 @@ function pintaCapBarra(cap,off){
   const sp=el.children;for(let i=0;i<sp.length;i++){const a=el._ini[i],b=el._fin[i],f=b>a?Math.max(0,Math.min(1,(abs-a)/(b-a))):(abs>=b?1:0);sp[i].firstChild.style.width=(f*100).toFixed(2)+"%";sp[i].classList.toggle("aqui",abs>=a&&abs<b)}
   const c=capActual(cap,off);
   $("#lt-cap-n").textContent=c&&c.label?c.label:etiquetaPos(cap,off);
-  $("#lt-cap-i").textContent=c&&l.length>=2?`Capítulo ${c.i+1} de ${l.length}`:"";
+  $("#lt-cap-i").textContent=c&&l.length>=2?`${c.i+1} de ${l.length}`:"";   // 3.6: sin «Capítulo», que no case con «Capítulo tercero» cuando el índice trae portada o prólogo
 }
 function pintaCinta(){const m=!!marcaAqui();$("#lt-cinta").hidden=!m;$("#lt-top [data-a=marcador]").setAttribute("aria-pressed",String(m))}
 /* Un marcador quitado se apunta en «bib.borradas» (como los subrayados) para que una copia de otro dispositivo no lo devuelva */
@@ -316,6 +316,30 @@ async function restaurar(partes){
   for(const p of [...partes].reverse()){await fijarMarcas(p.cap,p.vieja);if(lector&&lector.cap===p.cap)lector.setMarcas(p.vieja)}
 }
 function urlDic(w,idioma){const l=String(idioma||L&&L.idioma||"es").slice(0,2).toLowerCase();w=encodeURIComponent(w.toLowerCase());return l==="es"||!/^[a-z]{2}$/.test(l)?`https://dle.rae.es/${w}`:`https://${l}.wiktionary.org/wiki/${w}`}
+/* 3.6: traducir la frase de un subrayado en libros en otro idioma. «Traducir» pide la traducción al servicio gratuito de
+   MyMemory (sin clave; solo se envía el texto del subrayado) y la enseña con «Añadir a la nota»; si no responde, queda el
+   enlace al Traductor de Google, que también está siempre. */
+const idioma2=x=>String(x||"").slice(0,2).toLowerCase();
+const pideTraduccion=idioma=>{const l=idioma2(idioma);return /^[a-z]{2}$/.test(l)&&l!=="es"};
+function traduceHTML(texto,idioma){
+  if(!pideTraduccion(idioma)||!String(texto||"").trim())return "";
+  const q=encodeURIComponent(corto(texto,1500));
+  return `<div class="trad"><div class="fila"><button class="btn" data-trad="1">🌐 Traducir</button><a class="btn" href="https://translate.google.com/?sl=${idioma2(idioma)}&tl=es&op=translate&text=${q}" target="_blank" rel="noopener">Traductor de Google</a></div><div class="trad-r" role="status" aria-live="polite"></div></div>`;
+}
+async function traduceClic(e,h,texto,idioma,ta){
+  const b=e.target.closest("[data-trad],[data-trad-nota]");if(!b||!h.contains(b))return false;
+  const r=h.querySelector(".trad-r");
+  if(b.dataset.tradNota){const t=r.dataset.t||"";if(t&&ta){ta.value=(ta.value.trim()?ta.value.trim()+"\n\n":"")+"Traducción: "+t;ta.dispatchEvent(new Event("input",{bubbles:true}));ta.dispatchEvent(new Event("change",{bubbles:true}));b.disabled=true;b.textContent="Añadida a la nota ✓"}return true}
+  b.disabled=true;r.textContent="Traduciendo…";
+  try{const u=`https://api.mymemory.translated.net/get?q=${encodeURIComponent(corto(texto,480))}&langpair=${idioma2(idioma)}|es`;
+    const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),9000);const res=await fetch(u,{signal:ctl.signal});clearTimeout(to);
+    const j=await res.json(),t=j&&j.responseData&&String(j.responseData.translatedText||"").trim();
+    if(!res.ok||!t||/MYMEMORY WARNING|QUERY LENGTH LIMIT/i.test(t))throw new Error("sin traducción");
+    const tx=document.createElement("textarea");tx.innerHTML=t;const limpio=tx.value;   // viene con entidades HTML
+    r.dataset.t=limpio;r.innerHTML=`<p class="trad-t" lang="es">${esc(limpio)}</p>${ta?`<button class="btn" data-trad-nota="1">Añadir a la nota</button>`:""}<p class="hint">Traducción automática (MyMemory): puede tener errores.</p>`;
+  }catch(err){r.innerHTML=`<p class="hint">No se ha podido traducir ahora. Usa «Traductor de Google».</p>`;b.disabled=false}
+  return true;
+}
 function editarMarca(m){
   const cap=m.cap!=null?m.cap:lector.cap;
   const real=(MARC.get(cap)||[]).find(x=>x.id===m.id);if(!real)return;
@@ -324,13 +348,14 @@ function editarMarca(m){
   const cols=COLORES.map(c=>`<button class="col" role="radio" aria-checked="${c.id===real.color}" data-c="${c.id}">${muestraCol(c)}${c.nombre}</button>`).join("");
   const h=abrirHoja("Subrayado",`<p class="cita-t" style="--c:${colorInfo(real.color).css};font-family:inherit">«${esc(real.texto)}»</p>
     <div class="colores" role="radiogroup" aria-label="Color del subrayado" style="margin:.6rem 0">${cols}</div>
-    <label class="lab" for="nota-m">Nota (opcional)</label><textarea id="nota-m" rows="3" placeholder="Escribe aquí lo que quieras recordar…">${esc(real.nota||"")}</textarea>${dic}`,
+    <label class="lab" for="nota-m">Nota (opcional)</label><textarea id="nota-m" rows="3" placeholder="Escribe aquí lo que quieras recordar…">${esc(real.nota||"")}</textarea>${dic}${traduceHTML(real.texto,L&&L.idioma)}`,
     `<div class="fila"><button class="btn" data-x="copiar">Copiar cita</button><button class="btn" data-x="tarjeta">🖼 Tarjeta</button><button class="btn peligro" data-x="borrar">Borrar subrayado</button><button class="btn primario" data-cerrar="1" style="margin-left:auto">Listo</button></div>`);
   const ta=h.querySelector("#nota-m");
   const guarda=async()=>{const lista=(MARC.get(cap)||[]).map(x=>({...x}));const x=lista.find(y=>y.id===real.id);if(!x)return;x.nota=ta.value.trim();await fijarMarcas(cap,lista);if(lector.cap===cap)lector.setMarcas(lista)};
   let t=null;ta.addEventListener("input",()=>{clearTimeout(t);t=setTimeout(guarda,500)});
   ta.addEventListener("blur",guarda);
   h.addEventListener("click",async e=>{
+    if(await traduceClic(e,h,real.texto,L&&L.idioma,ta))return;   // 3.6
     const dw=e.target.closest(".dic a[data-w]");if(dw&&typeof vocAnadir==="function"){vocAnadir(dw.dataset.w,real);return}   // 2.21
     const c=e.target.closest("[data-c]");
     if(c){const lista=(MARC.get(cap)||[]).map(x=>({...x}));const x=lista.find(y=>y.id===real.id);x.color=c.dataset.c;await fijarMarcas(cap,lista);if(lector.cap===cap)lector.setMarcas(lista);

@@ -30,7 +30,7 @@ with sync_playwright() as p:
         r = pg.evaluate("()=>({n:$('#lt-cap-n').textContent,i:$('#lt-cap-i').textContent,q:$('#lt-cap-q').textContent,t:$('#lt-prog-t').textContent,segs:document.querySelectorAll('#lt-segs span').length,nav:capitulosNav().length,aqui:[...document.querySelectorAll('#lt-segs span')].findIndex(s=>s.classList.contains('aqui')),llenos:[...document.querySelectorAll('#lt-segs i')].map(i=>parseFloat(i.style.width))})")
         ok(r["segs"] == r["nav"] and r["segs"] >= 2, f"la barra va partida en sus capítulos ({r['segs']})")
         cur = r["aqui"]
-        ok(r["i"] == f"Capítulo {cur+1} de {r['nav']}" and r["n"], f"arriba, el capítulo y «Capítulo N de M» ({r['n']} · {r['i']})")
+        ok(r["i"] == f"{cur+1} de {r['nav']}" and r["n"], f"arriba, el capítulo y «Capítulo N de M» ({r['n']} · {r['i']})")
         ok(all(x == 100 for x in r["llenos"][:cur]) and all(x == 0 for x in r["llenos"][cur+1:]), f"los capítulos de antes llenos y los de después vacíos {r['llenos']}")
         ok("capítulo" in r["q"].lower() and "del libro" in r["t"], f"abajo, lo que queda del capítulo y del libro ({r['q']} | {r['t']})")
         cols = pg.evaluate("()=>[...document.querySelectorAll('#lt-mapa i')].map(i=>i.style.getPropertyValue('--c'))")
