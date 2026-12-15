@@ -1,6 +1,6 @@
 # © 2026 Carlos Moreno Otto. Todos los derechos reservados.
 # Pruebas de la 3.7: subrayar más fluido. Mientras se arrastra solo se pinta lo nuevo (capa-b; la de los subrayados no se toca),
-# aviso al mantener el dedo, lupa, tiradores para alargar o acortar (con su nota), barra del borde y lo mismo en los PDF.
+# aviso al mantener el dedo, tiradores para alargar o acortar (con su nota), barra del borde y lo mismo en los PDF.
 #   python3 -m http.server 8123 &   y   python3 tests/v370.py
 import os
 from playwright.sync_api import sync_playwright
@@ -40,12 +40,11 @@ with sync_playwright() as p:
         for k in range(1, 5): T(cdp, "touchMove", a[0] + (z[0] - a[0]) * k / 4, a[1] + (z[1] - a[1]) * k / 4); pg.wait_for_timeout(40)
         pg.wait_for_timeout(120)
         r = pg.evaluate("()=>({lupa:(()=>{const e=document.querySelector('.lupa-sub');return e&&!e.hidden?e.textContent:''})(),b:(document.querySelector('.lupa-sub b')||{}).textContent||'',n:document.querySelectorAll('#lt-cols .capa-m i').length,t:!!document.querySelector('#lt-cols .capa-m i[data-testigo]')})")
-        ok(r["lupa"] and r["b"].strip(), f"lupa encima del dedo con lo subrayado señalado ({r['lupa'][:40]!r})")
+        ok(not r["lupa"], "3.7.1: ya no sale la lupa")
         ok(r["n"] == n0 and r["t"], f"mientras se arrastra, los demás subrayados no se vuelven a pintar ({n0} → {r['n']})")
         T(cdp, "touchEnd"); pg.wait_for_timeout(700)
         nueva = pg.evaluate("()=>(MARC.get(3)||[]).find(m=>m.color!=='verde')")
         ok(bool(nueva), f"el subrayado se guarda ({nueva and nueva['texto']!r})")
-        ok(pg.evaluate("()=>document.querySelector('.lupa-sub')?document.querySelector('.lupa-sub').hidden:true"), "al soltar, la lupa se quita")
         ok(pg.evaluate("()=>document.querySelectorAll('#lt-cols .asas .asa').length") == 2, "al soltar, salen los dos tiradores")
         if nueva:
             pg.evaluate("id=>{const l=(MARC.get(3)||[]).map(m=>({...m}));l.find(m=>m.id===id).nota='mi nota';return fijarMarcas(3,l).then(()=>lector.setMarcas(l))}", nueva["id"]); pg.wait_for_timeout(200)
@@ -88,7 +87,7 @@ with sync_playwright() as p:
         pg.wait_for_timeout(400)
         for k in range(1, 4): T(cdp, "touchMove", w[0] + (w[2] - w[0]) * k / 3, w[1] + 6); pg.wait_for_timeout(50)
         pg.wait_for_timeout(100)
-        ok(pg.evaluate("()=>VP.els.get(1).querySelectorAll('.vp-prev i').length") >= 1 and pg.evaluate("()=>{const e=document.querySelector('.lupa-sub');return !!e&&!e.hidden}"), "PDF: lo nuevo va en su propia capa y sale la lupa")
+        ok(pg.evaluate("()=>VP.els.get(1).querySelectorAll('.vp-prev i').length") >= 1 and not pg.evaluate("()=>!!document.querySelector('.lupa-sub')"), "PDF: lo nuevo va en su propia capa, sin lupa")
         T(cdp, "touchEnd"); pg.wait_for_timeout(800)
         ok(pg.evaluate("()=>vpTodas().length") == 1 and pg.evaluate("()=>document.querySelectorAll('#visor-pdf .asas.fijas .asa').length") == 2, "PDF: el subrayado se guarda y salen los tiradores")
         ok(pg.evaluate("()=>VP.els.get(1).querySelectorAll('.vp-prev i').length") == 0, "PDF: al soltar, la capa de lo nuevo se vacía")

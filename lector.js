@@ -561,9 +561,6 @@ class Lector{
     g.sel=[i0,i1];
     const a=this.tok.s[i0],b=this.tok.e[i1],fin=g.m==="borrar"?b:this.sinPuntFinal(a,b),color=g.asa?g.color:this.color;
     this.pintar({ini:a,fin,color,borrar:g.m==="borrar"});
-    // 3.7: lupa encima del dedo (con el dedo; con el ratón o el Pencil se ve bien sin ella)
-    if(g.tipo==="touch"&&this.sub.lupa!==false){try{const T=this.texto(),z=trozoLupa(T,a,fin,(this.tok.s[h.i]+this.tok.e[h.i])>>1);
-      LUPA.muestra(g.x,g.y,z.texto,z.sel,{color,borrar:g.m==="borrar",fuente:getComputedStyle(this.cols).fontFamily})}catch(_){}}
   }
   vigilaBorde(){
     const g=this.g;if(!g)return;const r=this.view.getBoundingClientRect();
@@ -614,7 +611,7 @@ class Lector{
     try{return await p}finally{this.salto=null}
   }
   cancela(){const g=this.g;if(g)clearTimeout(g.lt);clearTimeout(this.at);this.at=null;this.g=null;this.finGesto();if(g&&g.asa){this.ocultaId=null}if(g&&g.arr)this.mover(true);this.pintar()}
-  finGesto(){if(this.raf){cancelAnimationFrame(this.raf);this.raf=0}ESPERA.quita();LUPA.quita();BORDE.quita()}
+  finGesto(){if(this.raf){cancelAnimationFrame(this.raf);this.raf=0}ESPERA.quita();BORDE.quita()}
   async arriba(e){
     const g=this.g;if(!g||e.pointerId!==g.id)return;
     clearTimeout(this.at);this.at=null;clearTimeout(g.lt);
