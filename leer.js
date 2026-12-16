@@ -237,7 +237,7 @@ async function abrirLector(id){
   if(BUSCA_EN&&BUSCA_EN.libro===id){BUSQ={q:BUSCA_EN.q,res:[]};BUSCA_EN=null;abrirBuscar()}
   if(typeof ultimaVezEPUB==="function"&&!ini.aviso&&!saltoAqui&&!buscaAqui)ultimaVezEPUB(L,antesUlt);
   if(typeof extrasAbrir==="function"){extrasAbrir();if(ini.aviso)muestraOtro(ini.aviso)}
-  if(!store.get("bib.visto-ayuda",0)){store.set("bib.visto-ayuda",1);toast("Toca el centro de la página para ver las opciones. Para subrayar, mantén el dedo sobre una palabra y arrastra.")}
+  if(!store.get("bib.visto-ayuda",0)){store.set("bib.visto-ayuda",1);toast("Toca el centro de la página para ver las opciones. Desliza o toca los lados para pasar página. Para subrayar, mantén el dedo sobre una palabra y arrastra.");$("#toast").classList.add("arriba");toast.dura(8000)}   // 3.10: arriba, sin tapar la barra
   $("#lector").focus&&$("#lector").setAttribute("tabindex","-1");
   return true;
 }
@@ -343,7 +343,7 @@ const pideTraduccion=idioma=>{const l=idioma2(idioma);return /^[a-z]{2}$/.test(l
 function traduceHTML(texto,idioma){
   if(!pideTraduccion(idioma)||!String(texto||"").trim())return "";
   const q=encodeURIComponent(corto(texto,1500));
-  return `<div class="trad"><div class="fila"><button class="btn" data-trad="1">🌐 Traducir</button><a class="btn" href="https://translate.google.com/?sl=${idioma2(idioma)}&tl=es&op=translate&text=${q}" target="_blank" rel="noopener">Traductor de Google</a></div><div class="trad-r" role="status" aria-live="polite"></div></div>`;
+  return `<div class="trad"><div class="fila"><button class="btn" data-trad="1">${icono("traducir")}Traducir</button><a class="btn" href="https://translate.google.com/?sl=${idioma2(idioma)}&tl=es&op=translate&text=${q}" target="_blank" rel="noopener">Traductor de Google</a></div><div class="trad-r" role="status" aria-live="polite"></div></div>`;
 }
 /* 3.8 y 3.9: Wikipedia en la hoja del subrayado → wiki.js */
 async function traduceClic(e,h,texto,idioma,ta){
@@ -364,12 +364,12 @@ function editarMarca(m){
   const cap=m.cap!=null?m.cap:lector.cap;
   const real=(MARC.get(cap)||[]).find(x=>x.id===m.id);if(!real)return;
   const trozos=real.texto.split(/\s+/).filter(Boolean),pal=[...new Set(trozos.map(w=>w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu,"")).filter(w=>w.length>1))];
-  const dic=trozos.length<=3&&pal.length?`<div class="dic fila">${pal.map(w=>`<a class="btn" href="${urlDic(w)}" target="_blank" rel="noopener" data-w="${esc(w)}">📖 «${esc(w)}» en el diccionario</a>`).join("")}</div><p class="hint">La palabra se guarda en Notas › Vocabulario para repasarla.</p>`:"";
+  const dic=trozos.length<=3&&pal.length?`<div class="dic fila">${pal.map(w=>`<a class="btn" href="${urlDic(w)}" target="_blank" rel="noopener" data-w="${esc(w)}">${icono("dic")}«${esc(w)}» en el diccionario</a>`).join("")}</div><p class="hint">La palabra se guarda en Notas › Vocabulario para repasarla.</p>`:"";
   const cols=COLORES.map(c=>`<button class="col" role="radio" aria-checked="${c.id===real.color}" data-c="${c.id}">${muestraCol(c)}${c.nombre}</button>`).join("");
   const h=abrirHoja("Subrayado",`<p class="cita-t" style="--c:${colorInfo(real.color).css};font-family:inherit">«${esc(real.texto)}»</p>
     <div class="colores" role="radiogroup" aria-label="Color del subrayado" style="margin:.6rem 0">${cols}</div>
     <label class="lab" for="nota-m">Nota (opcional)</label><textarea id="nota-m" rows="3" placeholder="Escribe aquí lo que quieras recordar…">${esc(real.nota||"")}</textarea>${dic}${traduceHTML(real.texto,L&&L.idioma)}${wikiHTML(real.texto,{libro:L.id,mid:real.id})}`,
-    `<div class="fila"><button class="btn" data-x="copiar">Copiar cita</button><button class="btn" data-x="tarjeta">🖼 Tarjeta</button><button class="btn peligro" data-x="borrar">Borrar subrayado</button><button class="btn primario" data-cerrar="1" style="margin-left:auto">Listo</button></div>`);
+    `<div class="fila"><button class="btn" data-x="copiar">${icono("copiar")}Copiar cita</button><button class="btn" data-x="tarjeta">${icono("imagen")}Tarjeta</button><button class="btn peligro" data-x="borrar">${icono("papelera")}Borrar subrayado</button><button class="btn primario" data-cerrar="1" style="margin-left:auto">Listo</button></div>`,null,{clase:"h-sub"});   // 3.10: hoja ordenada
   const ta=h.querySelector("#nota-m");
   const guarda=async()=>{const lista=(MARC.get(cap)||[]).map(x=>({...x}));const x=lista.find(y=>y.id===real.id);if(!x)return;x.nota=ta.value.trim();await fijarMarcas(cap,lista);if(lector.cap===cap)lector.setMarcas(lista)};
   let t=null;ta.addEventListener("input",()=>{clearTimeout(t);t=setTimeout(guarda,500)});

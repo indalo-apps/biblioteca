@@ -1261,3 +1261,21 @@ a.btn{color:var(--fg);text-decoration:none}
 .wk-m{display:flex;align-items:center;gap:.35rem;font-size:.82rem;color:var(--fg);margin:.2rem 0 .1rem}
 .wk-ic{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border:1.5px solid currentColor;border-radius:50%;font:700 10px/1 Georgia,serif;flex:none}
 .doc .rd-glo dt,#imprimir .rd-glo dt{font-weight:700;margin-top:.6em}.doc .rd-glo dd,#imprimir .rd-glo dd{margin:0 0 .4em}
+
+/* 3.10: iconos de línea en lugar de emojis, dentro del texto */
+:is(.et,.nt-h,.nt-g h3,small,.hint,.aviso b,summary,.chips button,.seg-pers) svg.ic{width:1.05em;height:1.05em;vertical-align:-.17em;margin-right:.25em}
+.rep-fin .grande svg.ic{width:3rem;height:3rem;color:var(--ac);stroke-width:1.6}
+/* 3.10: hoja del subrayado ordenada: consultas en rejilla del mismo ancho y, abajo, Copiar y Tarjeta a la par y Borrar aparte */
+.h-sub :is(.dic,.trad>.fila,.wiki>.fila,.wiki-r .fila){display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.5rem}
+.h-sub :is(.dic,.trad,.wiki) .btn{width:100%;justify-content:flex-start;text-align:left}
+.h-sub .sheet-pie .fila,.h-sub>.fila:last-child{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.h-sub .sheet-pie .btn,.h-sub>.fila:last-child .btn{width:100%;margin-left:0!important}
+.h-sub .sheet-pie .peligro{grid-column:1/-1}
+/* 3.10: Inicio, «···» en la fila de abajo */
+.ini-c .ini-p .btn.mas{margin:-8px -10px -8px auto}
+.ini-c .ini-p{min-height:30px}
+/* 3.10: el tamaño de la letra se ve en Aa */
+.aa-v{min-width:3.6rem;text-align:center;font-weight:700;font-variant-numeric:tabular-nums;color:var(--mut)}
+/* 3.10: el primer aviso del lector sale arriba, sin tapar la barra ni las flechas */
+.toast.arriba,.en-lector .toast.arriba,#lector.chrome~.toast.arriba{top:calc(env(safe-area-inset-top) + 3.6rem);bottom:auto;transform:translate(-50%,-30px)}
+.toast.arriba.on{transform:translate(-50%,0);pointer-events:none}   /* no tiene botones: no estorba al subrayar debajo */

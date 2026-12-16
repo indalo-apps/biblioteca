@@ -325,12 +325,12 @@ function avisoCopia(n,ant){
   const c=$("#aviso-copia"),um=store.get("bib.ultima-copia",0),uc=store.get("bib.copia-carp",0),u=Math.max(um,uc),pos=store.get("bib.copia-pospuesta",0),D=864e5,ahora=Date.now();
   const toca=n>0&&ahora>pos&&(u?ahora-u>30*D:(n>=10||ahora-ant>7*D));
   if(!toca){c.innerHTML="";return}
-  c.innerHTML=`<div class="aviso" role="note"><div><b>💾 ${!u?"Aún no has guardado ninguna copia de tus subrayados.":uc>um?`Tu carpeta «_subrayados» no se pone al día desde hace ${Math.floor((ahora-u)/D)} días.`:`Tu última copia de seguridad es de hace ${Math.floor((ahora-u)/D)} días.`}</b><br>${nubeConectada()?"Están en este dispositivo y en tu servidor de sincronización, pero no en un archivo tuyo.":"Ahora solo están en este dispositivo."}${uc>um?" Abre Biblioteca en el ordenador con la carpeta conectada, o haz una copia aquí.":""}</div><button class="btn" data-x="copia">Hacer copia</button><button class="x" data-x="luego" aria-label="Recordármelo más adelante">×</button></div>`;
+  c.innerHTML=`<div class="aviso" role="note"><div><b>${icono("disco")}${!u?"Aún no has guardado ninguna copia de tus subrayados.":uc>um?`Tu carpeta «_subrayados» no se pone al día desde hace ${Math.floor((ahora-u)/D)} días.`:`Tu última copia de seguridad es de hace ${Math.floor((ahora-u)/D)} días.`}</b><br>${nubeConectada()?"Están en este dispositivo y en tu servidor de sincronización, pero no en un archivo tuyo.":"Ahora solo están en este dispositivo."}${uc>um?" Abre Biblioteca en el ordenador con la carpeta conectada, o haz una copia aquí.":""}</div><button class="btn" data-x="copia">Hacer copia</button><button class="x" data-x="luego" aria-label="Recordármelo más adelante">×</button></div>`;
 }
 function avisoSinArchivo(){
   const c=$("#aviso-arch");if(!c)return;const s=LIBROS.filter(m=>m.sinArchivo).length;
   // carpeta conectada (2.10) a la que el navegador quiere volver a dar permiso
-  if(typeof CARP!=="undefined"&&CARP.h&&CARP.permiso&&CARP.permiso!=="granted"){c.innerHTML=`<div class="aviso" role="note"><div><b>📁 Biblioteca necesita permiso para usar tu carpeta «${esc(CARP.nombre)}».</b><br>Con él une sola los libros que te faltan y pone al día tus subrayados en «_subrayados».</div><button class="btn" data-carp="permiso">Dar permiso</button></div>`;return}
+  if(typeof CARP!=="undefined"&&CARP.h&&CARP.permiso&&CARP.permiso!=="granted"){c.innerHTML=`<div class="aviso" role="note"><div><b>${icono("carpeta")}Biblioteca necesita permiso para usar tu carpeta «${esc(CARP.nombre)}».</b><br>Con él une sola los libros que te faltan y pone al día tus subrayados en «_subrayados».</div><button class="btn" data-carp="permiso">Dar permiso</button></div>`;return}
   c.innerHTML=s>store.get("bib.aviso-arch-oculto",0)?`<div class="aviso" role="note"><div><b>☁︎ ${s===1?"Un libro de tu biblioteca no tiene":s+" libros de tu biblioteca no tienen"} el archivo en este dispositivo.</b><br>Aparecen en gris. Elige sus archivos (puedes elegir varios a la vez) y cada uno se une solo a su libro, con sus subrayados.</div>
     <label class="btn">Elegir archivos<input type="file" accept="${ACEPTA}" multiple id="f-arch" hidden></label><button class="x" data-x="ocultar" aria-label="Ocultar este aviso">×</button></div>`:"";
 }
@@ -527,7 +527,7 @@ const USUARIO=["pos","prog","ultimo","anadido","resumen","marcadores","coleccion
 const ubicDe=l=>l&&typeof l.ubic==="string"&&l.ubic.trim()?{ubic:l.ubic.slice(0,300),ubicA:!!l.ubicA,ubicT:+l.ubicT||0}:{};
 function ubicHtml(m,editar){
   const u=(m.ubic||"").trim();
-  return `<div class="ubic"><p class="hint ubic-t">📍 <b>Dónde está el archivo:</b> ${u?esc(u):"sin apuntar"}${m.archivo?`<br>Se llama <b>«${esc(m.archivo)}»</b>`:""}${u&&m.ubicA?`<br><small>Lo apuntó el ordenador con la carpeta conectada (en el iPad o el iPhone, la misma carpeta de iCloud Drive).</small>`:""}</p>
+  return `<div class="ubic"><p class="hint ubic-t">${icono("ubic")}<b>Dónde está el archivo:</b> ${u?esc(u):"sin apuntar"}${m.archivo?`<br>Se llama <b>«${esc(m.archivo)}»</b>`:""}${u&&m.ubicA?`<br><small>Lo apuntó el ordenador con la carpeta conectada (en el iPad o el iPhone, la misma carpeta de iCloud Drive).</small>`:""}</p>
     ${editar?`<details class="ubic-ed"><summary>${u?"Cambiar la nota":"Apuntar dónde está"}</summary><label class="lab" for="ubic-i">Dónde está el archivo</label><textarea id="ubic-i" rows="2" maxlength="300" placeholder="Por ejemplo: iCloud Drive › Biblioteca › Libros › Historia">${esc(m.ubic||"")}</textarea><button class="btn" data-ubic="guardar">Guardar la nota</button></details>`:""}</div>`;
 }
 function enlazaUbic(h,m,repinta){

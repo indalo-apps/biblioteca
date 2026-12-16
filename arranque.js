@@ -16,7 +16,7 @@ addEventListener("appinstalled",()=>{diferido=null;store.set("bib.inst-oculto",1
 function avisoInstalar(){
   const c=$("#aviso-inst");
   if(isStandalone()||store.get("bib.inst-oculto",0)||(!IS_IOS&&!IS_ANDROID&&!diferido)){c.innerHTML="";document.body.style.paddingBottom="";return}
-  c.innerHTML=`<div class="inst"><img src="icon-192.png" alt=""><div><b>📲 Instálala en tu móvil</b><br>Tenla en la pantalla de inicio, como una app. Así el iPhone no borrará tus libros aunque pases días sin abrirla.</div><button class="btn" id="ib-how">${diferido?"Instalar":"Ver cómo"}</button><button class="x" id="ib-x" aria-label="No mostrar más el aviso de instalar">×</button></div>`;
+  c.innerHTML=`<div class="inst"><img src="icon-192.png" alt=""><div><b>Instálala en tu móvil</b><br>Tenla en la pantalla de inicio, como una app. Así el iPhone no borrará tus libros aunque pases días sin abrirla.</div><button class="btn" id="ib-how">${diferido?"Instalar":"Ver cómo"}</button><button class="x" id="ib-x" aria-label="No mostrar más el aviso de instalar">×</button></div>`;
 }
 $("#aviso-inst").addEventListener("click",e=>{if(e.target.closest("#ib-how"))abrirInstalar();if(e.target.closest("#ib-x")){store.set("bib.inst-oculto",1);avisoInstalar()}});
 async function instalarYa(){if(!diferido)return;diferido.prompt();try{await diferido.userChoice}catch(e){}diferido=null}
