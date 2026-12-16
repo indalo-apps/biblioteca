@@ -789,7 +789,7 @@ function vpHojaMarca(m,btn){
     return editorExtra(x,{sug:etqDe(todas),rels,otras})};
   const h=abrirHoja("Subrayado",`<blockquote class="vp-cita"><span class="nt-x${m.color==="linea"?" linea":""}" style="--c:${colorInfo(m.color).css}">${esc(corto(m.texto,600))}</span><small>Pág. ${i+1}</small></blockquote>
     <div class="colores mini" role="radiogroup" aria-label="Color del subrayado">${COLORES.map(k=>`<button class="col" role="radio" aria-checked="${k.id===m.color}" data-vmc="${k.id}">${muestraCol(k)}${k.nombre}</button>`).join("")}</div>
-    <label class="lab" for="vp-nota">Nota</label><textarea id="vp-nota" rows="3" placeholder="Escribe aquí lo que quieras recordar…">${esc(m.nota||"")}</textarea>${dic}${traduceHTML(m.texto,meta&&meta.idioma)}
+    <label class="lab" for="vp-nota">Nota</label><textarea id="vp-nota" rows="3" placeholder="Escribe aquí lo que quieras recordar…">${esc(m.nota||"")}</textarea>${dic}${traduceHTML(m.texto,meta&&meta.idioma)}${wikiHTML(m.texto)}
     <div class="nt-ed" data-id="${esc(m.id)}">${extra()}</div>
     <div class="fila"><button class="btn" data-vm="copiar"><span data-i="copiar"></span>Copiar la cita</button><button class="btn peligro" data-vm="borrar">Borrar</button></div>`,null,async()=>{
       const t=(h.querySelector("#vp-nota")||{}).value;if(t!==undefined&&t!==(m.nota||"")){const l=(VP.marcas.get(i)||[]).map(x=>x.id===m.id?{...x,nota:t}:{...x});await vpGuardaPagina(i,l);vpPintaSubs(i)}},{ancla:btn});
@@ -803,6 +803,7 @@ function vpHojaMarca(m,btn){
   h.addEventListener("click",async e=>{
     if(await clicExtra(e,ctx))return;
     if(await traduceClic(e,h,m.texto,meta&&meta.idioma,h.querySelector("#vp-nota")))return;   // 3.6
+    if(await wikiClic(e,h,m.texto,meta&&meta.idioma,h.querySelector("#vp-nota")))return;   // 3.8
     const dw=e.target.closest(".dic a[data-w]");if(dw&&typeof vocAnadir==="function"){vocAnadir(dw.dataset.w,m,{meta,frase:vpFrase(i,m.ini,m.fin)});return}
     const c=e.target.closest("[data-vmc]");
     if(c){const l=(VP.marcas.get(i)||[]).map(x=>x.id===m.id?{...x,color:c.dataset.vmc}:{...x});m.color=c.dataset.vmc;await vpGuardaPagina(i,l);vpPintaSubs(i);

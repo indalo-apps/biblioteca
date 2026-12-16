@@ -137,7 +137,10 @@ function pintaCapBarra(cap,off){
     el._ini=muchos?[0]:ini;el._fin=muchos?[tot]:ini.map((x,i)=>i+1<ini.length?ini[i+1]:tot)}
   const sp=el.children;for(let i=0;i<sp.length;i++){const a=el._ini[i],b=el._fin[i],f=b>a?Math.max(0,Math.min(1,(abs-a)/(b-a))):(abs>=b?1:0);sp[i].firstChild.style.width=(f*100).toFixed(2)+"%";sp[i].classList.toggle("aqui",abs>=a&&abs<b)}
   const c=capActual(cap,off);
-  $("#lt-cap-n").textContent=c&&c.label?c.label:etiquetaPos(cap,off);
+  // 3.8: el mismo nombre que la cabecera: si el apartado de arriba es otro (la barra va por capítulos grandes, «Parte I»),
+  // se ponen los dos, «Parte I › Capítulo primero»
+  const sub=etiquetaPos(cap,off),gr=c&&c.label?c.label:"";
+  $("#lt-cap-n").textContent=gr&&sub&&plano(sub)!==plano(gr)?gr+" › "+sub:(gr||sub);
   $("#lt-cap-i").textContent=c&&l.length>=2?`${c.i+1} de ${l.length}`:"";   // 3.6: sin «Capítulo», que no case con «Capítulo tercero» cuando el índice trae portada o prólogo
 }
 function pintaCinta(){const m=!!marcaAqui();$("#lt-cinta").hidden=!m;$("#lt-top [data-a=marcador]").setAttribute("aria-pressed",String(m))}
@@ -342,6 +345,33 @@ function traduceHTML(texto,idioma){
   const q=encodeURIComponent(corto(texto,1500));
   return `<div class="trad"><div class="fila"><button class="btn" data-trad="1">🌐 Traducir</button><a class="btn" href="https://translate.google.com/?sl=${idioma2(idioma)}&tl=es&op=translate&text=${q}" target="_blank" rel="noopener">Traductor de Google</a></div><div class="trad-r" role="status" aria-live="polite"></div></div>`;
 }
+/* 3.8: Wikipedia en la hoja del subrayado (subrayados cortos: un nombre, un lugar, un hecho). «Wikipedia» busca en la
+   Wikipedia en español (y, si el libro está en otro idioma y no hay nada, en la de ese idioma) y enseña el principio del
+   artículo con «Abrir en Wikipedia» y «Añadir a la nota». Solo se envía el texto del subrayado. */
+const wikiTermino=t=>String(t||"").replace(/[\u00AD\u200B]/g,"").replace(/^[\s«»"“”'‘’(¿¡\[—–-]+|[\s«»"“”'‘’).,;:!?\]—–-]+$/gu,"").replace(/\s+/g," ").trim();
+function wikiHTML(texto){
+  const t=wikiTermino(texto);if(!t||t.split(" ").length>6||t.length>80)return "";
+  return `<div class="wiki"><div class="fila"><button class="btn" data-wiki="1"><span data-i="wiki"></span>Wikipedia: «${esc(corto(t,40))}»</button></div><div class="wiki-r" role="status" aria-live="polite"></div></div>`;
+}
+async function wikiBusca(l,t){
+  const u=`https://${l}.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&generator=search&gsrlimit=1&gsrsearch=${encodeURIComponent(t)}&prop=extracts%7Cinfo&exintro=1&explaintext=1&exsentences=3&inprop=url`;
+  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),9000);
+  try{const r=await fetch(u,{signal:ctl.signal});if(!r.ok)throw new Error("http "+r.status);const j=await r.json();
+    const p=j&&j.query&&j.query.pages&&Object.values(j.query.pages)[0];if(!p||!p.extract)return null;
+    return {titulo:p.title,texto:String(p.extract).trim(),url:p.fullurl||`https://${l}.wikipedia.org/wiki/${encodeURIComponent(p.title)}`,l}}
+  finally{clearTimeout(to)}
+}
+async function wikiClic(e,h,texto,idioma,ta){
+  const b=e.target.closest("[data-wiki],[data-wiki-nota]");if(!b||!h.contains(b))return false;
+  const r=h.querySelector(".wiki-r");
+  if(b.dataset.wikiNota){const w=r._w;if(w&&ta){ta.value=(ta.value.trim()?ta.value.trim()+"\n\n":"")+`${w.titulo} (Wikipedia): ${w.texto}`;ta.dispatchEvent(new Event("input",{bubbles:true}));ta.dispatchEvent(new Event("change",{bubbles:true}));b.disabled=true;b.textContent="Añadido a la nota ✓"}return true}
+  const t=wikiTermino(texto);b.disabled=true;r.textContent="Buscando en Wikipedia…";
+  try{let w=await wikiBusca("es",t);const l=idioma2(idioma);if(!w&&/^[a-z]{2}$/.test(l)&&l!=="es")w=await wikiBusca(l,t);
+    if(!w){r.innerHTML=`<p class="hint">Wikipedia no tiene nada para «${esc(t)}».</p>`;b.disabled=false;return true}
+    r._w=w;r.innerHTML=`<div class="wiki-t"${w.l!=="es"?` lang="${w.l}"`:""}><b>${esc(w.titulo)}</b><p>${esc(corto(w.texto,600))}</p></div><div class="fila"><a class="btn" href="${esc(w.url)}" target="_blank" rel="noopener">Abrir en Wikipedia</a>${ta?`<button class="btn" data-wiki-nota="1">Añadir a la nota</button>`:""}</div><p class="hint">De Wikipedia${w.l!=="es"?" ("+w.l+")":""}; puede no ser exactamente lo que buscas.</p>`;
+  }catch(err){r.innerHTML=`<p class="hint">No se ha podido consultar Wikipedia ahora. Prueba más tarde.</p>`;b.disabled=false}
+  return true;
+}
 async function traduceClic(e,h,texto,idioma,ta){
   const b=e.target.closest("[data-trad],[data-trad-nota]");if(!b||!h.contains(b))return false;
   const r=h.querySelector(".trad-r");
@@ -364,7 +394,7 @@ function editarMarca(m){
   const cols=COLORES.map(c=>`<button class="col" role="radio" aria-checked="${c.id===real.color}" data-c="${c.id}">${muestraCol(c)}${c.nombre}</button>`).join("");
   const h=abrirHoja("Subrayado",`<p class="cita-t" style="--c:${colorInfo(real.color).css};font-family:inherit">«${esc(real.texto)}»</p>
     <div class="colores" role="radiogroup" aria-label="Color del subrayado" style="margin:.6rem 0">${cols}</div>
-    <label class="lab" for="nota-m">Nota (opcional)</label><textarea id="nota-m" rows="3" placeholder="Escribe aquí lo que quieras recordar…">${esc(real.nota||"")}</textarea>${dic}${traduceHTML(real.texto,L&&L.idioma)}`,
+    <label class="lab" for="nota-m">Nota (opcional)</label><textarea id="nota-m" rows="3" placeholder="Escribe aquí lo que quieras recordar…">${esc(real.nota||"")}</textarea>${dic}${traduceHTML(real.texto,L&&L.idioma)}${wikiHTML(real.texto)}`,
     `<div class="fila"><button class="btn" data-x="copiar">Copiar cita</button><button class="btn" data-x="tarjeta">🖼 Tarjeta</button><button class="btn peligro" data-x="borrar">Borrar subrayado</button><button class="btn primario" data-cerrar="1" style="margin-left:auto">Listo</button></div>`);
   const ta=h.querySelector("#nota-m");
   const guarda=async()=>{const lista=(MARC.get(cap)||[]).map(x=>({...x}));const x=lista.find(y=>y.id===real.id);if(!x)return;x.nota=ta.value.trim();await fijarMarcas(cap,lista);if(lector.cap===cap)lector.setMarcas(lista)};
@@ -372,6 +402,7 @@ function editarMarca(m){
   ta.addEventListener("blur",guarda);
   h.addEventListener("click",async e=>{
     if(await traduceClic(e,h,real.texto,L&&L.idioma,ta))return;   // 3.6
+    if(await wikiClic(e,h,real.texto,L&&L.idioma,ta))return;   // 3.8
     const dw=e.target.closest(".dic a[data-w]");if(dw&&typeof vocAnadir==="function"){vocAnadir(dw.dataset.w,real);return}   // 2.21
     const c=e.target.closest("[data-c]");
     if(c){const lista=(MARC.get(cap)||[]).map(x=>({...x}));const x=lista.find(y=>y.id===real.id);x.color=c.dataset.c;await fijarMarcas(cap,lista);if(lector.cap===cap)lector.setMarcas(lista);

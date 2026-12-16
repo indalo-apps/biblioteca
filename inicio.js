@@ -49,15 +49,24 @@ function pintaInicio(){
   const fila=(t,l,g,ver)=>{if(!l.length)return "";const id="h-"+t.replace(/\W/g,"");
     return `<section class="ini-sec" aria-labelledby="${id}"><div class="ini-h"><h2 id="${id}">${esc(t)}</h2>${l.length>INI_MAX?`<button class="btn" data-ini-ver="${ver}" aria-describedby="${id}">Ver todos <small>${l.length}</small></button>`:""}</div><div class="fila-h${g?" fila-sl":""}">${l.slice(0,INI_MAX).map(m=>tarjeta(m,g)).join("")}</div></section>`};
   const huecos=Math.max(0,Math.min(12,o.libros)-term.length);
-  el.innerHTML=fila("Seguir leyendo",leyendo,true,"leyendo")+
-    `<section class="ini-sec" aria-labelledby="h-obj"><div class="ini-h"><h2 id="h-obj">Objetivos de lectura</h2><button class="btn" data-ini="objetivo">Ajustar</button></div><div class="obj">
-      <div class="obj-c"><div class="obj-ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" class="r0"/><circle cx="50" cy="50" r="42" class="r1" stroke-dasharray="${(C*frac).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)"/></svg><span>${frac>=1?"✓":Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}</span></div>
+  // 3.8: «Estadísticas» junto a «Ajustar»; sin ningún libro empezado, primero lo que hay para leer y los objetivos en una fila compacta
+  const nadaEmpezado=!leyendo.length;
+  const cabObj=`<div class="ini-h"><h2 id="h-obj">Objetivos de lectura</h2><button class="btn" data-ini="objetivo">Ajustar</button></div>`;
+  const ring=`<div class="obj-ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" class="r0"/><circle cx="50" cy="50" r="42" class="r1" stroke-dasharray="${(C*frac).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)"/></svg><span>${frac>=1?"✓":Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}</span></div>`;
+  const est=`<button class="btn block ini-est" data-ini="estadisticas"><span data-i="grafica"></span>Estadísticas de tu lectura</button>`;
+  const objetivos=nadaEmpezado
+    ?`<section class="ini-sec" aria-labelledby="h-obj">${cabObj}<div class="obj-c obj-corto">${ring}<div><p><b>Hoy:</b> ${frac>=1?`objetivo cumplido (${Math.round(s/60)} min)`:`${Math.floor(s/60)} de ${o.min} minutos`}</p><p><b>Este año:</b> ${term.length} de ${o.libros} libro${o.libros===1?"":"s"}</p>${r?`<small>Racha: ${r} día${r===1?"":"s"} seguido${r===1?"":"s"}</small>`:""}</div></div>${est}</section>`
+    :`<section class="ini-sec" aria-labelledby="h-obj">${cabObj}<div class="obj">
+      <div class="obj-c">${ring}
         <div><b>Lectura de hoy</b><p>${frac>=1?`¡Objetivo cumplido! Has leído ${Math.round(s/60)} minutos.`:`${Math.floor(s/60)} de ${o.min} minutos`}</p><small class="${r?"":"sin-racha"}">${r?`Racha: ${r} día${r===1?"":"s"} seguido${r===1?"":"s"}`:"Lee un poco cada día para empezar una racha."}</small></div></div>
       <div class="obj-c vert"><div class="obj-lt"><b>Libros leídos este año</b><p>${term.length} de ${o.libros}</p></div>
-        <div class="obj-l" aria-hidden="true">${term.slice(-12).map(m=>{const u=urlPortada(m);return u?`<img src="${u}" alt="">`:`<i class="falsa-m" style="background:${colorDe(m.id)}"></i>`}).join("")}${"<i class='hueco'></i>".repeat(huecos)}</div></div>
-    </div></section>`+
-    fila("Para leer",para,false,"para")+fila("Añadidos recientemente",nuevos,false,"nuevos")+
+        <div class="obj-l" aria-hidden="true">${term.slice(-12).map(m=>{const u=pdfDeTexto(m)?"":urlPortada(m);return u?`<img src="${u}" alt="">`:`<i class="falsa-m" style="background:${colorDe(m.id)}"></i>`}).join("")}${"<i class='hueco'></i>".repeat(huecos)}</div></div>
+    </div>${est}</section>`;
+  el.innerHTML=(nadaEmpezado
+      ?fila("Para leer",para,false,"para")+fila("Añadidos recientemente",nuevos,false,"nuevos")+objetivos
+      :fila("Seguir leyendo",leyendo,true,"leyendo")+objetivos+fila("Para leer",para,false,"para")+fila("Añadidos recientemente",nuevos,false,"nuevos"))+
     (!leyendo.length&&!para.length&&!nuevos.length?`<p class="hint">Todos tus libros están terminados. Puedes verlos en «Terminados».</p>`:"")+`<div id="ini-extra"></div>`;
+  iconos(el);setTimeout(revisaPortadasPDF,600);
   inicioExtras(el);
 }
 /* 2.27: lo último que has subrayado y las palabras del vocabulario que toca repasar */
