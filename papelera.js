@@ -47,7 +47,7 @@ async function abrirPapelera(){
   const lb=id=>LIBROS.find(l=>l.id===id);
   const fila=x=>{const m=x.m,b=lb(m.libro),c=colorInfo(m.color),q=Math.max(0,PAPEL.DIAS-Math.floor((Date.now()-x.t)/864e5));
     return `<li class="pp-i"><div class="pp-t"><span class="nt-x${m.color==="linea"?" linea":""}" style="--c:${c.css}">${esc(corto(m.texto||"",220))}</span>
-      ${(m.nota||"").trim()?`<small class="pp-n">📝 ${esc(corto(m.nota,140))}</small>`:""}
+      ${(m.nota||"").trim()?`<small class="pp-n">${icono("lapiz")}${esc(corto(m.nota,140))}</small>`:""}
       <small>${esc(b?b.titulo:"Libro que ya no está en la biblioteca")} · borrado ${hacePapel(x.t)} · ${q===1?"queda 1 día":"quedan "+q+" días"}</small></div>
       <button class="btn" data-pp="${esc(x.pid)}" aria-label="Recuperar «${esc(corto(m.texto||"",60))}»">Recuperar</button></li>`};
   const cuerpo=()=>items.length?`<p class="hint" role="status">${items.length.toLocaleString("es-ES")} borrado${items.length===1?"":"s"} en los últimos ${PAPEL.DIAS} días. Al recuperar, vuelve a su sitio en el libro y a tus otros dispositivos.</p>

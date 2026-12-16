@@ -10,7 +10,7 @@ const etqNorm=t=>String(t||"").replace(/^#+/,"").replace(/\s+/g," ").trim().slic
 const tieneEtq=(m,t)=>(m.etiq||[]).some(x=>plano(x)===plano(t));
 const etqUnicas=l=>{const v=new Map();l.forEach(t=>{const k=plano(t);if(!v.has(k))v.set(k,t)});return [...v.values()].sort((a,b)=>a.localeCompare(b,"es"))};
 const etqDe=ms=>etqUnicas(ms.flatMap(m=>m.etiq||[]));
-const etqChips=m=>{const l=m.etiq||[];return (m.fija||l.length)?`<span class="nt-et">${m.fija?`<span class="et fija">📌 Fijada</span>`:""}${l.map(t=>`<span class="et">#${esc(t)}</span>`).join("")}</span>`:""};
+const etqChips=m=>{const l=m.etiq||[];return (m.fija||l.length)?`<span class="nt-et">${m.fija?`<span class="et fija">${icono("chincheta")}Fijada</span>`:""}${l.map(t=>`<span class="et">#${esc(t)}</span>`).join("")}</span>`:""};
 const porOrden=(a,b)=>(a.ord==null?1e9:a.ord)-(b.ord==null?1e9:b.ord)||a.cap-b.cap||a.ini-b.ini;
 
 /* Lo que se añade al editor de una nota (en el panel del libro y en «Notas»):
@@ -21,7 +21,7 @@ function editorExtra(m,o){
     <div class="et-l" role="group" aria-labelledby="rl-${id}">${o.rels.length?o.rels.map(r=>`<span class="et rel"><button class="et-j" data-ntrelj="${esc(r.id)}" aria-label="Ir a la nota «${esc(corto(r.texto,30))}», página ${r.pag}">↔ «${esc(corto(r.texto,26))}» · p. ${r.pag}</button><button class="et-x" data-ntrelx="${esc(r.id)}" aria-label="Quitar el enlace con «${esc(corto(r.texto,30))}»">✕</button></span>`).join(""):`<span class="hint">Ninguna</span>`}</div>
     ${(o.otras||[]).length?`<label class="lab" for="rel-${id}">Enlazar con otra nota</label><select id="rel-${id}" data-ntrels="${id}"><option value="">Elige una nota…</option>${o.otras.map(r=>`<option value="${esc(r.id)}">p. ${r.pag} · ${esc(corto(r.texto,60))}</option>`).join("")}</select>`:""}`:"";
   return `<div class="nt-x2">
-    <div class="fila"><button class="btn" data-ntpin="${id}" aria-pressed="${!!m.fija}">📌 ${m.fija?"Quitar de fijadas":"Fijar arriba"}</button>${o.mover?`<button class="btn" data-ntmov="-1" data-id="${id}">↑ Subir</button><button class="btn" data-ntmov="1" data-id="${id}">↓ Bajar</button>`:""}<button class="btn" data-nttar="${id}">🖼 Tarjeta</button></div>
+    <div class="fila"><button class="btn" data-ntpin="${id}" aria-pressed="${!!m.fija}">${icono("chincheta")}${m.fija?"Quitar de fijadas":"Fijar arriba"}</button>${o.mover?`<button class="btn" data-ntmov="-1" data-id="${id}">↑ Subir</button><button class="btn" data-ntmov="1" data-id="${id}">↓ Bajar</button>`:""}<button class="btn" data-nttar="${id}">${icono("imagen")}Tarjeta</button></div>
     <div class="lab" id="et-${id}">Etiquetas</div>
     <div class="et-l" role="group" aria-labelledby="et-${id}">${(m.etiq||[]).length?m.etiq.map(t=>`<span class="et">#${esc(t)}<button class="et-x" data-ntetx="${esc(t)}" aria-label="Quitar la etiqueta ${esc(t)}">✕</button></span>`).join(""):`<span class="hint">Sin etiquetas</span>`}</div>
     <div class="busca-f"><input type="text" class="et-in" maxlength="24" placeholder="Nueva etiqueta" aria-label="Nueva etiqueta" autocomplete="off" enterkeyhint="done"><button class="btn" data-ntetadd="${id}">Añadir</button></div>
@@ -126,7 +126,7 @@ function ngPinta(cont){
   if(NG.libro&&!libros.some(b=>b.id===NG.libro))NG.libro="";
   const vis=l.slice(0,NG.max);let grupos="",prev=null,hayFij=false;
   vis.forEach(m=>{
-    if(m.fija&&!hayFij){hayFij=true;grupos+=`<li class="nt-g"><h2 class="nt-h">📌 Fijadas</h2></li>`}
+    if(m.fija&&!hayFij){hayFij=true;grupos+=`<li class="nt-g"><h2 class="nt-h">${icono("chincheta")}Fijadas</h2></li>`}
     if(!m.fija&&NG.orden==="libro"&&m.libro!==prev){const b=ngLibro(m.libro);prev=m.libro;grupos+=`<li class="nt-g"><h2 class="nt-h">${esc(b.titulo)}${b.autor?" · "+esc(b.autor):""} <span class="n-g">(${X.porLib.get(m.libro)||0})</span></h2></li>`}
     else if(!m.fija&&NG.orden==="fecha"&&hayFij&&prev!=="r"){prev="r";grupos+=`<li class="nt-g"><h2 class="nt-h">Las demás, de la más reciente a la más antigua</h2></li>`}
     grupos+=ngItem(m);
@@ -137,8 +137,8 @@ function ngPinta(cont){
       <div class="chips nt-f" role="group" aria-label="Mostrar">
         <button data-ngc="" aria-pressed="${nada}">Todos <small>${todas.length}</small></button>
         ${usados.map(k=>`<button data-ngc="${k.id}" aria-pressed="${NG.color===k.id}">${chipCol(k)}${esc(k.nombre)} <small>${X.porCol.get(k.id)||0}</small></button>`).join("")}
-        ${nNota?`<button data-ngn aria-pressed="${NG.conNota}">📝 Con nota <small>${nNota}</small></button>`:""}
-        ${nFij?`<button data-ngf aria-pressed="${NG.fijadas}">📌 Fijadas <small>${nFij}</small></button>`:""}
+        ${nNota?`<button data-ngn aria-pressed="${NG.conNota}">${icono("lapiz")}Con nota <small>${nNota}</small></button>`:""}
+        ${nFij?`<button data-ngf aria-pressed="${NG.fijadas}">${icono("chincheta")}Fijadas <small>${nFij}</small></button>`:""}
         ${etqs.map(t=>`<button data-ngt="${esc(t)}" aria-pressed="${NG.etiq===t}">#${esc(t)} <small>${X.porEtq.get(plano(t))||0}</small></button>`).join("")}
       </div>
       <div class="nt-acc"${accAbierto?"":" hidden"}>
@@ -146,8 +146,8 @@ function ngPinta(cont){
         <div class="seg mini" role="group" aria-label="Ordenar"><button data-ngo="libro" aria-pressed="${NG.orden==="libro"}">Por libro</button><button data-ngo="fecha" aria-pressed="${NG.orden==="fecha"}">Por fecha</button></div>
       </div>
     </div>
-    <p class="hint nt-cuenta" role="status">${l.length===todas.length?`${todas.length} resaltado${todas.length===1?"":"s"} en ${libros.length} libro${libros.length===1?"":"s"}${nNota?` · ${nNota} con nota`:""}`:`${l.length} de ${todas.length} resaltados`}</p>
-    ${l.length?`<ul class="lista-m nt-l">${grupos}</ul>${l.length>vis.length?`<button class="btn block" data-ngmas style="margin-top:.6rem">Mostrar más (${l.length-vis.length} sin ver)</button>`:""}`:`<p class="hint">No hay ningún resaltado${NG.q?` con «${esc(NG.q)}»`:""} con este filtro.</p>`}
+    <p class="hint nt-cuenta" role="status">${l.length===todas.length?`${todas.length} subrayado${todas.length===1?"":"s"} en ${libros.length} libro${libros.length===1?"":"s"}${nNota?` · ${nNota} con nota`:""}`:`${l.length} de ${todas.length} resaltados`}</p>
+    ${l.length?`<ul class="lista-m nt-l">${grupos}</ul>${l.length>vis.length?`<button class="btn block" data-ngmas style="margin-top:.6rem">Mostrar más (${l.length-vis.length} sin ver)</button>`:""}`:`<p class="hint">No hay ningún subrayado${NG.q?` con «${esc(NG.q)}»`:""} con este filtro.</p>`}
     ${typeof PAPEL!=="undefined"&&PAPEL.n?`<button class="btn block ng-pp" data-ngpapel><span data-i="papelera"></span>Papelera · ${PAPEL.n.toLocaleString("es-ES")} borrado${PAPEL.n===1?"":"s"} en ${PAPEL.DIAS} días</button>`:""}`;
   iconos(cont);
   if(foco!=null){const q=cont.querySelector("#ng-q");q.focus({preventScroll:true});try{q.setSelectionRange(foco,foco)}catch(_){}}

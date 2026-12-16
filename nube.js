@@ -322,7 +322,7 @@ function nubeAjustesHTML(){
   if(nubeConectada())return titulo+`<p class="hint">Tus subrayados, notas, marcadores y por dónde vas son los mismos en todos los dispositivos conectados con tu clave. Los libros no se suben: cada dispositivo usa el archivo que tú le das (de iCloud Drive, por ejemplo), y los que no tiene salen en gris hasta que eliges su archivo.</p>
     <p class="nube-est" id="n-est" role="status">${esc(NUBE.corre?NUBE.estado||"Sincronizando…":NUBE.estado&&!/^✓/.test(NUBE.estado)?NUBE.estado:nubeTextoEstado())}</p>
     <div class="fila"><button class="btn" data-x="n-ya"><span data-i="sincro"></span>Sincronizar ahora</button><button class="btn" data-x="n-salir">Desconectar este dispositivo</button></div>
-    <button class="btn block" data-x="n-libros" style="margin-top:8px">🧹 Libros que aún guarda tu servidor</button>
+    <button class="btn block" data-x="n-libros" style="margin-top:8px">${icono("escoba")}Libros que aún guarda tu servidor</button>
     ${nubeClaveHTML()}`;
   return titulo+`<p class="hint">Ten los mismos subrayados, notas, marcadores y página en el iPhone, el iPad y el Mac, sin subir los libros: cada dispositivo los coge de iCloud Drive o de donde los tengas. Se guardan en tu propio servidor de Cloudflare, protegidos con una clave que solo sabes tú. Pon la misma clave en cada dispositivo.</p>
     <label class="hint" for="n-clave">Clave de tu biblioteca. Si es el primer dispositivo, elige una de ${CLAVE_MIN} caracteres o más: por ejemplo, cuatro palabras que recuerdes («gato negro sobre libros»).</label>
@@ -370,7 +370,7 @@ function nubeClaveHTML(){
   const lc=NUBE.conf&&NUBE.conf.lc;
   const aviso=lc===0?`<p class="hint"><b>Tu clave tiene menos de ${CLAVE_MIN} caracteres.</b> Conviene cambiarla por una más larga: la dirección de tu servidor está en el código de la app, que es público.</p>`
     :lc===1?"":`<p class="hint">Si tu clave tiene menos de ${CLAVE_MIN} caracteres, conviene cambiarla por una más larga (por ejemplo, cuatro palabras que recuerdes): la dirección de tu servidor está en el código de la app, que es público.</p>`;
-  return `<details class="nube-av"${lc===0?" open":""}><summary>🔑 Cambiar la clave</summary>${aviso}
+  return `<details class="nube-av"${lc===0?" open":""}><summary>${icono("candado")}Cambiar la clave</summary>${aviso}
     <label class="hint" for="n-clave1">Clave nueva (${CLAVE_MIN} caracteres o más)</label>
     <input type="password" id="n-clave1" autocomplete="new-password" autocapitalize="off" spellcheck="false" minlength="${CLAVE_MIN}">
     <label class="hint" for="n-clave2">Repite la clave nueva</label>

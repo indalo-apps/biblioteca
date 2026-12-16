@@ -122,7 +122,7 @@ function vocItem(v){
       ${en?`${v.auto?`<div class="lab">Definición en inglés <small>(Free Dictionary)</small></div><p class="voc-auto" lang="en">${esc(v.auto).replace(/\n/g,"<br>")}</p>`:`<button class="btn" data-vocdef="${id}">Traer la definición en inglés</button>`}
         <label class="lab" for="voc-t">Tu traducción</label><textarea id="voc-t" data-voct="${id}" rows="2" placeholder="Escribe aquí qué significa en castellano">${esc(v.tra||"")}</textarea>`
       :`<label class="lab" for="voc-d">Tu definición</label><textarea id="voc-d" data-vocd="${id}" rows="2" placeholder="Escribe aquí qué significa">${esc(v.def||"")}</textarea>`}
-      <div class="fila"><a class="btn" href="${en?"https://www.wordreference.com/es/translation.asp?tranword="+wq:"https://dle.rae.es/"+wq}" target="_blank" rel="noopener">📖 ${en?"WordReference":"Diccionario de la RAE"}</a>
+      <div class="fila"><a class="btn" href="${en?"https://www.wordreference.com/es/translation.asp?tranword="+wq:"https://dle.rae.es/"+wq}" target="_blank" rel="noopener">${icono("dic")}${en?"WordReference":"Diccionario de la RAE"}</a>
         <button class="btn" data-vocir="${id}">Abrir en el libro</button><button class="btn" data-vocmov="${id}">Pasar a ${vocNombre(en?"es":"en")}</button><button class="btn peligro" data-vocdel="${id}">Borrar</button></div></div>`:""}
   </li>`;
 }
@@ -146,7 +146,7 @@ function vocRepasar(){
 }
 function repPinta(){
   const c=document.getElementById("rep");if(!c||!REP)return;
-  if(!REP.cola.length){c.innerHTML=`<div class="rep-fin"><div class="grande" aria-hidden="true">🎉</div><p><b>Repaso terminado.</b> Sabías ${REP.sabidas} de ${REP.total}.</p><p class="hint">Las que sabías vuelven dentro de unos días; las que no, salen antes.</p><button class="btn primario block" data-cerrar="1">Terminar</button></div>`;return}
+  if(!REP.cola.length){c.innerHTML=`<div class="rep-fin"><div class="grande" aria-hidden="true">${icono("terminado")}</div><p><b>Repaso terminado.</b> Sabías ${REP.sabidas} de ${REP.total}.</p><p class="hint">Las que sabías vuelven dentro de unos días; las que no, salen antes.</p><button class="btn primario block" data-cerrar="1">Terminar</button></div>`;return}
   const v=vocTodas().find(x=>x.id===REP.cola[0]);if(!v){REP.cola.shift();return repPinta()}
   const r=vocRespuesta(v),en=v.lista==="en";
   c.innerHTML=`<p class="hint rep-n">${REP.todas?"No tocaba ninguna hoy: repasas todas. ":""}Quedan ${REP.cola.length}</p>
@@ -188,11 +188,11 @@ async function vocExportar(fmt){
   return entregar(await RESUMEN.aDocx(M),nom("docx"));
 }
 
-/* ---------- pestañas de Notas: Resaltados · Vocabulario ---------- */
+/* ---------- pestañas de Notas: Subrayados · Vocabulario ---------- */
 NG.pest=store.get("bib.ng-pest","res");
 function pestNotasHTML(){
   const n=vocTodas().length,nw=typeof wkTodas==="function"?wkTodas().length:0;   // 3.9: y Wikipedia
-  return `<div class="seg pest-notas" role="group" aria-label="Qué ver en Notas"><button data-ngpest="res" aria-pressed="${NG.pest!=="voc"&&NG.pest!=="wiki"}">Resaltados</button><button data-ngpest="voc" aria-pressed="${NG.pest==="voc"}">Vocabulario${n?` <small>${n}</small>`:""}</button><button data-ngpest="wiki" aria-pressed="${NG.pest==="wiki"}">Wikipedia${nw?` <small>${nw}</small>`:""}</button></div>`;
+  return `<div class="seg pest-notas" role="group" aria-label="Qué ver en Notas"><button data-ngpest="res" aria-pressed="${NG.pest!=="voc"&&NG.pest!=="wiki"}">Subrayados</button><button data-ngpest="voc" aria-pressed="${NG.pest==="voc"}">Vocabulario${n?` <small>${n}</small>`:""}</button><button data-ngpest="wiki" aria-pressed="${NG.pest==="wiki"}">Wikipedia${nw?` <small>${nw}</small>`:""}</button></div>`;
 }
 (()=>{
   const est=$("#estante"),activo=()=>FILTRO.vista==="notas";

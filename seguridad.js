@@ -123,7 +123,7 @@ async function abrirCopiasAuto(){
     <p class="hint">Se guardan solas: una al día, otra cada vez que la app se actualiza y otra antes de recuperar o fusionar. Guardan subrayados, notas, marcadores y páginas, no los libros.</p>
     <h3>En tu servidor</h3>
     <div id="seg-srv">${nubeConectada()?`<p class="hint" role="status">Cargando el historial…</p>`:`<p class="hint">Conecta este dispositivo en «Sincronizar entre dispositivos» para ver aquí el historial del servidor.</p>`}</div>
-    <p class="hint seg-pers">${persist?"🔒 Este dispositivo tiene el almacenamiento protegido: el navegador no lo vaciará por su cuenta.":"Consejo: en el iPhone y el iPad, usa Biblioteca desde el icono de la pantalla de inicio. Así Safari no borra tus datos aunque pases semanas sin abrirla."}</p>`,
+    <p class="hint seg-pers">${persist?icono("candado")+"Este dispositivo tiene el almacenamiento protegido: el navegador no lo vaciará por su cuenta.":"Consejo: en el iPhone y el iPad, usa Biblioteca desde el icono de la pantalla de inicio. Así Safari no borra tus datos aunque pases semanas sin abrirla."}</p>`,
     `<button class="btn primario block" data-cerrar="1">Cerrar</button>`);
   const cargaSrv=async()=>{
     const caja=h.querySelector("#seg-srv");if(!caja||!nubeConectada())return;

@@ -783,7 +783,7 @@ function vpFrase(i,ini,fin){const r=VP.txt.get(i);if(!r)return null;const t=r.t;
 function vpHojaMarca(m,btn){
   const i=m.cap,meta=VP.m;
   const trozos=m.texto.split(/\s+/).filter(Boolean),pal=[...new Set(trozos.map(w=>w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu,"")).filter(w=>w.length>1))];
-  const dic=trozos.length<=3&&pal.length?`<div class="dic fila">${pal.map(w=>`<a class="btn" href="${urlDic(w,meta.idioma)}" target="_blank" rel="noopener" data-w="${esc(w)}">📖 «${esc(w)}» en el diccionario</a>`).join("")}</div><p class="hint">La palabra se guarda en Notas › Vocabulario para repasarla.</p>`:"";
+  const dic=trozos.length<=3&&pal.length?`<div class="dic fila">${pal.map(w=>`<a class="btn" href="${urlDic(w,meta.idioma)}" target="_blank" rel="noopener" data-w="${esc(w)}">${icono("dic")}«${esc(w)}» en el diccionario</a>`).join("")}</div><p class="hint">La palabra se guarda en Notas › Vocabulario para repasarla.</p>`:"";
   const extra=()=>{const x=vpTodas().find(y=>y.id===m.id)||m,todas=vpTodas();
     const rels=(x.rel||[]).map(id=>todas.find(y=>y.id===id)).filter(Boolean).map(y=>({id:y.id,texto:y.texto,pag:y.cap+1}));
     const otras=todas.filter(y=>y.id!==x.id&&!(x.rel||[]).includes(y.id)).sort((a,b)=>a.cap-b.cap||a.ini-b.ini).slice(0,300).map(y=>({id:y.id,texto:y.texto,pag:y.cap+1}));
@@ -792,8 +792,8 @@ function vpHojaMarca(m,btn){
     <div class="colores mini" role="radiogroup" aria-label="Color del subrayado">${COLORES.map(k=>`<button class="col" role="radio" aria-checked="${k.id===m.color}" data-vmc="${k.id}">${muestraCol(k)}${k.nombre}</button>`).join("")}</div>
     <label class="lab" for="vp-nota">Nota</label><textarea id="vp-nota" rows="3" placeholder="Escribe aquí lo que quieras recordar…">${esc(m.nota||"")}</textarea>${dic}${traduceHTML(m.texto,meta&&meta.idioma)}${wikiHTML(m.texto,{libro:meta.id,mid:m.id})}
     <div class="nt-ed" data-id="${esc(m.id)}">${extra()}</div>
-    <div class="fila"><button class="btn" data-vm="copiar"><span data-i="copiar"></span>Copiar la cita</button><button class="btn peligro" data-vm="borrar">Borrar</button></div>`,null,async()=>{
-      const t=(h.querySelector("#vp-nota")||{}).value;if(t!==undefined&&t!==(m.nota||"")){const l=(VP.marcas.get(i)||[]).map(x=>x.id===m.id?{...x,nota:t}:{...x});await vpGuardaPagina(i,l);vpPintaSubs(i)}},{ancla:btn});
+    <div class="fila"><button class="btn" data-vm="copiar"><span data-i="copiar"></span>Copiar la cita</button><button class="btn peligro" data-vm="borrar">${icono("papelera")}Borrar</button></div>`,null,async()=>{
+      const t=(h.querySelector("#vp-nota")||{}).value;if(t!==undefined&&t!==(m.nota||"")){const l=(VP.marcas.get(i)||[]).map(x=>x.id===m.id?{...x,nota:t}:{...x});await vpGuardaPagina(i,l);vpPintaSubs(i)}},{ancla:btn,clase:"h-sub"});
   iconos(h);
   // etiquetas, fijar, enlazar y tarjeta (notas.js), con las marcas de este PDF
   const ctx={marca:id=>vpTodas().find(x=>x.id===id),

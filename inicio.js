@@ -28,8 +28,8 @@ function tarjetaSeguir(m){
 function tarjeta(m,grande){
   if(grande)return tarjetaSeguir(m);
   return `<div class="ini-c${grande?" g":""}"><button class="lib-p${m.sinArchivo?" sin-arch":""}" data-abrir="${esc(m.id)}" aria-label="${esc(etiquetaLibro(m))}">${portadaHtml(m)}</button>
-    <div class="ini-m"><div><b>${esc(m.titulo)}</b><small>${esc(m.autor||"")}</small></div><button class="btn mas" data-mas="${esc(m.id)}" aria-label="Más opciones de «${esc(m.titulo)}»">···</button></div>
-    ${grande?`<div class="ini-p"><div class="barra-p" aria-hidden="true"><i style="width:${Math.min(100,m.prog||0)}%"></i></div><small>${m.prog||0} %${restoLibro(m)?" · quedan "+duracion(restoLibro(m)):""}</small></div>`:`<div class="ini-p">${estadoHtml(m)}</div>`}</div>`;
+    <div class="ini-m"><div><b>${esc(m.titulo)}</b><small>${esc(m.autor||"")}</small></div></div>
+    <div class="ini-p">${estadoHtml(m)}<button class="btn mas" data-mas="${esc(m.id)}" aria-label="Más opciones de «${esc(m.titulo)}»">···</button></div></div>`;   // 3.10: el título a todo el ancho
 }
 const INI_MAX=20;
 function iniVerTodos(k){
@@ -109,4 +109,4 @@ function chipsBorde(){document.querySelectorAll(".chips:not(.envuelve)").forEach
 {let pend=0;const pide=()=>{if(!pend)pend=requestAnimationFrame(()=>{pend=0;chipsBorde()})};
   document.addEventListener("scroll",e=>{if(e.target&&e.target.classList&&e.target.classList.contains("chips"))pide()},true);
   addEventListener("resize",pide);
-  try{new MutationObserver(pide).observe(document.getElementById("biblio")||document.body,{childList:true,subtree:true})}catch(e){}}
+  try{const mo=new MutationObserver(pide);mo.observe(document.getElementById("biblio")||document.body,{childList:true,subtree:true});const sh=document.getElementById("sheet");if(sh)mo.observe(sh,{childList:true,subtree:true})}catch(e){}}   // 3.10: también en las hojas
