@@ -65,8 +65,8 @@ function pintaInicio(){
   el.innerHTML=(nadaEmpezado
       ?fila("Para leer",para,false,"para")+fila("Añadidos recientemente",nuevos,false,"nuevos")+objetivos
       :fila("Seguir leyendo",leyendo,true,"leyendo")+objetivos+fila("Para leer",para,false,"para")+fila("Añadidos recientemente",nuevos,false,"nuevos"))+
-    (!leyendo.length&&!para.length&&!nuevos.length?`<p class="hint">Todos tus libros están terminados. Puedes verlos en «Terminados».</p>`:"")+`<div id="ini-extra"></div>`;
-  iconos(el);setTimeout(revisaPortadasPDF,600);
+    (!leyendo.length&&!para.length&&!nuevos.length?`<p class="hint">Todos tus libros están terminados. Puedes verlos en «Terminados».</p>`:"")+`<div id="ini-extra"></div><div id="ini-nube"></div>`;
+  iconos(el);if(typeof nubeChips==="function")nubeChips();setTimeout(revisaPortadasPDF,600);
   inicioExtras(el);
 }
 /* 2.27: lo último que has subrayado y las palabras del vocabulario que toca repasar */

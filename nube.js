@@ -42,7 +42,7 @@ async function nubeDescomprime(buf){
   if(u[0]===0x1f&&u[1]===0x8b)return await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
   return new TextDecoder().decode(u);
 }
-function nubeAviso(t){NUBE.estado=t;const e=document.getElementById("n-est");if(e)e.textContent=t}
+function nubeAviso(t){NUBE.estado=t;const e=document.getElementById("n-est");if(e)e.textContent=t;if(typeof nubeChips==="function")nubeChips()}
 
 /* ---------- Estado partido en paquetes (2.24) ----------
    Antes se subía todo (subrayados y fichas de todos los libros) en un solo documento, con un tope de 1,9 MB comprimido.
@@ -125,6 +125,7 @@ function nubeCambio(){
   if(!nubeConectada()||NUBE.fusionando)return;
   NUBE.sucio=true;store.set("bib.nube-sucio",1);
   clearTimeout(NUBE.t);NUBE.t=setTimeout(()=>nubeSincronizar(),15000);
+  nubeChips();
 }
 
 function nubeSincronizar(manual){
@@ -138,6 +139,7 @@ function nubeSincronizar(manual){
 async function nubeVuelta(manual){
   const conf=NUBE.conf,cuenta={fichas:0,nuevas:0,cambiadas:0,quitar:0,fuera:0};let cambioAqui=false,pend=false;
   if(!navigator.onLine){nubeAviso("Sin conexión: se sincronizará cuando vuelva.");if(manual)toast("Sin conexión");return null}
+  if(dispMarca())NUBE.sucio=true;   // 3.11: este dispositivo se apunta en la lista de dispositivos conectados
   try{
     for(let intento=0;intento<4;intento++){
       const sucio=NUBE.sucio||!!store.get("bib.nube-sucio",0)||!conf.v;
@@ -251,7 +253,7 @@ document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.c
 function nubeTextoEstado(){
   const u=store.get("bib.nube-ultima",0);if(!u)return "Conectado. Aún no se ha sincronizado.";
   const d=new Date(u),hoy=new Date().toDateString()===d.toDateString();
-  return "✓ Sincronizado "+(hoy?"hoy a las "+d.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"}):"el "+d.toLocaleDateString("es-ES",{day:"numeric",month:"long"})+" a las "+d.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"}))+".";
+  return ((NUBE.sucio||store.get("bib.nube-sucio",0))?"Última sincronización: ":"✓ Sincronizado ")+(hoy?"hoy a las "+d.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"}):"el "+d.toLocaleDateString("es-ES",{day:"numeric",month:"long"})+" a las "+d.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"}))+".";
 }
 
 /* ---------- Historial del servidor (2.8): versiones anteriores del estado, para «Recuperar lo perdido» ---------- */
@@ -321,6 +323,7 @@ function nubeAjustesHTML(){
   const titulo=`<h3>Sincronizar entre dispositivos</h3>`;
   if(nubeConectada())return titulo+`<p class="hint">Tus subrayados, notas, marcadores y por dónde vas son los mismos en todos los dispositivos conectados con tu clave. Los libros no se suben: cada dispositivo usa el archivo que tú le das (de iCloud Drive, por ejemplo), y los que no tiene salen en gris hasta que eliges su archivo.</p>
     <p class="nube-est" id="n-est" role="status">${esc(NUBE.corre?NUBE.estado||"Sincronizando…":NUBE.estado&&!/^✓/.test(NUBE.estado)?NUBE.estado:nubeTextoEstado())}</p>
+    ${nubeEstadoHTML()}
     <div class="fila"><button class="btn" data-x="n-ya"><span data-i="sincro"></span>Sincronizar ahora</button><button class="btn" data-x="n-salir">Desconectar este dispositivo</button></div>
     <button class="btn block" data-x="n-libros" style="margin-top:8px">${icono("escoba")}Libros que aún guarda tu servidor</button>
     ${nubeClaveHTML()}`;
@@ -331,9 +334,15 @@ function nubeAjustesHTML(){
     <button class="btn block" data-x="n-conectar">Conectar este dispositivo</button>
     <details class="nube-av"><summary>Dirección del servidor</summary><label class="hint" for="n-url">Solo hay que cambiarla si tu servidor tiene otra dirección.</label><input type="text" id="n-url" inputmode="url" autocapitalize="off" spellcheck="false" value="${esc((NUBE.conf&&NUBE.conf.url)||store.get("bib.nube-url",NUBE_SERVIDOR))}"></details>`;
 }
-async function nubeAjustesAccion(x,h){
+async function nubeAjustesAccion(x,h,b){
   const est=t=>{const e=h.querySelector("#n-est");if(e)e.textContent=t};
   if(x==="n-libros"){nubeVerLibros();return}
+  if(x==="n-nombre"){const i=h.querySelector("#n-nombre"),v=String(i.value||"").replace(/\s+/g," ").trim().slice(0,30);store.set("bib.disp-nombre",v===DISP?"":v);dispMarca(true);nubeCambio();
+    const l=h.querySelector("#n-disps");if(l)l.outerHTML=nubeDispsHTML();iconos(h);toast("Nombre guardado: «"+dispNombre()+"»");return}
+  if(x==="n-olvida"&&b&&b.dataset.id){const id=b.dataset.id,d=dispsTodos(),antes=d[id];if(!antes)return;delete d[id];store.set("bib.disps",d);
+    const bo=store.get("bib.disps-borr",{});bo[id]=Date.now();store.set("bib.disps-borr",bo);nubeCambio();
+    const l=h.querySelector("#n-disps");if(l)l.outerHTML=nubeDispsHTML();
+    toast("«"+antes.n+"» quitado de la lista. Si vuelve a sincronizarse, volverá a salir.");return}
   if(x==="n-clave-cambia"){await nubeCambiaClave(h);return}
   if(x==="n-ya"){await nubeSincronizar(true);est(NUBE.estado||nubeTextoEstado());return}
   if(x==="n-salir"){
@@ -407,3 +416,89 @@ document.addEventListener("visibilitychange",()=>{
 });
 addEventListener("online",()=>{if(nubeConectada())nubeSincronizar()});
 setInterval(()=>{if(nubeConectada()&&document.visibilityState==="visible"&&Date.now()-store.get("bib.nube-ultima",0)>180000)nubeSincronizar()},60000);
+
+/* ---------- 3.11: el estado de la sincronización, a la vista ----------
+   «Al día», «Sincronizando…», «Cambios por subir» o «Sin sincronizar desde…», con la hora de la última vez que fue bien.
+   Sale abajo en la barra lateral (pantallas anchas) y al final de Inicio; al tocarlo se abre Ajustes › Sincronizar.
+   Dispositivos conectados: cada uno se apunta en «bib.disps» = {id: {n: nombre, t: cuándo se sincronizó, ver: versión}}
+   como mucho cada 6 horas (o al cambiar de nombre o de versión) y la lista viaja en el paquete «base».
+   Al fusionar gana la fecha más reciente; los quitados de la lista van en «bib.disps-borr» (id → fecha) y vuelven si se
+   sincronizan después. El nombre de cada uno es el tipo (iPhone, iPad, Mac…) o el que le pongas en Ajustes. */
+const DISPS_CADA=6*3600e3;
+const dispNombre=()=>store.get("bib.disp-nombre","")||DISP;
+function dispsTodos(){const v=store.get("bib.disps",{});return v&&typeof v==="object"&&!Array.isArray(v)?v:{}}
+function dispMarca(forzar){
+  if(!nubeConectada())return false;
+  const d=dispsTodos(),y=d[DISP_ID],n=dispNombre(),ahora=Date.now();
+  if(!forzar&&y&&y.n===n&&y.ver===VERSION&&ahora-(+y.t||0)<DISPS_CADA)return false;
+  d[DISP_ID]={n,t:ahora,ver:VERSION};store.set("bib.disps",d);return true;
+}
+function dispsFusiona(l,b){
+  const d=dispsTodos(),bo=store.get("bib.disps-borr",{});let c=false;
+  if(b&&typeof b==="object")for(const [id,ts] of Object.entries(b))if(+ts>(bo[id]||0)){bo[id]=+ts;c=true}
+  if(l&&typeof l==="object")for(const [id,x] of Object.entries(l)){if(!x||!(+x.t>0)||id===DISP_ID)continue;
+    if(!d[id]||+x.t>(+d[id].t||0)){d[id]={n:String(x.n||"").slice(0,30)||"Dispositivo",t:+x.t,ver:String(x.ver||"").slice(0,12)};c=true}}
+  for(const id of Object.keys(d))if(id!==DISP_ID&&bo[id]&&bo[id]>=(+d[id].t||0)){delete d[id];c=true}
+  if(c){store.set("bib.disps",d);store.set("bib.disps-borr",bo)}
+}
+// «hace un momento», «hace 5 min», «hoy a las 9:05», «ayer a las 22:10», «el 3 de diciembre»
+function haceCuanto(t){
+  const s=(Date.now()-t)/1000,d=new Date(t),h=d.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"});
+  if(s<60)return "hace un momento";if(s<3600)return "hace "+Math.floor(s/60)+" min";
+  const hoy=new Date();if(d.toDateString()===hoy.toDateString())return "hoy a las "+h;
+  const ay=new Date(hoy);ay.setDate(hoy.getDate()-1);if(d.toDateString()===ay.toDateString())return "ayer a las "+h;
+  return "el "+d.toLocaleDateString("es-ES",d.getFullYear()===hoy.getFullYear()?{day:"numeric",month:"long"}:{day:"numeric",month:"long",year:"numeric"});
+}
+// cuándo se vio por última vez otro dispositivo (se apunta cada 6 horas como mucho: se dice por días)
+function vistoCuando(t){
+  const dd=Math.floor((new Date().setHours(0,0,0,0)-new Date(t).setHours(0,0,0,0))/864e5);
+  return dd<=0?"hoy":dd===1?"ayer":dd<30?"hace "+dd+" días":"hace más de un mes";
+}
+const otrosDisps=()=>Object.entries(dispsTodos()).filter(([id,x])=>id!==DISP_ID&&Date.now()-(+x.t||0)<30*864e5).map(([id,x])=>({id,...x})).sort((a,b)=>b.t-a.t);
+// estado en pocas palabras: {k: al-dia | sincro | pend | fallo, t: texto, sub: detalle}
+function nubeResumen(){
+  if(!nubeConectada())return null;
+  const u=store.get("bib.nube-ultima",0),f=store.get("bib.nube-fallo",null),pend=NUBE.sucio||!!store.get("bib.nube-sucio",0);
+  const otros=otrosDisps().map(x=>x.n),con=otros.length?"con "+(otros.length===1?otros[0]:otros.slice(0,-1).join(", ")+" y "+otros[otros.length-1]):"";
+  if(NUBE.corre)return {k:"sincro",t:"Sincronizando…",sub:con};
+  if(f&&f.tipo!=="red")return {k:"fallo",t:f.tipo==="clave"?"Sin sincronizar: la clave ya no vale":"Sin sincronizar: no cabe en tu servidor",sub:"Toca para verlo"};
+  if(f&&Date.now()-f.t>36e5)return {k:"fallo",t:"Sin sincronizar desde "+haceCuanto(f.t),sub:u?"Última vez bien: "+haceCuanto(u):""};
+  if(pend)return {k:"pend",t:navigator.onLine?"Cambios de este "+DISP+" por subir":"Sin conexión: cambios por subir",sub:u?"Última vez: "+haceCuanto(u):""};
+  if(!u)return {k:"pend",t:"Aún sin sincronizar",sub:""};
+  return {k:"al-dia",t:"Sincronizado "+haceCuanto(u),sub:con};
+}
+const NUBE_ICO={"al-dia":"✓",sincro:"↻",pend:"↑",fallo:"⚠"};
+function nubeChipHTML(r,clase){
+  return `<button class="nube-chip ${clase} nc-${r.k}" data-nubechip><span class="nc-i" aria-hidden="true">${NUBE_ICO[r.k]}</span><span class="nc-t"><b>${esc(r.t)}</b>${r.sub?`<small>${esc(r.sub)}</small>`:""}</span></button>`;
+}
+function nubeChips(){
+  const r=nubeResumen();
+  for(const [sel,cl] of [["#lat-nube","nc-lat"],["#ini-nube","nc-ini"]]){const e=document.querySelector(sel);if(!e)continue;
+    const html=r?nubeChipHTML(r,cl):"";if(e.dataset.h!==html){e.dataset.h=html;e.innerHTML=html}}
+}
+function abrirAjustesNube(){
+  abrirAjustes();
+  const d=[...document.querySelectorAll("#sheet details.aj-d")].find(x=>(x.querySelector(".aj-t")||{}).textContent==="Sincronizar entre dispositivos");
+  if(d){d.open=true;setTimeout(()=>d.scrollIntoView({block:"start",behavior:"instant"}),60);const s=d.querySelector("summary");if(s)s.focus({preventScroll:true})}
+}
+document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("[data-nubechip]"))abrirAjustesNube()});
+// lo que se ve en Ajustes: si queda algo por subir, cuántos libros tienen aquí su archivo y la lista de dispositivos
+function nubeDispsHTML(){
+  const t0=dispsTodos();if(!t0[DISP_ID])t0[DISP_ID]={n:dispNombre(),t:0,ver:VERSION};   // este, aunque aún no se haya apuntado
+  const l=Object.entries(t0).map(([id,x])=>({id,...x})).sort((a,b)=>(b.id===DISP_ID)-(a.id===DISP_ID)||b.t-a.t);
+  const u=store.get("bib.nube-ultima",0);
+  return `<div id="n-disps"><div class="lab" id="n-dl">Dispositivos conectados</div><ul class="lista-n disps" aria-labelledby="n-dl">${l.map(x=>{const yo=x.id===DISP_ID;
+    return `<li><span class="dp-i" aria-hidden="true">${icono(/iPhone|iPad|móvil/i.test(x.n)?"movil":"libros")}</span><span class="dp-t"><b>${esc(x.n)}${yo?" (este)":""}</b><small>${yo?(u?"Sincronizado "+haceCuanto(u):"Aún sin sincronizar"):"Se sincronizó "+vistoCuando(x.t)}${x.ver?" · versión "+esc(x.ver):""}</small></span>${yo?"":`<button class="btn" data-x="n-olvida" data-id="${esc(x.id)}" aria-label="Quitar «${esc(x.n)}» de la lista">Quitar</button>`}</li>`}).join("")||`<li class="hint">Aún no se ha apuntado ninguno: aparecen al sincronizar.</li>`}</ul>
+    <div class="busca-f"><input type="text" id="n-nombre" maxlength="30" value="${esc(dispNombre())}" aria-label="Nombre de este dispositivo" autocomplete="off" enterkeyhint="done"><button class="btn" data-x="n-nombre">Cambiar nombre</button></div>
+    <p class="hint">El nombre sirve para distinguir este dispositivo de los demás (por ejemplo, «Mac del despacho»).</p></div>`;
+}
+function nubeEstadoHTML(){
+  const pend=NUBE.sucio||!!store.get("bib.nube-sucio",0),con=LIBROS.filter(m=>!m.sinArchivo).length;
+  return `<ul class="lista-n nube-sit">
+    <li><span aria-hidden="true">${pend?"↑":"✓"}</span> ${pend?"Hay cambios de este dispositivo que aún no se han subido. Se suben solos en unos segundos o al volver la conexión.":"Todo lo de este dispositivo está subido."}</li>
+    <li><span aria-hidden="true">${icono("libros")}</span> Sin conexión, aquí puedes abrir ${con===LIBROS.length?"todos tus libros":con+" de tus "+LIBROS.length+" libros"} (los que tienen su archivo en este dispositivo)${con<LIBROS.length?". Los demás salen en gris: sus subrayados sí están sincronizados":""}.</li>
+  </ul>${nubeDispsHTML()}`;
+}
+setInterval(()=>{if(document.visibilityState==="visible")nubeChips()},30000);
+addEventListener("online",()=>nubeChips());addEventListener("offline",()=>nubeChips());
+nubeChips();

@@ -78,7 +78,7 @@ function notasVisibles(){
 }
 const etqSug=()=>etqUnicas([...todasMarcas().flatMap(m=>m.etiq||[]),...NT.sugG]);
 const refNota=m=>({id:m.id,texto:m.texto,pag:pagDe(m.cap,m.ini)});
-function ctxPanel(c){return {marca:buscaMarca,cambia:cambiaMarcas,deshacer:deshacerPanel,repinta:()=>pintaNotas(c),meta:()=>L,ir:async m=>saltaA(m.cap,m.ini,[m.ini,m.fin])}}
+function ctxPanel(c){return {marca:buscaMarca,cambia:cambiaMarcas,deshacer:deshacerPanel,repinta:()=>pintaNotas(c),meta:()=>L,ir:async m=>m.libro&&L&&m.libro!==L.id?ngIr(m):saltaA(m.cap,m.ini,[m.ini,m.fin])}}   // 3.11: un enlace a otro libro lo abre
 // con el orden «A mi manera»: sube o baja una nota entre las que se ven (las fijadas se mueven entre fijadas)
 async function mueveNota(id,dir){
   const todas=todasMarcas().sort(porOrden),vis=notasVisibles().filter(m=>!!m.fija===!!(buscaMarca(id)||{}).fija);
@@ -90,6 +90,8 @@ async function mueveNota(id,dir){
 function citaDe(m){return citaTexto(m,L,pagDe(m.cap,m.ini),etiquetaPos(m.cap,m.ini))}   // 2.28: con la referencia elegida en Ajustes
 function itemNota(m){
   const c=colorInfo(m.color),sel=NT.sel,on=sel&&sel.has(m.id),ab=!sel&&NT.abierto===m.id;
+  // 3.11: las notas enlazadas de otros libros se leen de la base de datos la primera vez y se vuelve a pintar
+  if(ab&&typeof relCarga==="function"){const f=(m.rel||[]).filter(k=>!buscaMarca(k)&&!REL.m.has(k));if(f.length)relCarga(f).then(ch=>{if(ch&&NT.abierto===m.id&&NT.cont)pintaNotas(NT.cont)})}
   return `<li class="nt${on?" sel":""}${ab?" ab":""}" data-id="${esc(m.id)}">
     ${sel?`<label class="nt-ck"><input type="checkbox" data-ntk="${esc(m.id)}" ${on?"checked":""}><span class="sr">Elegir «${esc(corto(m.texto,40))}»</span></label>`:""}
     <button class="fila-m nt-b" data-m="${esc(m.id)}"><span class="nt-t"><span class="nt-tx"><span class="nt-x${m.color==="linea"?" linea":""}" style="--c:${c.css}">${esc(corto(m.texto,320))}</span></span>${(m.nota||"").trim()?`<span class="nt-n"><span class="sr">Nota: </span>${esc(m.nota.trim())}</span>`:""}${etqChips(m)}${typeof wkMarcaHTML==="function"?wkMarcaHTML(m.id):""}<small><span class="nt-pg">Pág. ${pagDe(m.cap,m.ini)}</span> · ${esc(fechaLarga(m.fecha))} · ${c.sim?c.sim+" ":""}${esc(c.nombre)}</small></span></button>
@@ -97,11 +99,12 @@ function itemNota(m){
     ${ab?`<div class="nt-ed">
       <div class="colores mini" role="radiogroup" aria-label="Color del subrayado">${COLORES.map(k=>`<button class="col" role="radio" aria-checked="${k.id===m.color}" data-ntcol="${k.id}">${muestraCol(k)}${k.nombre}</button>`).join("")}</div>
       <label class="lab" for="nt-nota">Nota</label><textarea id="nt-nota" data-ntnota="${esc(m.id)}" rows="2" placeholder="Escribe aquí lo que quieras recordar…">${esc(m.nota||"")}</textarea>
-      ${editorExtra(m,{sug:etqSug(),mover:NT.orden==="manual",rels:(m.rel||[]).map(buscaMarca).filter(Boolean).map(refNota),otras:todasMarcas().filter(x=>x.id!==m.id&&!(m.rel||[]).includes(x.id)).sort((a,b)=>a.cap-b.cap||a.ini-b.ini).slice(0,400).map(refNota)})}
+      ${editorExtra(m,{sug:etqSug(),mover:NT.orden==="manual",rels:(m.rel||[]).map(k=>{const x=buscaMarca(k);if(x)return refNota(x);const o=typeof REL!=="undefined"&&REL.m.get(k);return o?relRef(o):null}).filter(Boolean),otras:todasMarcas().filter(x=>x.id!==m.id&&!(m.rel||[]).includes(x.id)).sort((a,b)=>a.cap-b.cap||a.ini-b.ini).slice(0,400).map(refNota)})}
       <div class="fila"><button class="btn" data-ntir="${esc(m.id)}">Ir a la página</button><button class="btn" data-ntcop="${esc(m.id)}"><span data-i="copiar"></span>Copiar</button><button class="btn" data-ntcom="${esc(m.id)}"><span data-i="compartir"></span>Compartir</button><button class="btn peligro" data-ntdel="${esc(m.id)}">Borrar</button></div></div>`:""}
   </li>`;
 }
 function pintaNotas(c){
+  NT.cont=c;
   const todas=todasMarcas(),foco=document.activeElement&&document.activeElement.id==="nt-q"?document.activeElement.selectionStart:null;
   if(!todas.length){c.innerHTML=`<p class="hint">Todavía no has subrayado nada en este libro. Para subrayar, mantén el dedo sobre una palabra y arrastra.</p>`;return}
   const l=notasVisibles(),usados=COLORES.filter(k=>todas.some(m=>m.color===k.id)),nNota=todas.filter(m=>(m.nota||"").trim()).length,sel=NT.sel;

@@ -95,26 +95,45 @@ function dondeEn(m,cap,ini){
   return [t,pc].filter(Boolean).join(" · ");
 }
 // libros, notas y texto. Se llama desde pintaEstante cuando la vista es «buscar»; cont es #estante
-async function pintaBuscarTodo(cont,q,libros,tarjetas){
+/* 3.11: todos los resultados, en grupos que se abren y se cierran (Libros, Autores, Cuadernos, Subrayados, Notas y
+   Dentro de los libros), cada uno con su número. Antes los subrayados y las notas se cortaban en los 40 más recientes;
+   ahora se ven por tandas con «Mostrar más». Lo que dejas cerrado se queda cerrado mientras no cierres la app. */
+const BT_TANDA={lib:24,aut:30,cua:20,t:50,n:50};
+const BT_CERR=new Set();
+let BT_R=null;   // resultados de la búsqueda de ahora: {q, lib, aut, cua, t, n, mk, max}
+const btSec=(k,tit,n,cuerpo)=>`<details class="bt-d" data-btsec="${k}"${BT_CERR.has(k)?"":" open"}><summary><h2 class="bt-h">${tit}${n!=null?` <span class="bt-c">${n.toLocaleString("es-ES")}</span>`:""}</h2></summary><div class="bt-cu" id="bt-${k}">${cuerpo}</div></details>`;
+const btMas=(k,n,vis)=>n>vis?`<button class="btn block bt-mas" data-btmas="${k}">Mostrar más (${(n-vis).toLocaleString("es-ES")} sin ver)</button>`:"";
+function btCuerpo(k){
+  const R=BT_R,l=R[k],vis=Math.min(l.length,R.max[k]);
+  const titulo=id=>{const b=ngLibro(id);return b?b.titulo:""};
+  if(k==="lib")return l.length?`<div class="bt-g">${R.mk(l.slice(0,vis))}</div>${btMas(k,l.length,vis)}`:`<p class="bt-n">Ningún título coincide.</p>`;
+  if(k==="aut")return `<div class="idx">${l.slice(0,vis).map(g=>`<button class="sub-b" data-idx="aut" data-k="${esc(g.k)}"><span data-i="persona"></span><span class="sub-t"><b>${esc(g.n)}</b><small>${nLibros(g.libros.length)}</small></span><span class="sub-f" aria-hidden="true">›</span></button>`).join("")}</div>${btMas(k,l.length,vis)}`;
+  if(k==="cua")return `<ul class="lista-m bt-l">${l.slice(0,vis).map(c=>`<li><button class="fila-m" data-btcua="${esc(c.id)}"><span class="bq-t"><b>${esc(c.t)}</b>${c.trozo?`<br>${c.trozo}`:""}<small>${cdCuenta(c)}</small></span></button></li>`).join("")}</ul>${btMas(k,l.length,vis)}`;
+  return `<ul class="lista-m bt-l">${l.slice(0,vis).map(({m,en,i,f})=>
+    `<li><button class="fila-m" data-btm="${esc(m.id)}"><span class="bq-t">${en==="t"?trozo(m.texto,i,f):`«${esc(corto(m.texto,70))}»<br>Nota: ${trozo(m.nota,i,f,40,60)}`}<small>${esc(titulo(m.libro))} · ${esc(fechaCorta(m.mod||m.fecha))}</small></span></button></li>`).join("")}</ul>${btMas(k,l.length,vis)}`;
+}
+async function pintaBuscarTodo(cont,q,libros,mk){
   const qq=q.trim();
-  if(plano(qq).replace(/\s+/g,"").length<2){cont.innerHTML=`<div class="vacio"><p>Escribe arriba qué buscar: el título o el autor de un libro, o una palabra de tus subrayados, tus notas o del texto de tus libros.</p></div>`;return}
+  if(plano(qq).replace(/\s+/g,"").length<2){BT_R=null;cont.innerHTML=`<div class="vacio"><p>Escribe arriba qué buscar: el título o el autor de un libro, o una palabra de tus subrayados, tus notas, tus cuadernos o del texto de tus libros.</p></div>`;return}
   const tok=++BT.tok;clearTimeout(BT.t);
-  // 1. libros por título o autor
-  let html=`<h2 class="bt-h">Libros</h2>`+(libros.length?tarjetas:`<p class="bt-n">Ningún título ni autor coincide.</p>`);
-  // 2. subrayados y notas de todos los libros
-  const re=reBusca(qq),ms=(await DB.todos("marcas")).filter(m=>LIBROS.some(l=>l.id===m.libro));if(tok!==BT.tok)return;
-  const hall=[];for(const m of ms){re.lastIndex=0;const t=String(m.texto||""),n=String(m.nota||"");
-    let x=re.exec(plano(t));if(x){hall.push({m,en:"t",i:x.index,f:x.index+x[0].length});continue}
-    re.lastIndex=0;x=re.exec(plano(n));if(x)hall.push({m,en:"n",i:x.index,f:x.index+x[0].length})}
-  hall.sort((a,b)=>(b.m.mod||b.m.fecha||0)-(a.m.mod||a.m.fecha||0));
-  const titulo=id=>{const l=LIBROS.find(x=>x.id===id);return l?l.titulo:""};
-  html+=`<h2 class="bt-h">En tus subrayados y notas${hall.length?` <span class="bt-c">${hall.length}</span>`:""}</h2>`+(hall.length?`<ul class="lista-m bt-l">${hall.slice(0,40).map(({m,en,i,f})=>
-    `<li><button class="fila-m" data-btm="${esc(m.id)}"><span class="bq-t">${en==="t"?trozo(m.texto,i,f):`«${esc(corto(m.texto,70))}»<br>Nota: ${trozo(m.nota,i,f,40,60)}`}<small>${esc(titulo(m.libro))}</small></span></button></li>`).join("")}</ul>${hall.length>40?`<p class="bt-n">Se ven los 40 más recientes de ${hall.length}. Busca en «Notas» para verlos todos.</p>`:""}`
-    :`<p class="bt-n">Ningún subrayado ni nota lo dice.</p>`);
-  // 3. dentro de los libros (se hace un poco después de dejar de escribir)
-  html+=`<h2 class="bt-h">Dentro de los libros</h2><div id="bt-texto"><p class="bt-n" role="status">${plano(qq).replace(/\s+/g,"").length<3?"Escribe al menos tres letras para buscar también dentro de los libros.":"Buscando…"}</p></div>`;
-  cont.innerHTML=html;iconos(cont);
-  if(plano(qq).replace(/\s+/g,"").length<3)return;
+  const re=reBusca(qq),ids=new Set(LIBROS.map(l=>l.id)),ms=(await DB.todos("marcas")).filter(m=>ids.has(m.libro));if(tok!==BT.tok)return;
+  const t=[],n=[];for(const m of ms){re.lastIndex=0;const tx=String(m.texto||""),no=String(m.nota||"");
+    let x=re.exec(plano(tx));if(x){t.push({m,en:"t",i:x.index,f:x.index+x[0].length});continue}
+    re.lastIndex=0;x=re.exec(plano(no));if(x)n.push({m,en:"n",i:x.index,f:x.index+x[0].length})}
+  const rec=(a,b)=>(b.m.mod||b.m.fecha||0)-(a.m.mod||a.m.fecha||0);t.sort(rec);n.sort(rec);
+    const cq=claveNombre(qq),aut=cq.length>=2?gruposDe("aut").filter(g=>claveNombre(g.n).includes(cq)):[];
+  const cua=typeof cdBusca==="function"?cdBusca(qq):[];
+  const prev=BT_R&&BT_R.q===qq?BT_R.max:null;
+  BT_R={q:qq,lib:libros,aut,cua,t,n,mk,max:prev||{...BT_TANDA}};
+  let html=btSec("lib","Libros",libros.length,btCuerpo("lib"));
+  if(aut.length)html+=btSec("aut","Autores",aut.length,btCuerpo("aut"));
+  if(cua.length)html+=btSec("cua","En tus cuadernos",cua.length,btCuerpo("cua"));
+  html+=btSec("t","En tus subrayados",t.length,t.length?btCuerpo("t"):`<p class="bt-n">Ningún subrayado lo dice.</p>`);
+  html+=btSec("n","En tus notas",n.length,n.length?btCuerpo("n"):`<p class="bt-n">${t.length?"Ninguna nota más lo dice (las de los subrayados de arriba no se repiten).":"Ninguna nota lo dice."}</p>`);
+  const corto3=plano(qq).replace(/\s+/g,"").length<3;
+  html+=btSec("txt","Dentro de los libros",null,`<div id="bt-texto"><p class="bt-n" role="status">${corto3?"Escribe al menos tres letras para buscar también dentro de los libros.":"Buscando…"}</p></div>`);
+  cont.innerHTML=`<p class="sr" role="status">${[libros.length&&nLibros(libros.length),aut.length&&aut.length+" autor"+(aut.length===1?"":"es"),cua.length&&cua.length+" cuaderno"+(cua.length===1?"":"s"),t.length+" subrayado"+(t.length===1?"":"s"),n.length+" nota"+(n.length===1?"":"s")].filter(Boolean).join(", ")}</p>`+html;iconos(cont);
+  if(corto3)return;
   if(BT.ult&&BT.ult.q===qq&&BT.ult.n===LIBROS.length){const d=document.getElementById("bt-texto");if(d)d.innerHTML=BT.ult.html;return}
   BT.t=setTimeout(()=>buscaTexto(qq,tok),450);
 }
@@ -152,8 +171,13 @@ function pintaTexto(res,fin,sin){
 document.getElementById("estante").addEventListener("click",e=>{
   const ix=e.target.closest("[data-idx]");if(ix){irVista(ix.dataset.idx,ix.dataset.k);return}
   const bm=e.target.closest("[data-btm]");if(bm){DB.get("marcas",bm.dataset.btm).then(m=>{if(m)ngIr(m)});return}
+  const mas=e.target.closest("[data-btmas]");if(mas&&BT_R){const k=mas.dataset.btmas,c=document.getElementById("bt-"+k);BT_R.max[k]+=BT_TANDA[k]*2;
+    if(c){const vis=c.querySelectorAll(k==="lib"?".bt-g > *":k==="aut"?".idx > *":".bt-l > li").length;c.innerHTML=btCuerpo(k);iconos(c);
+      const sig=c.querySelectorAll(k==="lib"?".bt-g > *":k==="aut"?".idx > *":".bt-l > li")[vis];const f=sig&&sig.querySelector("button,a,[tabindex]")||sig;if(f&&f.focus)f.focus({preventScroll:false})}return}
+  const bc=e.target.closest("[data-btcua]");if(bc&&typeof cdAbrir==="function"){cdAbrirDesde(bc.dataset.btcua);return}
   const bt=e.target.closest("[data-btt]");if(bt){const id=bt.dataset.btt,l=LIBROS.find(x=>x.id===id);if(l&&l.sinArchivo)return abrirLibro(id);
     SALTO={libro:id,cap:+bt.dataset.cap,ini:+bt.dataset.ini,fin:+bt.dataset.fin};location.hash="#leer/"+id;return}
   const bv=e.target.closest("[data-btv]");if(bv){BUSCA_EN={libro:bv.dataset.btv,q:FILTRO.q.trim()};location.hash="#leer/"+bv.dataset.btv;return}
 });
+document.getElementById("estante").addEventListener("toggle",e=>{const d=e.target;if(!d||!d.dataset||!d.dataset.btsec)return;if(d.open)BT_CERR.delete(d.dataset.btsec);else BT_CERR.add(d.dataset.btsec)},true);
 let BUSCA_EN=null;   // al abrir el libro desde «Ver todas en el libro», se abre «Buscar en el libro» con lo buscado

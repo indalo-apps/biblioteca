@@ -71,7 +71,7 @@ with tempfile.TemporaryDirectory() as d:
             pg.evaluate("""async id=>{await DB.cambiarMarcas([{id:'n1',libro:id,cap:0,ini:0,fin:5,texto:'Texto',color:'amarillo',nota:'Idea sobre la canícula',fecha:Date.now(),incluir:true}],[]);await renderBiblio()}""", ids["Contratos"])
             pg.evaluate("()=>irVista('buscar')"); pg.fill("#b-buscar", "canicula"); pg.wait_for_timeout(300)
             txt = pg.inner_text("#estante")
-            ok("En tus subrayados y notas" in txt and "Idea sobre la" in txt, "encuentra la nota (sin tildes ni mayúsculas)")
+            ok("En tus notas" in txt and "Idea sobre la" in txt, "encuentra la nota (sin tildes ni mayúsculas)")
             pg.wait_for_function("()=>!document.querySelector('#bt-texto .bt-est')&&document.querySelectorAll('#bt-texto .bt-libro').length>0", timeout=30000)
             libs = pg.evaluate("()=>[...document.querySelectorAll('#bt-texto .bt-libro')].map(x=>x.querySelector('.bt-lt').innerText.replace(/\\s+/g,' '))")
             ok(len(libs) == 4, f"aparece dentro de los 4 libros ({libs})")

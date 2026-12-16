@@ -1,0 +1,67 @@
+/* Biblioteca · estilos: resumen de subrayados y lo que se imprime. © 2026 Carlos Moreno Otto. Todos los derechos reservados.
+   Desde la 3.11 los estilos van por componentes (antes, todo en app.css), en este orden: base, biblioteca, hojas, notas, inicio, ajustes, resumen, lector, pdf.
+   El orden importa: tests/estilos_iguales.py comprueba que se pinta igual que con la hoja única. */
+/* ---------- resumen ---------- */
+#resumen{position:fixed;inset:0;z-index:30;background:var(--bg);overflow:auto;padding:0 0 calc(2rem + env(safe-area-inset-bottom))}
+.res-cab{position:sticky;top:0;z-index:3;background:var(--bg);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:.5rem;padding:calc(env(safe-area-inset-top) + 6px) max(.6rem,env(safe-area-inset-right)) 6px max(.6rem,env(safe-area-inset-left))}
+.res-cab h1{flex:1;margin:0;font-size:1.1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.res-c{max-width:760px;margin:0 auto;padding:1rem max(1rem,env(safe-area-inset-right)) 0 max(1rem,env(safe-area-inset-left))}
+.res-sec{margin:1.4rem 0 .4rem;font-family:"New York",Georgia,serif}
+.res-sec.n0{font-size:1.35rem}.res-sec.n1{font-size:1.15rem}.res-sec.n2{font-size:1.02rem;font-style:italic}
+.cita{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:.7rem .8rem;margin:.55rem 0}
+.cita.fuera{opacity:.55}
+.cita-t{font-family:"New York",Georgia,serif;font-size:1.02rem;line-height:1.45;margin:.2rem 0 .5rem;border-left:4px solid var(--c,#bbb);padding-left:.7rem}
+.cita-f{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.cita-f label{display:flex;align-items:center;gap:.5rem;min-height:44px;font-weight:600;cursor:pointer}
+.cita-f input[type=checkbox]{width:24px;height:24px;accent-color:var(--ac)}
+.cita-f .etq{margin-left:auto;font-size:.8rem;color:var(--mut);font-weight:600}
+.cita textarea{margin-top:.3rem;min-height:44px;font-size:.95rem}
+.opc{display:flex;flex-direction:column;gap:.6rem;margin:.8rem 0}
+.exportar{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin:1rem 0}
+.exportar .btn{min-height:48px}
+.doc{background:#fff;color:#111;border:1px solid var(--line);border-radius:6px;padding:1.4rem 1.2rem;font-family:"Times New Roman",Times,serif;font-size:1rem;line-height:1.5;box-shadow:0 2px 12px rgba(0,0,0,.12)}
+.doc .rd-t{font-size:1.7rem;margin:0 0 .1em;line-height:1.15}.doc .rd-a{font-style:italic;font-size:1.15rem;margin:.1em 0}
+.doc .rd-f{font-size:.8rem;color:#666;border-bottom:1px solid #999;padding-bottom:.5em;margin:.2em 0 1.2em}
+.doc .rd-i{margin-bottom:1em;text-align:justify}
+.doc h2.rd-h{font-size:1.3rem;margin:1.3em 0 .4em}.doc h3.rd-h{font-size:1.12rem;margin:1.1em 0 .4em}.doc h4.rd-h{font-size:1rem;font-style:italic;margin:1em 0 .3em}
+.doc .rd-q{margin:.5em 0 .3em 1em;padding-left:.8em;border-left:3px solid #b8b8b8;font-style:italic;break-inside:avoid}
+.doc .rd-e{font-style:normal;font-size:.7rem;font-weight:700;color:#666;text-transform:uppercase;letter-spacing:.05em}
+.doc .rd-d{font-style:normal;font-size:.85rem;color:#666}
+.doc .rd-n{margin:.2em 0 .8em 1em;font-size:.92rem;color:#333}
+.doc .rd-vacio{color:#666}
+#imprimir{display:none}
+@media print{
+  body>*:not(#imprimir){display:none!important}
+  #imprimir{display:block!important;font-family:"Times New Roman",Times,serif;font-size:12pt;line-height:1.4;color:#000}
+  #imprimir .rd-t{font-size:22pt;margin:0}#imprimir .rd-a{font-style:italic;font-size:14pt;margin:2pt 0}
+  #imprimir .rd-f{font-size:10pt;color:#555;border-bottom:1px solid #888;padding-bottom:6pt;margin:2pt 0 14pt}
+  #imprimir h2.rd-h{font-size:16pt;margin:16pt 0 6pt;break-after:avoid}#imprimir h3.rd-h{font-size:14pt;margin:12pt 0 5pt;break-after:avoid}#imprimir h4.rd-h{font-size:12pt;font-style:italic;break-after:avoid}
+  #imprimir .rd-q{margin:6pt 0 3pt 14pt;padding-left:10pt;border-left:2pt solid #aaa;font-style:italic;break-inside:avoid}
+  #imprimir .rd-e{font-style:normal;font-size:8pt;font-weight:700;color:#555;text-transform:uppercase}
+  #imprimir .rd-n{margin:2pt 0 8pt 14pt;font-size:11pt}
+  #imprimir .rd-c{margin:2pt 0 10pt;font-size:12pt}#imprimir .rd-c b{font-size:10pt;text-transform:uppercase;color:#555}
+  #imprimir .rd-idx{margin:0 0 14pt;padding:0;list-style:none;font-size:11pt}#imprimir .rd-idx li{display:flex;gap:6pt}#imprimir .rd-idx li span{margin-left:auto;color:#555}#imprimir .rd-idx .n1{padding-left:12pt}#imprimir .rd-idx .n2{padding-left:24pt}
+  #imprimir .rd-salto{break-before:page}
+  @page{size:A4;margin:2.5cm}
+}
+/* resumen: tipos, retocar */
+.tipos{display:flex;flex-wrap:wrap;gap:.2rem .9rem}
+.tipos label{display:flex;align-items:center;gap:.45rem;min-height:44px;font-weight:600;cursor:pointer}
+.tipos input,.opc input[type=checkbox]{width:24px;height:24px;accent-color:var(--ac)}
+.cita-f .btn{min-height:44px;font-size:.9rem;padding:0 .8em}
+.cita textarea.ret{font-family:"New York",Georgia,serif;font-size:1.02rem;border-left:4px solid var(--c,#bbb)}
+.cita .retocado{font-style:italic}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+#lt-top [data-a=marcador][aria-pressed=true] svg{fill:currentColor}
+.opc>label.cita-f{flex-wrap:nowrap;align-items:center}
+.aviso{flex-wrap:wrap}.aviso div{flex:1 1 11rem}
+.aviso{position:relative;padding-right:48px}.aviso .x{position:absolute;top:2px;right:2px}
+
+/* 2.14 · resumen por capítulos */
+.res-capr{margin:.2rem 0 1rem}
+.res-capr label{font-size:.85rem;color:var(--mut)}
+.res-capr textarea{width:100%}
+
+/* exportar el resumen: botones iguales, con icono (el burdeos relleno queda para lo elegido) */
+.exportar .btn{justify-content:flex-start;gap:.55em;padding:0 .9em}
+.res-cab .btn.volver{padding:0 .7em 0 .4em;gap:.2em;border:0;background:none;color:var(--ac);font-weight:600}

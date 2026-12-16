@@ -1,0 +1,92 @@
+/* Biblioteca · estilos: Inicio: seguir leyendo, objetivos, citas y últimos subrayados. © 2026 Carlos Moreno Otto. Todos los derechos reservados.
+   Desde la 3.11 los estilos van por componentes (antes, todo en app.css), en este orden: base, biblioteca, hojas, notas, inicio, ajustes, resumen, lector, pdf.
+   El orden importa: tests/estilos_iguales.py comprueba que se pinta igual que con la hoja única. */
+/* Inicio */
+.ini-sec{margin:.6rem 0 2rem}
+.ini-sec h2{font:700 1.4rem/1.2 "New York",ui-serif,Georgia,serif;margin:0 0 .8rem}
+.fila-h{display:flex;gap:1.2rem;overflow-x:auto;padding:.3rem .2rem 1rem;scroll-snap-type:x proximity;scrollbar-width:thin;align-items:flex-end}
+.ini-c{flex:none;width:132px;scroll-snap-align:start;display:flex;flex-direction:column}
+.ini-c.g{width:168px}
+@media(min-width:900px){.ini-c{width:150px}.ini-c.g{width:200px}}
+.ini-c .lib-p{aspect-ratio:2/3}
+.ini-m{display:flex;align-items:flex-start;gap:.2rem;margin-top:.55rem;min-width:0}
+.ini-m div{flex:1;min-width:0}
+.ini-m b{display:block;font-size:.9rem;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.ini-m small{display:block;color:var(--mut);font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ini-m .btn.mas{margin:-10px -10px 0 0}
+.ini-p{display:flex;align-items:center;gap:.5rem;margin-top:.25rem}
+.ini-p .barra-p{flex:1;margin:0}
+.ini-p small{font-size:.78rem;color:var(--mut);font-weight:600}
+.obj{display:grid;grid-template-columns:1fr;gap:.9rem;margin-bottom:.8rem}
+@media(min-width:700px){.obj{grid-template-columns:1fr 1fr}}
+.obj-c{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:1rem 1.1rem;display:flex;gap:1rem;align-items:center}
+.obj-c.vert{flex-direction:column;align-items:stretch}
+.obj-c p{margin:.15rem 0;font-size:1.05rem}
+.obj-c small{color:var(--mut)}
+.obj-ring{position:relative;width:88px;height:88px;flex:none}
+.obj-ring svg{width:100%;height:100%}
+.obj-ring circle{fill:none;stroke-width:9}
+.obj-ring .r0{stroke:var(--line)}
+.obj-ring .r1{stroke:var(--ac);stroke-linecap:round}
+.obj-ring span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:800;font-variant-numeric:tabular-nums}
+.obj-l{display:flex;gap:.45rem;flex-wrap:wrap}
+.obj-l img,.obj-l i{width:40px;aspect-ratio:2/3;border-radius:3px;object-fit:cover;display:block}
+.obj-l img{box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.obj-l .hueco{border:2px dashed var(--line)}
+.paso{justify-content:center;gap:1rem}.paso output{min-width:7rem;text-align:center;font-weight:700;font-size:1.1rem}.paso .btn{font-size:1.3rem;width:56px}
+.lista-b .btn svg.ic{margin-right:.1em}
+
+/* Inicio más compacto */
+.ini-h{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
+.ini-h h2{margin:0}
+@media(max-width:699px){
+  .obj{grid-template-columns:1fr 1fr;gap:.5rem}
+  .obj-c{padding:.7rem .6rem}
+  .obj-c.vert .obj-l{display:none}
+  .obj-c small.sin-racha{display:none}
+  .obj-c p{margin:.15rem 0 0}
+}
+.ini-ult{margin:.4rem 0 1rem}
+/* 2.36: Citas para hoy (Inicio) */
+.ini-cit{margin:.4rem 0 1rem;display:grid;gap:.6rem}
+.ini-cit li{list-style:none}
+.lista-m button.ini-cita{flex-direction:column;gap:.45rem;padding:.9rem 1rem;border-radius:14px;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--c)}
+.ini-cita .cita-x{font-family:"New York",ui-serif,Georgia,serif;font-size:1.05rem;line-height:1.55;quotes:"«" "»"}
+.ini-cita .cita-x::before{content:open-quote}.ini-cita .cita-x::after{content:close-quote}
+.ini-cita small{color:var(--mut)}
+/* ===== 3.4: Inicio y aspecto ===== */
+/* «Seguir leyendo»: tarjetas anchas, como en Libros */
+.fila-sl{align-items:stretch;gap:.9rem}
+.ini-sl{flex:none;width:min(86vw,26rem);scroll-snap-align:start;display:flex;gap:1rem;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:.9rem;align-items:stretch}
+.fila-sl .ini-sl:only-child{width:min(100%,34rem)}
+.ini-sl .lib-p{width:92px;flex:none;aspect-ratio:2/3;align-items:center}
+.ini-sl-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:.35rem}
+.ini-sl-t .ini-m{margin-top:0}
+.ini-sl-t .ini-m b{font-size:1rem}
+.ini-sl-d{margin:0;font-size:.85rem;color:var(--mut);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.ini-sl-p{display:flex;flex-direction:column;gap:.3rem;margin-top:auto}
+.ini-sl-p .barra-p{height:6px;border-radius:3px;margin:0}
+.ini-sl-p small{font-size:.8rem;color:var(--mut);font-weight:600}
+.ini-sl-b{align-self:flex-start;min-height:40px;padding:0 1.1em;border-radius:20px}
+@media(min-width:900px){.ini-sl{width:26rem}.ini-sl .lib-p{width:104px}}
+/* Objetivos en el iPhone: una tarjeta debajo de otra, sin cortar las frases */
+@media(max-width:699px){
+  .obj{grid-template-columns:1fr;gap:.6rem}
+  .obj-c{padding:.8rem 1rem;gap:.9rem}
+  .obj-ring{width:72px;height:72px}
+  .obj-c small.sin-racha{display:block}
+  .obj-c.vert{gap:.5rem}
+  .obj-c.vert .obj-lt p{margin:0}
+  .obj-c.vert .obj-l{display:flex;gap:.3rem}
+  .obj-c.vert .obj-l img,.obj-c.vert .obj-l i{width:26px}
+}
+/* 3.8: Inicio. «Estadísticas» junto a «Ajustar» y objetivos en una fila cuando aún no hay nada empezado */
+.ini-hb{gap:.5rem;flex-wrap:nowrap}
+.ini-hb .btn [data-i],.ini-hb .btn .ic{width:18px;height:18px}
+.obj-c.obj-corto{padding:.7rem 1rem;gap:.9rem;margin-bottom:.8rem}
+.obj-corto .obj-ring{width:62px;height:62px}
+.obj-corto .obj-ring span{font-size:.85rem}
+.obj-corto p{font-size:.98rem;margin:.1rem 0}
+/* 3.10: Inicio, «···» en la fila de abajo */
+.ini-c .ini-p .btn.mas{margin:-8px -10px -8px auto}
+.ini-c .ini-p{min-height:30px}

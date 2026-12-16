@@ -87,7 +87,7 @@ function aTexto(M){
 const he=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function aHtml(M){
   let h=`<h1 class="rd-t">${he(M.titulo)}</h1>`;if(M.autor)h+=`<p class="rd-a">${he(M.autor)}</p>`;
-  h+=`<p class="rd-f">Resumen de subrayados · ${he(M.fecha)}</p>`;
+  h+=`<p class="rd-f">${he(M.sub||"Resumen de subrayados")} · ${he(M.fecha)}</p>`;
   if(M.intro)h+=`<div class="rd-i">${he(M.intro).replace(/\n/g,"<br>")}</div>`;
   if(M.ficha){const f=fichaLineas(M.ficha);if(f.length)h+=`<p class="rd-fi">${f.map(x=>`<b>${he(x[0])}</b> ${he(x[1])}`).join("<br>")}</p>`;if(M.ficha.n)h+=`<h2 class="rd-h">Notas del libro</h2><div class="rd-i">${he(M.ficha.n).replace(/\n/g,"<br>")}</div>`}
   if(!M.secciones.length)h+=`<p class="rd-vacio">Todavía no hay subrayados que mostrar.</p>`;
@@ -96,8 +96,9 @@ function aHtml(M){
     s.cabeceras.forEach((x,j)=>{const n=Math.min(x.nivel+2,4);h+=`<h${n} class="rd-h${s.salto&&!j?" rd-salto":""}">${he(x.texto)}</h${n}>`});
     if(s.resCap)h+=`<p class="rd-c"><b>Resumen del apartado.</b> ${he(s.resCap).replace(/\n/g,"<br>")}</p>`;
     s.items.forEach(it=>{
+      if(it.propia){h+=`<div class="rd-i">${he(it.texto).replace(/\n/g,"<br>")}</div>`;return}   // 3.11: nota propia de un cuaderno
       h+=`<blockquote class="rd-q">«${he(it.texto)}»${it.etiqueta?` <span class="rd-e">${he(it.etiqueta)}</span>`:""}${it.ubic?` <span class="rd-d">(${he(it.ubic)})</span>`:""}</blockquote>`;
-      if(it.nota)h+=`<p class="rd-n"><b>Nota:</b> ${he(it.nota).replace(/\n/g,"<br>")}</p>`;
+      if(it.nota)h+=`<p class="rd-n"><b>${he((it.notaEt||"Nota:").trim())}</b> ${he(it.nota).replace(/\n/g,"<br>")}</p>`;
     });
   });
   if(M.glosario&&M.glosario.length)h+=`<h2 class="rd-h">Glosario</h2><dl class="rd-glo">${M.glosario.map(g=>`<dt><a href="${he(g.u)}" target="_blank" rel="noopener">${he(g.t)}</a></dt><dd>${he(g.x)}</dd>`).join("")}</dl>`;
@@ -125,6 +126,7 @@ function docxDocumento(M){
     s.cabeceras.forEach((h,j)=>P.push(par("Heading"+(Math.min(h.nivel,2)+1),run(h.texto),s.salto&&!j?"<w:pageBreakBefore/>":"")));
     if(s.resCap)s.resCap.split(/\n{2,}/).forEach((b,k)=>P.push(par("ResCap",(k?"":run("Resumen del apartado. ",{b:1}))+run(b.trim()))));
     s.items.forEach(it=>{
+      if(it.propia){it.texto.split(/\n{2,}/).forEach(b=>P.push(par("Normal",run(b.trim()))));return}   // 3.11: nota propia de un cuaderno
       let r=run("«"+it.texto+"»");
       if(it.etiqueta)r+=run("  "+it.etiqueta,{b:1,sz:18,color:"666666",caps:1});
       if(it.ubic)r+=run("  ("+it.ubic+")",{sz:20,color:"666666"});
@@ -165,6 +167,6 @@ async function aDocx(M){
   z.file("docProps/core.xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${xe(M.titulo)}</dc:title><dc:creator>${xe(M.autor||"Biblioteca")}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString()}</dcterms:created></cp:coreProperties>`);
   return z.generateAsync({type:"blob",mimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",compression:"DEFLATE"});
 }
-const nombreArchivo=(t,ext)=>{const n=String(t||"Resumen").replace(/[^\p{L}\p{N} ._-]/gu," ").replace(/\s+/g," ").trim().slice(0,70)||"Resumen";return "Resumen - "+n+"."+ext};
+const nombreArchivo=(t,ext,pre)=>{const n=String(t||"Resumen").replace(/[^\p{L}\p{N} ._-]/gu," ").replace(/\s+/g," ").trim().slice(0,70)||"Resumen";return (pre||"Resumen")+" - "+n+"."+ext};
 return {modelo,aMd,aTexto,aHtml,aDocx,nombreArchivo,etiquetaDe};
 })();
