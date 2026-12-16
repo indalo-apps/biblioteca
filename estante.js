@@ -11,7 +11,9 @@ function textoProgreso(m){return m.terminado?"Terminado":esNuevo(m)?"Sin empezar
 let LIBROS=[],NMARC=new Map(),NNOTA=new Map(),ULTMARC=new Map(),HUERF=0;
 // datos para ordenar que se sacan del EPUB (2.6); metaV marca que el libro ya los tiene
 const metaOrden=x=>({autorOrden:x.autorOrden||"",editorial:x.editorial||"",anio:x.anio||0,serie:x.serie||"",serieN:x.serieN||0,metaV:1});
-const FILTRO={q:"",orden:ORDEN.de(store.get("bib.orden","ultimo")).k,orden2:store.get("bib.orden2",""),col:store.get("bib.col",""),vista:store.get("bib.vista","inicio"),como:store.get("bib.como","rejilla"),f:normF(store.get("bib.filtro",null))};
+// 3.8: la cuadrícula enseña ya el título y el autor bajo la portada («Con títulos»); quien la tenía pasa a ella una vez
+if(!store.get("bib.como38",0)){if(store.get("bib.como","titulos")==="rejilla")store.set("bib.como","titulos");store.set("bib.como38",1)}
+const FILTRO={q:"",orden:ORDEN.de(store.get("bib.orden","ultimo")).k,orden2:store.get("bib.orden2",""),col:store.get("bib.col",""),vista:store.get("bib.vista","inicio"),como:store.get("bib.como","titulos"),f:normF(store.get("bib.filtro",null))};
 if(!ORDEN.POR[FILTRO.orden2]||FILTRO.orden2===FILTRO.orden)FILTRO.orden2="";
 if(FILTRO.col&&!CON_CLAVE.includes(FILTRO.vista))FILTRO.vista="col";
 if(FILTRO.vista==="vg"){const g=vistaDe(FILTRO.col);FILTRO.f=normF(g&&g.f)}
@@ -72,7 +74,33 @@ const PORT_OBS=typeof IntersectionObserver==="function"?new IntersectionObserver
   const m=LIBROS.find(x=>x.id===i.dataset.dif);const u=m?urlPortada(m):"";i.removeAttribute("data-dif");if(u)i.src=u;else if(m)i.outerHTML=portadaFalsa(m)}},{rootMargin:"800px 0px"}):null;
 function diferirPortadas(cont){if(!PORT_OBS){cont.querySelectorAll("img[data-dif]").forEach(i=>{const m=LIBROS.find(x=>x.id===i.dataset.dif);i.removeAttribute("data-dif");if(m)i.src=urlPortada(m)});return}
   cont.querySelectorAll("img[data-dif]").forEach(i=>PORT_OBS.observe(i))}
-function portadaHtml(m,dif){if(dif&&!portadaPropia(m)&&m.portada&&!portadas.has(m.id))return `<img alt="" decoding="async" data-por="${esc(m.id)}" data-dif="${esc(m.id)}">`+(ETQ_FMT[fmtDe(m)]?`<span class="lib-pdf" aria-hidden="true" data-f="${ETQ_FMT[fmtDe(m)]}"></span>`:"")+(m.sinArchivo?`<span class="nube-b" aria-hidden="true">☁︎</span>`:"");
+/* 3.8: un PDF cuya primera página es solo texto (un artículo, unos apuntes) no tiene portada de verdad: la miniatura de esa
+   página no deja saber qué libro es. Se mira una vez la miniatura (casi todo blanco y sin color) y, si es así, se pone la portada
+   de título y autor de la app. Lo mirado se guarda en este dispositivo (bib.por-txt: id → 1 texto, 0 portada de verdad).
+   Una portada elegida a mano (Datos del libro) manda siempre. */
+const PORTXT=store.get("bib.por-txt",{});let portxtCola=null;
+const pdfDeTexto=m=>fmtDe(m)==="pdf"&&PORTXT[m.id]===1&&portadaPropia(m)===null;
+async function miraPortadaTexto(m){
+  try{const bm=await createImageBitmap(m.portada),W=36,H=54,c=document.createElement("canvas");c.width=W;c.height=H;
+    const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(bm,0,0,W,H);bm.close&&bm.close();
+    // el fondo es el color más repetido (blanco o papel); una página de texto es casi toda fondo claro y sin color
+    const d=g.getImageData(0,0,W,H).data,n=W*H,cuenta=new Map();
+    for(let i=0;i<d.length;i+=4){const k=(d[i]>>4)<<8|(d[i+1]>>4)<<4|(d[i+2]>>4);cuenta.set(k,(cuenta.get(k)||0)+1)}
+    const kf=[...cuenta.entries()].sort((x,y)=>y[1]-x[1])[0][0],fr=((kf>>8)&15)*16+8,fg=((kf>>4)&15)*16+8,fb=(kf&15)*16+8;
+    if(Math.min(fr,fg,fb)<175||Math.max(fr,fg,fb)-Math.min(fr,fg,fb)>50)return 0;
+    let fondo=0,color=0;
+    for(let i=0;i<d.length;i+=4){const r=d[i],gg=d[i+1],bb=d[i+2];if(Math.abs(r-fr)+Math.abs(gg-fg)+Math.abs(bb-fb)<=48)fondo++;else if(Math.max(r,gg,bb)-Math.min(r,gg,bb)>60)color++}
+    return fondo/n>=.78&&color/n<.03?1:0}catch(e){return null}
+}
+function revisaPortadasPDF(){
+  if(portxtCola)return;
+  const l=LIBROS.filter(m=>fmtDe(m)==="pdf"&&m.portada&&!(m.id in PORTXT)&&portadaPropia(m)===null);if(!l.length)return;
+  portxtCola=(async()=>{let cambia=false;
+    for(const m of l){const r=await miraPortadaTexto(m);if(r===null)continue;PORTXT[m.id]=r;if(r)cambia=true;await new Promise(ok=>setTimeout(ok,0))}
+    store.set("bib.por-txt",PORTXT);portxtCola=null;
+    if(cambia){try{if(!$("#estante").hidden)pintaEstante()}catch(e){}try{if(!$("#inicio").hidden)pintaInicio()}catch(e){}}})();
+}
+function portadaHtml(m,dif){if(pdfDeTexto(m))return portadaFalsa(m)+`<span class="lib-pdf" aria-hidden="true" data-f="PDF"></span>`+(m.sinArchivo?`<span class="nube-b" aria-hidden="true">☁︎</span>`:"");if(dif&&!portadaPropia(m)&&m.portada&&!portadas.has(m.id))return `<img alt="" decoding="async" data-por="${esc(m.id)}" data-dif="${esc(m.id)}">`+(ETQ_FMT[fmtDe(m)]?`<span class="lib-pdf" aria-hidden="true" data-f="${ETQ_FMT[fmtDe(m)]}"></span>`:"")+(m.sinArchivo?`<span class="nube-b" aria-hidden="true">☁︎</span>`:"");
   const u=urlPortada(m);return (u?`<img src="${u}" alt="" decoding="async" data-por="${esc(m.id)}">`:portadaFalsa(m))+(ETQ_FMT[fmtDe(m)]?`<span class="lib-pdf" aria-hidden="true" data-f="${ETQ_FMT[fmtDe(m)]}"></span>`:"")+(m.sinArchivo?`<span class="nube-b" aria-hidden="true">☁︎</span>`:"")}
 /* Si una portada no se puede pintar, se pone la portada de título y autor y se intenta rehacer desde el propio EPUB */
 document.addEventListener("error",e=>{const i=e.target;if(!(i instanceof HTMLImageElement)||!i.dataset.por)return;
@@ -156,7 +184,7 @@ function pintaEstante(){
   if(v==="notas"){cont.classList.remove("lista");pintaNotasGlobal(cont);return}
   cont.classList.toggle("buscar",v==="buscar");
   if(INDICES.includes(v)){cont.classList.remove("lista");if(!LIBROS.length){cont.innerHTML=VACIO();iconos(cont);return}pintaIndiceGrupos(cont,v);return}
-  cont.classList.toggle("lista",FILTRO.como==="lista");cont.dataset.tam=TAM_P();
+  cont.classList.toggle("lista",FILTRO.como==="lista");cont.classList.toggle("titulos",FILTRO.como==="titulos");cont.dataset.tam=TAM_P();
   if(!LIBROS.length){cont.innerHTML=VACIO();iconos(cont);return}
   const q=plano(FILTRO.q.trim()).replace(/\s+/g," ");
   const ord=v==="ser"?"serie":v==="terminados"&&FILTRO.orden==="ultimo"?"fin":FILTRO.orden;   // en una serie, los libros van en su orden
@@ -167,7 +195,7 @@ function pintaEstante(){
   if(!libros.length){
     const vac={"para-leer":"Aún no hay libros en «Para leer». Añádelos desde el botón ··· de cada libro.",terminados:"Aún no has terminado ningún libro. Al llegar a la última página, el libro pasa aquí solo.",col:"Esta colección está vacía. Añade libros desde el botón ··· de cada libro o con «Elegir».",carp:"No hay libros en esta carpeta.",vg:"Ahora mismo ningún libro cumple el filtro de esta vista."}[v];
     cont.innerHTML=`<div class="vacio"><p>${q?`No hay ningún libro que coincida con «${esc(FILTRO.q)}».`:nf&&v!=="vg"&&LIBROS.some(pasaBase)?"Ningún libro cumple el filtro.":esc(vac||"No hay ningún libro.")}</p></div>`;return}
-  fichaN=0;cont.innerHTML=libros.map(m=>fichaLibro(m,datoLibro(ord,m))).join("");fichaN=-1e9;diferirPortadas(cont);
+  fichaN=0;cont.innerHTML=libros.map(m=>fichaLibro(m,datoLibro(ord,m))).join("");fichaN=-1e9;diferirPortadas(cont);setTimeout(revisaPortadasPDF,600);
   if(SEL.on)selPinta();
 }
 const datoLibro=(ord,m)=>[ORDEN.dato(ord,m),FILTRO.orden2?ORDEN.dato(FILTRO.orden2,m):""].filter(Boolean).join(" · ");
@@ -185,7 +213,7 @@ function racha(){const l=LECT.dias(),o=LECT.obj(),d=new Date();let n=0;if((l[hoy
 let actLect=0;
 setInterval(()=>{ // minutos de lectura: cuenta mientras el libro está abierto y se usa (pasar página o tocar en los últimos 3 minutos)
   if(!L||$("#lector").hidden||document.visibilityState!=="visible"||Date.now()-actLect>180000)return;
-  const l=LECT.dias(),k=hoyK();l[k]=(l[k]||0)+15;const ks=Object.keys(l).sort();while(ks.length>400)delete l[ks.shift()];store.set("bib.lectura",l);
+  const l=LECT.dias(),k=hoyK();l[k]=(l[k]||0)+15;const ks=Object.keys(l).sort();while(ks.length>2300)delete l[ks.shift()];store.set("bib.lectura",l);
   L.tiempo=(L.tiempo||0)+15;guardarPos();   // tiempo de lectura de este libro (orden «Tiempo de lectura»)
 },15000);
 /* ---- ordenar, ver como, colecciones ---- */
@@ -197,7 +225,7 @@ function menuVista(btn){
   const ops2=()=>`<option value="">Nada más</option>`+grupos.map(gr=>`<optgroup label="${esc(gr)}">${ORDEN.L.filter(o=>o.g===gr&&o.k!==FILTRO.orden).map(o=>`<option value="${o.k}"${o.k===FILTRO.orden2?" selected":""}>${esc(o.t)}</option>`).join("")}</optgroup>`).join("");
   const hijas=enCol?COL.hijas(coleccionesDe(),FILTRO.col).length:0;
   const hayElegir=VISTAS_LIB.includes(FILTRO.vista)&&LIBROS.length>0;
-  const h=abrirHoja("Ordenar y ver",`${hayElegir?`<button class="btn block mv-elegir" data-vx2="elegir"><span data-i="terminado"></span>Elegir varios libros</button>`:""}${hayElegir&&typeof abrirLimpieza==="function"?`<button class="btn block mv-elegir" data-vx2="limpiar"><span data-i="escoba"></span>Limpiar la biblioteca</button>`:""}<div class="hint" id="mv-c">Ver como</div><div class="seg" role="group" aria-labelledby="mv-c"><button data-como="rejilla" aria-pressed="${FILTRO.como!=="lista"}"><span data-i="rejilla"></span> Cuadrícula</button><button data-como="lista" aria-pressed="${FILTRO.como==="lista"}"><span data-i="vlista"></span> Lista</button></div>
+  const h=abrirHoja("Ordenar y ver",`${hayElegir?`<button class="btn block mv-elegir" data-vx2="elegir"><span data-i="terminado"></span>Elegir varios libros</button>`:""}${hayElegir&&typeof abrirLimpieza==="function"?`<button class="btn block mv-elegir" data-vx2="limpiar"><span data-i="escoba"></span>Limpiar la biblioteca</button>`:""}<div class="hint" id="mv-c">Ver como</div><div class="seg" role="group" aria-labelledby="mv-c"><button data-como="titulos" aria-pressed="${FILTRO.como==="titulos"}"><span data-i="rejilla"></span> Con títulos</button><button data-como="rejilla" aria-pressed="${FILTRO.como==="rejilla"}"><span data-i="rejilla"></span> Solo portadas</button><button data-como="lista" aria-pressed="${FILTRO.como==="lista"}"><span data-i="vlista"></span> Lista</button></div>
     <div class="hint" id="mv-t" style="margin-top:.8rem">Tamaño de las portadas</div><div class="seg" role="group" aria-labelledby="mv-t"><button data-tam="s" aria-pressed="${TAM_P()==="s"}">Pequeñas</button><button data-tam="m" aria-pressed="${TAM_P()==="m"}">Medianas</button><button data-tam="g" aria-pressed="${TAM_P()==="g"}">Grandes</button></div>
     <div class="hint" id="mv-s" style="margin-top:.8rem">Sentido</div><div class="seg mini" role="group" aria-labelledby="mv-s" id="mv-sen">${sentido(FILTRO.orden,"asc")}</div>
     <h3 id="mv-o">Ordenar por</h3>
@@ -282,6 +310,7 @@ $("#b-cols").addEventListener("click",e=>{const b=e.target.closest("[data-col],[
   if(b.dataset.v)irVista(b.dataset.v);else if(b.dataset.carp)irVista("carp",b.dataset.carp);else if(b.dataset.vg)irVista("vg",b.dataset.vg);else if(b.dataset.col)irVista("col",b.dataset.col);else irVista("todo")});
 $("#inicio").addEventListener("click",e=>{
   if(e.target.closest("[data-ini=objetivo]"))return abrirObjetivos();
+  if(e.target.closest("[data-ini=estadisticas]"))return abrirEstadisticas();   // 3.8
   {const v=e.target.closest("[data-ini-ver]");if(v)return iniVerTodos(v.dataset.iniVer)}
   if(e.target.closest("[data-ini=notas]"))return irVista("notas");
   if(e.target.closest("[data-ini=repasar]"))return typeof vocRepasar==="function"&&vocRepasar();

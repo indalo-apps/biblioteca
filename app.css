@@ -95,6 +95,11 @@ svg.ic{width:1.35em;height:1.35em;fill:none;stroke:currentColor;stroke-width:1.9
 #estante.lista .lib-od{display:none}
 #estante.lista .lib-t small.lib-o{font-size:.8rem;margin-top:.1rem}
 #estante:not(.lista) .lib-o{display:none}
+/* 3.8: «Con títulos»: título (dos renglones como mucho) y autor bajo cada portada */
+#estante.titulos .lib-t{display:block;min-width:0;margin-top:.5rem}
+#estante.titulos .lib-t b{font-size:.9rem;line-height:1.22;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#estante.titulos .lib-t small{display:block;color:var(--mut);font-size:.8rem;line-height:1.25;margin-top:.1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#estante.titulos .lib-i{margin-top:.15rem}
 /* «Ordenar y ver»: lista de órdenes por grupos, con ✓ en el elegido (no solo color) */
 .ord-g{display:flex;flex-direction:column;margin:.2rem 0 .7rem;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
 .ord-g .hint{padding:.45rem .8rem .2rem;font-size:.8rem;text-transform:uppercase;letter-spacing:.04em}
@@ -267,9 +272,10 @@ label.lab{display:block;font-weight:600;margin:.8rem 0 .3rem}
 #lt-top,#lt-bot{position:absolute;left:0;right:0;z-index:5;background:var(--lbg);color:var(--lfg);transition:transform .2s,opacity .2s;--raya:color-mix(in srgb,var(--lfg) 13%,transparent)}
 #lt-top{border-bottom:1px solid var(--raya)}#lt-bot{border-top:1px solid var(--raya)}
 /* 3.6: el renglón que queda medio tapado por las barras se funde con ellas en vez de verse cortado */
-#lt-top:after,#lt-bot:before{content:"";position:absolute;left:0;right:0;height:1.6rem;pointer-events:none}
-#lt-top:after{top:100%;background:linear-gradient(var(--lbg),transparent)}
-#lt-bot:before{bottom:100%;background:linear-gradient(transparent,var(--lbg))}
+/* 3.8: más alto y con un trozo opaco, para que el medio renglón de debajo de la barra no se lea cortado */
+#lt-top:after,#lt-bot:before{content:"";position:absolute;left:0;right:0;height:calc(var(--lrh,32px)*1.15);pointer-events:none}
+#lt-top:after{top:100%;background:linear-gradient(var(--lbg) 50%,transparent)}
+#lt-bot:before{bottom:100%;background:linear-gradient(transparent,var(--lbg) 50%)}
 #lt-top .btn,#lt-bot .btn:not(.primario){background:none;border:0;color:inherit}
 #lt-top{top:0;display:flex;align-items:center;gap:.4rem;padding:calc(env(safe-area-inset-top) + 4px) max(.5rem,env(safe-area-inset-right)) 6px max(.5rem,env(safe-area-inset-left));transform:translateY(-110%);opacity:0;pointer-events:none}
 #lt-titulo{flex:1;min-width:0;text-align:center;font-weight:700;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1190,3 +1196,53 @@ a.btn{color:var(--fg);text-decoration:none}
 @media(prefers-reduced-motion:reduce){.espera-sub i{animation-duration:1ms;animation-delay:200ms}.borde-sub.va i:after{animation:none;height:100%}}
 #visor-pdf{--lbg:var(--bg);--lfg:var(--fg)}
 #visor-pdf.noche .borde-sub[hidden],.espera-sub[hidden]{display:none}
+/* 3.8: Inicio. «Estadísticas» junto a «Ajustar» y objetivos en una fila cuando aún no hay nada empezado */
+.ini-hb{gap:.5rem;flex-wrap:nowrap}
+.ini-hb .btn [data-i],.ini-hb .btn .ic{width:18px;height:18px}
+.obj-c.obj-corto{padding:.7rem 1rem;gap:.9rem;margin-bottom:.8rem}
+.obj-corto .obj-ring{width:62px;height:62px}
+.obj-corto .obj-ring span{font-size:.85rem}
+.obj-corto p{font-size:.98rem;margin:.1rem 0}
+/* 3.8: portada de título y autor un poco más de libro: lomo a la izquierda y un filete fino por dentro */
+.falsa{position:relative;background-image:linear-gradient(90deg,rgba(0,0,0,.22) 0 5%,rgba(255,255,255,.08) 5% 6%,transparent 6%)!important;background-blend-mode:normal}
+.falsa:before{content:"";position:absolute;inset:6% 7% 6% 11%;border:1px solid rgba(255,255,255,.35);border-radius:2px;pointer-events:none}
+.falsa b,.falsa span{position:relative;padding-left:6%}
+/* 3.8: Wikipedia en la hoja del subrayado */
+.wiki{margin-top:.6rem}.wiki-r:empty{display:none}.wiki-r{margin-top:.4rem}
+.wiki .btn [data-i],.wiki .btn .ic{width:18px;height:18px}
+.wiki-t{margin:.2rem 0 .5rem;padding:.5rem .7rem;border-left:3px solid var(--fg);background:color-mix(in srgb,var(--fg) 6%,transparent);border-radius:0 8px 8px 0}
+.wiki-t p{margin:.25rem 0 0;line-height:1.4}
+/* 3.8: Estadísticas */
+.est-anio{justify-content:center;gap:1rem;margin:.2rem 0 .8rem}
+.est-anio h3{margin:0;font-size:1.5rem;font-variant-numeric:tabular-nums;min-width:4ch;text-align:center}
+.est-ks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin-bottom:.6rem}
+@media (min-width:700px){.est-ks{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.est-k{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:.7rem .8rem;display:flex;flex-direction:column;min-width:0}
+.est-k b{font-size:1.55rem;line-height:1.1;font-variant-numeric:tabular-nums}
+.est-k span{color:var(--fg);font-size:.9rem}
+.est-k small{color:var(--mut);font-size:.8rem;margin-top:.15rem}
+.est-h{font-size:1.05rem;margin:1.3rem 0 .5rem}
+.est-bar{display:block;width:100%;height:auto;max-width:560px}
+.est-bar rect{fill:var(--ac)}.est-bar rect.cero{fill:var(--line)}
+.est-bar text{font:600 10px system-ui,sans-serif;fill:var(--fg);text-anchor:middle}
+.est-bar text.m{font-weight:500;fill:var(--mut)}
+.est-cal{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:.2rem}
+.est-cal svg{display:block;min-width:620px;width:100%;max-width:900px;height:auto}
+.est-cal circle{fill:var(--fg)}.est-cal circle.nada{fill:var(--line)}
+.est-cal text{font:500 9px system-ui,sans-serif;fill:var(--mut)}
+.est-ley{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;color:var(--mut);font-size:.8rem;margin:.3rem 0 0}
+.est-ley svg{width:16px;height:16px}.est-ley circle{fill:var(--fg)}
+.est-ley-t{flex-basis:100%}
+.est-libros{list-style:none;margin:.6rem 0 0;padding:0}
+.est-libros .fila-m{display:flex;align-items:center;gap:.8rem;width:100%;text-align:left;min-height:44px}
+.est-libros img,.est-libros i{width:36px;aspect-ratio:2/3;object-fit:cover;border-radius:3px;flex:none;display:block}
+.est-libros span{display:flex;flex-direction:column;min-width:0}.est-libros small{color:var(--mut)}
+.est-top{margin:0;padding-left:1.4rem}
+.est-top li{display:flex;justify-content:space-between;gap:1rem;padding:.35rem 0;border-bottom:1px solid var(--line)}
+.est-top li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.est-top li b{flex:none;font-weight:600;font-variant-numeric:tabular-nums}
+.est-top li{display:list-item}.est-top li>span,.est-top li>b{display:inline}.est-top li>b{float:right;margin-left:1rem}
+#est-cv{display:block;width:auto;max-width:100%;max-height:52dvh;margin:.2rem auto .6rem;border:1px solid var(--line);border-radius:10px}
+.ini-est{margin:0 0 .4rem;justify-content:center}
+.ini-est [data-i],.ini-est .ic{width:20px;height:20px}
+.lib-p .falsa:has(+ .lib-pdf){padding-top:22%}

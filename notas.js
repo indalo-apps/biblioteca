@@ -132,7 +132,7 @@ function ngPinta(cont){
   });
   const nada=!NG.color&&!NG.conNota&&!NG.fijadas&&!NG.etiq,accAbierto=NG.acc||!!NG.libro;   // 2.27: libro y orden detrás de «···»
   cont.innerHTML=pest+`<div class="nt-cab ng-cab">
-      <div class="ng-fila"><input type="search" id="ng-q" value="${esc(NG.q)}" placeholder="Buscar en las notas de todos tus libros" aria-label="Buscar en las notas y subrayados de todos tus libros" autocomplete="off"><button class="btn icono redondo" data-ngacc aria-expanded="${!!accAbierto}" aria-label="Libro y orden"><span aria-hidden="true">···</span></button></div>
+      <div class="ng-fila"><input type="search" id="ng-q" value="${esc(NG.q)}" placeholder="Buscar en tus notas" aria-label="Buscar en las notas y subrayados de todos tus libros" autocomplete="off"><button class="btn icono redondo" data-ngacc aria-expanded="${!!accAbierto}" aria-label="Libro y orden"><span aria-hidden="true">···</span></button></div>
       <div class="chips nt-f" role="group" aria-label="Mostrar">
         <button data-ngc="" aria-pressed="${nada}">Todos <small>${todas.length}</small></button>
         ${usados.map(k=>`<button data-ngc="${k.id}" aria-pressed="${NG.color===k.id}">${chipCol(k)}${esc(k.nombre)} <small>${X.porCol.get(k.id)||0}</small></button>`).join("")}

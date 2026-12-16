@@ -126,6 +126,7 @@ class Lector{
     const c=this.cols.style,q=this.pref;
     c.setProperty("--fs",q.fs+"px");
     c.setProperty("--lh",[1.4,1.6,1.85,1.2][q.lh]||1.6);
+    {const lr=document.getElementById("lector");if(lr)lr.style.setProperty("--lrh",(q.fs*([1.4,1.6,1.85,1.2][q.lh]||1.6)).toFixed(1)+"px")}   // 3.8: alto del renglón, para el velo de las barras
     c.setProperty("--lf",(FUENTES[q.fuente]||FUENTES.newyork).css);
     c.setProperty("--lw",q.negrita?"600":"400");
     c.setProperty("--al",q.justificar?"justify":"left");
@@ -660,7 +661,14 @@ class Lector{
     // 2.21: tocar una imagen (en el centro de la página, o en cualquier sitio con desplazamiento continuo) la amplía
     const im=el&&el.closest&&el.closest("#lt-cols img");
     if(im&&this.modo==="off"&&this.cb.imagen&&im.getBoundingClientRect().width>=40){
-      const st=this.stage.getBoundingClientRect(),f=(x-st.left)/st.width;
+      const st=this.stage.getBoundingClientRect(),f=(x-st.left)/st.width,ir=im.getBoundingClientRect();
+      // 3.8: una imagen que llena la página (la portada) no se amplía con un toque, que sacaría siempre «ampliar» en vez de
+      // las barras: un toque abre las barras como en cualquier página y dos toques seguidos la amplían
+      const grande=!this.continuo&&ir.width*ir.height>=.4*st.width*st.height;
+      if(grande&&(this.continuo||(f>=0.28&&f<=0.72))){
+        const ahora=Date.now();
+        if(this._imT&&ahora-this._imT.t<380&&this._imT.im===im){this._imT=null;if(this.cb.centro)this.cb.centro();this.cb.imagen(im);return}
+        this._imT={t:ahora,im};if(this.cb.centro)this.cb.centro();return}
       if((this.continuo||(f>=0.28&&f<=0.72))&&this.cb.imagen(im))return}
     const h=this.dentro(x,y);
     if(h){const m=this.marcaEn(this.tok.s[h.i]);if(m){if(this.cb.toqueMarca)this.cb.toqueMarca(m);return}}
