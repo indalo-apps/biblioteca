@@ -104,7 +104,8 @@ class Lector{
     // Desplazamiento continuo: el capítulo se lee bajando con el dedo; al moverse se actualiza la página
     v.addEventListener("scroll",()=>{if(!this.continuo)return;this.pt=null;clearTimeout(this.st);this.st=setTimeout(()=>{if(this.continuo&&this.tok){this.pag=this.pagScroll();this.emitir()}},140)},{passive:true});
     // Mientras se subraya con el dedo, la página no se desplaza
-    v.addEventListener("touchmove",e=>{if(this.continuo&&this.g&&this.g.m!=="off"&&e.cancelable)e.preventDefault()},{passive:false});
+    // 3.7.2: solo se frena el desplazamiento si de verdad se está subrayando (hay una palabra de partida)
+    v.addEventListener("touchmove",e=>{if(this.continuo&&this.g&&this.g.m!=="off"&&this.g.a!=null&&e.cancelable)e.preventDefault()},{passive:false});
     this.cols.addEventListener("click",e=>{if(e.detail===0&&e.target.closest(".lt-sigcap"))this.irACap(this.cap+1,"ini")}); // con el teclado
     ["selectstart","contextmenu","dragstart","gesturestart"].forEach(n=>v.addEventListener(n,e=>e.preventDefault()));
     // Si el sistema llegara a seleccionar algo, se quita al instante (así no hay manijas ni menú)
@@ -505,14 +506,16 @@ class Lector{
      - modo Subrayar o Borrar: arrastrar marca palabra a palabra; en el borde se pasa de página (y de capítulo). */
   abajo(e){
     if(e.button>0||this.cargando||!this.tok)return;
-    try{this.view.setPointerCapture(e.pointerId)}catch(_){}
+    // 3.7.2: en desplazamiento continuo con el dedo, el dedo no se «captura» hasta que empieza a subrayar (Safari del iPhone)
+    this.capturaTarde=this.continuo&&e.pointerType==="touch";
+    if(!this.capturaTarde)try{this.view.setPointerCapture(e.pointerId)}catch(_){}
     this.vl=this.view.getBoundingClientRect().left;
     this.giros=0;
     const ty=dedoY(e);
     const g=this.g={x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,ty,t0:Date.now(),mov:false,a:null,sel:null,id:e.pointerId,m:this.modo,partes:[],arr:false,vert:false,largo:false,tipo:e.pointerType};
     // 3.7: con los tiradores a la vista, un toque fuera de ellos solo los quita
     if(this.asas){this.quitaAsas();g.nada=true}
-    if(g.m!=="off"){const h=this.cercano(e.clientX,ty);if(h&&h.d<110)g.a=h.i}
+    if(g.m!=="off"){const h=this.cercano(e.clientX,ty);if(h&&h.d<110){g.a=h.i;if(this.capturaTarde)try{this.view.setPointerCapture(e.pointerId)}catch(_){}}}
     else if(e.pointerType==="pen"&&this.sub.lapiz!=="dedo"){
       // Apple Pencil (2.14): arrastrar subraya (o borra) al momento, sin mantener ni entrar en el modo; un toque sigue siendo un toque
       const h=this.dentro(e.clientX,e.clientY,22),el=document.elementFromPoint(e.clientX,e.clientY);
@@ -524,10 +527,12 @@ class Lector{
       const ms=SUB_VEL[this.sub.vel].largo;
       if(h&&!(el&&el.closest&&el.closest("a"))){
         // 3.7: mientras se mantiene, la palabra se va coloreando (un toque corto no llega a verse)
-        try{ESPERA.muestra([...this.rangoTok(h.i).getClientRects()],this.color,ms)}catch(_){}
+        // 3.7.2: no al poner el dedo, sino un poco después (nada cambia en la pantalla mientras Safari decide si es un desplazamiento)
+        g.et=setTimeout(()=>{if(this.g===g&&!g.mov&&!this.cargando)try{ESPERA.muestra([...this.rangoTok(h.i).getClientRects()],this.color,ms-140)}catch(_){}},140);
         g.lt=setTimeout(()=>{
           ESPERA.quita();
           if(this.g!==g||g.mov||this.cargando)return;
+          if(this.capturaTarde)try{this.view.setPointerCapture(g.id)}catch(_){}
           g.m="sub";g.largo=true;g.a=h.i;g.mov=true;this.actualizaSel();
           vibra();
           if(this.cb.largo)this.cb.largo();
@@ -540,7 +545,7 @@ class Lector{
     g.x=e.clientX;g.y=e.clientY;
     const dx=g.x-g.x0,dy=g.y-g.y0;
     g.ty=dedoY(e);
-    if(!g.mov&&Math.hypot(dx,dy)>(g.lapiz?3:9)){g.mov=true;clearTimeout(g.lt);ESPERA.quita()}
+    if(!g.mov&&Math.hypot(dx,dy)>(g.lapiz?3:9)){g.mov=true;clearTimeout(g.lt);clearTimeout(g.et);ESPERA.quita()}
     if(this.cargando||this.salto)return;
     // 3.7: como mucho una vez por imagen (con muchos movimientos seguidos, solo cuenta el último)
     if(g.m!=="off"){if(g.mov&&g.a!=null&&!this.raf)this.raf=requestAnimationFrame(()=>{this.raf=0;if(this.g!==g)return;this.actualizaSel();this.vigilaBorde()});return}
@@ -610,11 +615,11 @@ class Lector{
     this.salto=p;
     try{return await p}finally{this.salto=null}
   }
-  cancela(){const g=this.g;if(g)clearTimeout(g.lt);clearTimeout(this.at);this.at=null;this.g=null;this.finGesto();if(g&&g.asa){this.ocultaId=null}if(g&&g.arr)this.mover(true);this.pintar()}
+  cancela(){const g=this.g;if(g){clearTimeout(g.lt);clearTimeout(g.et)}clearTimeout(this.at);this.at=null;this.g=null;this.finGesto();if(g&&g.asa){this.ocultaId=null}if(g&&g.arr)this.mover(true);this.pintar()}
   finGesto(){if(this.raf){cancelAnimationFrame(this.raf);this.raf=0}ESPERA.quita();BORDE.quita()}
   async arriba(e){
     const g=this.g;if(!g||e.pointerId!==g.id)return;
-    clearTimeout(this.at);this.at=null;clearTimeout(g.lt);
+    clearTimeout(this.at);this.at=null;clearTimeout(g.lt);clearTimeout(g.et);
     // 3.7: el último movimiento, aunque aún no se hubiera pintado
     if(this.raf){cancelAnimationFrame(this.raf);this.raf=0;if(g.m!=="off"&&g.mov&&g.a!=null&&!this.salto){g.x=e.clientX;g.y=e.clientY;g.ty=dedoY(e);this.actualizaSel()}}
     this.finGesto();

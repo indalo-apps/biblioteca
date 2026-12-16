@@ -1189,4 +1189,4 @@ a.btn{color:var(--fg);text-decoration:none}
 .vp-tx.pr-bor .vt-pr{text-decoration:line-through}
 @media(prefers-reduced-motion:reduce){.espera-sub i{animation-duration:1ms;animation-delay:200ms}.borde-sub.va i:after{animation:none;height:100%}}
 #visor-pdf{--lbg:var(--bg);--lfg:var(--fg)}
-#visor-pdf.noche 
+#visor-pdf.noche .borde-sub[hidden],.espera-sub[hidden]{display:none}
