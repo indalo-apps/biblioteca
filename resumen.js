@@ -43,7 +43,9 @@ function modelo(libro,marcas,o){
   // índice al principio: las cabeceras de las secciones con cuántas citas entran en cada una
   const indice=o.indice&&porCap?secciones.flatMap(s=>{const n=s.items.filter(it=>it.incl||o.todos).length;return s.cabeceras.map((h,j)=>({texto:h.texto,nivel:h.nivel,n:j===s.cabeceras.length-1?n:null}))}):null;
   secciones.forEach((s,i)=>{s.salto=!!(o.saltos&&porCap&&i>0&&s.cabeceras.length&&s.cabeceras[0].nivel===0)});
-  return {titulo:o.titulo||libro.titulo,autor:libro.autor||"",fecha:fechaLarga(),intro:(o.intro||"").trim(),ficha:o.ficha||null,secciones,total:ms.length,etiquetas,agrupar:o.agrupar,notas:o.notas,indice};
+  // 3.9: glosario (los artículos de Wikipedia consultados desde este libro)
+  const glosario=o.glosario===false||typeof glosarioDe!=="function"?[]:glosarioDe(libro.id);
+  return {titulo:o.titulo||libro.titulo,autor:libro.autor||"",fecha:fechaLarga(),intro:(o.intro||"").trim(),ficha:o.ficha||null,secciones,total:ms.length,etiquetas,agrupar:o.agrupar,notas:o.notas,indice,glosario};
 }
 
 /* 2.28: valoración y fecha de fin de la ficha del libro (las notas del libro van aparte, con su título) */
@@ -64,6 +66,7 @@ function aMd(M){
       L.push("");
     });
   });
+  if(M.glosario&&M.glosario.length){L.push("## Glosario","");M.glosario.forEach(g=>L.push("**["+g.t+"]("+g.u+")** — "+g.x.replace(/\n+/g," "),""))}
   return L.join("\n").replace(/\n{3,}/g,"\n\n").trim()+"\n";
 }
 function aTexto(M){
@@ -76,6 +79,7 @@ function aTexto(M){
     if(s.resCap)L.push("Resumen del apartado: "+s.resCap,"");
     s.items.forEach(it=>{L.push("«"+it.texto+"»"+(it.etiqueta?" ["+it.etiqueta+"]":"")+(it.ubic?" ("+it.ubic+")":""));if(it.nota)L.push("   Nota: "+it.nota);L.push("")});
   });
+  if(M.glosario&&M.glosario.length){L.push("","GLOSARIO","");M.glosario.forEach(g=>L.push(g.t+": "+g.x.replace(/\n+/g," ")+" ("+g.u+")",""))}
   return L.join("\n").replace(/\n{3,}/g,"\n\n").trim()+"\n";
 }
 
@@ -96,6 +100,7 @@ function aHtml(M){
       if(it.nota)h+=`<p class="rd-n"><b>Nota:</b> ${he(it.nota).replace(/\n/g,"<br>")}</p>`;
     });
   });
+  if(M.glosario&&M.glosario.length)h+=`<h2 class="rd-h">Glosario</h2><dl class="rd-glo">${M.glosario.map(g=>`<dt><a href="${he(g.u)}" target="_blank" rel="noopener">${he(g.t)}</a></dt><dd>${he(g.x)}</dd>`).join("")}</dl>`;
   return h;
 }
 
@@ -127,6 +132,7 @@ function docxDocumento(M){
       if(it.nota)P.push(par("Nota",run(it.notaEt||"Nota: ",{b:1})+run(it.nota)));
     });
   });
+  if(M.glosario&&M.glosario.length){P.push(par("Heading1",run("Glosario")));M.glosario.forEach(g=>{P.push(par("Normal",run(g.t+". ",{b:1})+run(g.x.replace(/\n+/g," "))));P.push(par("Nota",run(g.u,{sz:18,color:"666666"})))})}
   const sect=`<w:sectPr><w:footerReference w:type="default" r:id="rId2"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1418" w:right="1418" w:bottom="1418" w:left="1418" w:header="709" w:footer="709" w:gutter="0"/></w:sectPr>`;
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${P.join("")}${sect}</w:body></w:document>`;
 }

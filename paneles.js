@@ -3,7 +3,7 @@
    En pantallas anchas cada panel sale como ventanita junto a su botón (como en Libros del Mac y del iPad);
    en el móvil, los tres primeros comparten una hoja con pestañas (como en Libros del iPhone). */
 "use strict";
-const PANELES={indice:"Contenido",marcadores:"Marcadores",marcas:"Resaltados y notas"};
+const PANELES={indice:"Contenido",marcadores:"Marcadores",marcas:"Resaltados y notas",glosario:"Glosario"};   // 3.9: Glosario
 const fechaLarga=ts=>{const t=new Date(ts||Date.now()).toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long",year:"numeric"});return t.charAt(0).toUpperCase()+t.slice(1)};
 const corto=(t,n)=>t.length>n?t.slice(0,n).replace(/\s+\S*$/,"")+"…":t;
 // Estado del panel de notas: se conserva mientras el libro está abierto
@@ -14,19 +14,20 @@ function abrirPanel(tab,ancla){
   const pop=!!ancla&&innerWidth>=760;
   NT.sel=null;NT.abierto=null;
   if(tab==="marcas")DB.todos("marcas").then(ms=>{NT.sugG=etqDe(ms)}).catch(()=>{});
-  const tabs=pop?"":`<div class="tab-s"><div class="seg" role="group" aria-label="Qué mostrar">${["indice","marcadores","marcas"].map(t=>`<button data-tab="${t}" aria-pressed="${t===tab}">${t==="marcas"?"Notas":PANELES[t]}</button>`).join("")}</div></div>`;
+  const tabs=pop?"":`<div class="tab-s"><div class="seg" role="group" aria-label="Qué mostrar">${["indice","marcadores","marcas","glosario"].map(t=>`<button data-tab="${t}" aria-pressed="${t===tab}">${t==="marcas"?"Notas":PANELES[t]}</button>`).join("")}</div></div>`;
   const h=abrirHoja(pop?PANELES[tab]:esc(L.titulo||"Este libro"),tabs+`<div id="idx-c" class="panel-c"></div>`,null,null,{ancla,clase:"panel panel-"+tab});   // 2.15: en el móvil, la hoja lleva el título del libro y manda la pestaña
   const c=h.querySelector("#idx-c");
   const pinta=t=>{
     tab=t;store.set("bib.tab-idx",t);
     h.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tab===t));
-    if(t==="indice")pintaIndice(c);else if(t==="marcadores")pintaMarcadores(c);else pintaNotas(c);
+    if(t==="indice")pintaIndice(c);else if(t==="marcadores")pintaMarcadores(c);else if(t==="glosario"){c.innerHTML=glosarioHTML(L.id);iconos(c)}else pintaNotas(c);
   };
   h._pinta=()=>pinta(tab);
   pinta(tab);
   const act=c.querySelector(".actual");if(act)act.scrollIntoView({block:"center"});
   h.addEventListener("click",async e=>{
     const t=e.target.closest("[data-tab]");if(t){pinta(t.dataset.tab);return}
+    const gl=e.target.closest("[data-gloir]");if(gl){const m=buscaMarca(gl.dataset.gloir);if(m)await saltaA(m.cap,m.ini,[m.ini,m.fin]);else toast("Ese subrayado ya no existe");return}   // 3.9
     if(await clicIndice(e)||await clicMarcadores(e,c)||await clicNotas(e,c,h))return;
   });
   h.addEventListener("input",e=>inputNotas(e,c));
@@ -91,7 +92,7 @@ function itemNota(m){
   const c=colorInfo(m.color),sel=NT.sel,on=sel&&sel.has(m.id),ab=!sel&&NT.abierto===m.id;
   return `<li class="nt${on?" sel":""}${ab?" ab":""}" data-id="${esc(m.id)}">
     ${sel?`<label class="nt-ck"><input type="checkbox" data-ntk="${esc(m.id)}" ${on?"checked":""}><span class="sr">Elegir «${esc(corto(m.texto,40))}»</span></label>`:""}
-    <button class="fila-m nt-b" data-m="${esc(m.id)}"><span class="nt-t"><span class="nt-tx"><span class="nt-x${m.color==="linea"?" linea":""}" style="--c:${c.css}">${esc(corto(m.texto,320))}</span></span>${(m.nota||"").trim()?`<span class="nt-n"><span class="sr">Nota: </span>${esc(m.nota.trim())}</span>`:""}${etqChips(m)}<small><span class="nt-pg">Pág. ${pagDe(m.cap,m.ini)}</span> · ${esc(fechaLarga(m.fecha))} · ${c.sim?c.sim+" ":""}${esc(c.nombre)}</small></span></button>
+    <button class="fila-m nt-b" data-m="${esc(m.id)}"><span class="nt-t"><span class="nt-tx"><span class="nt-x${m.color==="linea"?" linea":""}" style="--c:${c.css}">${esc(corto(m.texto,320))}</span></span>${(m.nota||"").trim()?`<span class="nt-n"><span class="sr">Nota: </span>${esc(m.nota.trim())}</span>`:""}${etqChips(m)}${typeof wkMarcaHTML==="function"?wkMarcaHTML(m.id):""}<small><span class="nt-pg">Pág. ${pagDe(m.cap,m.ini)}</span> · ${esc(fechaLarga(m.fecha))} · ${c.sim?c.sim+" ":""}${esc(c.nombre)}</small></span></button>
     ${sel?"":`<button class="btn icono nt-m" data-ntm="${esc(m.id)}" aria-expanded="${ab}" aria-label="Editar color y nota de «${esc(corto(m.texto,40))}»">···</button>`}
     ${ab?`<div class="nt-ed">
       <div class="colores mini" role="radiogroup" aria-label="Color del subrayado">${COLORES.map(k=>`<button class="col" role="radio" aria-checked="${k.id===m.color}" data-ntcol="${k.id}">${muestraCol(k)}${k.nombre}</button>`).join("")}</div>

@@ -477,13 +477,14 @@ function vpHojaMarcadores(btn,pest){
   const marH=()=>{const l=(VP.m.marcadores||[]).slice().sort((a,b)=>a.off-b.off);return l.length?`<ul class="lista-m">${l.map(b=>`<li class="vp-mk"><button class="fila-m" data-vir="${+b.off}"><span><b>Página ${+b.off+1}</b>${vpSeccion(+b.off)?` · ${esc(corto(vpSeccion(+b.off),60))}`:""}</span><small>${esc(fechaCorta(b.fecha))}</small></button><button class="btn icono" data-vq="${esc(b.id)}" aria-label="Quitar el marcador de la página ${+b.off+1}">✕</button></li>`).join("")}</ul>`
       :`<div class="vacio"><p>Aún no hay marcadores. Toca <b>Marcador</b> (arriba a la derecha) para marcar la página en la que estás.</p></div>`};
   const n=todas().length,nm=(VP.m.marcadores||[]).length;
-  const h=abrirHoja("Subrayados y marcadores",`<div class="seg" role="tablist" aria-label="Ver"><button role="tab" data-vmp="sub" aria-selected="${pest==="sub"}">Subrayados <small>${n}</small></button><button role="tab" data-vmp="mar" aria-selected="${pest==="mar"}">Marcadores <small>${nm}</small></button></div>
-    <div id="vp-mc">${pest==="sub"?subH():marH()}</div>
+  const h=abrirHoja("Subrayados y marcadores",`<div class="seg" role="tablist" aria-label="Ver"><button role="tab" data-vmp="sub" aria-selected="${pest==="sub"}">Subrayados <small>${n}</small></button><button role="tab" data-vmp="mar" aria-selected="${pest==="mar"}">Marcadores <small>${nm}</small></button><button role="tab" data-vmp="glo" aria-selected="${pest==="glo"}">Glosario <small>${typeof wkDeLibro==="function"?wkDeLibro(VP.id).length:0}</small></button></div>
+    <div id="vp-mc">${pest==="sub"?subH():pest==="glo"?glosarioHTML(VP.id):marH()}</div>
     <div class="fila vp-mx"><button class="btn" data-vcx="cua">Notas del libro</button><button class="btn" data-vcx="res">Resumen</button>${n?`<button class="btn" data-vcx="pdf" aria-describedby="vp-pdfx-h"><span data-i="compartir"></span>PDF con tus subrayados</button>`:""}</div>
     ${n?`<p class="hint" id="vp-pdfx-h">Una copia de este PDF con tus subrayados y tus notas dentro, para verlos en Vista Previa, GoodReader o Adobe, o para mandárselo a alguien.</p>`:""}`,null,null,{ancla:btn});
   iconos(h);
   h.addEventListener("click",async e=>{
-    const t=e.target.closest("[data-vmp]");if(t){h.querySelectorAll("[data-vmp]").forEach(x=>x.setAttribute("aria-selected",String(x===t)));h.querySelector("#vp-mc").innerHTML=t.dataset.vmp==="sub"?subH():marH();return}
+    const t=e.target.closest("[data-vmp]");if(t){h.querySelectorAll("[data-vmp]").forEach(x=>x.setAttribute("aria-selected",String(x===t)));h.querySelector("#vp-mc").innerHTML=t.dataset.vmp==="sub"?subH():t.dataset.vmp==="glo"?glosarioHTML(VP.id):marH();iconos(h);return}
+    const gl=e.target.closest("[data-gloir]");if(gl){const m=todas().find(x=>x.id===gl.dataset.gloir);if(!m){toast("Ese subrayado ya no existe");return}cerrarHoja(true);await vpVeMarca(m);return}   // 3.9
     const si=e.target.closest("[data-vsi]");if(si){const m=todas().find(x=>x.id===si.dataset.vsi);if(!m)return;cerrarHoja(true);await vpVeMarca(m);return}
     const cx=e.target.closest("[data-vcx]");if(cx){if(cx.dataset.vcx==="pdf"){vpExportaPDF(cx);return}if(cx.dataset.vcx==="cua"){cerrarHoja(true);abrirCuaderno(VP.id,$("#visor-pdf [data-v=marcadores]"))}else{cerrarHoja(true);location.hash="#resumen/"+VP.id}return}
     const q=e.target.closest("[data-vq]");
@@ -789,7 +790,7 @@ function vpHojaMarca(m,btn){
     return editorExtra(x,{sug:etqDe(todas),rels,otras})};
   const h=abrirHoja("Subrayado",`<blockquote class="vp-cita"><span class="nt-x${m.color==="linea"?" linea":""}" style="--c:${colorInfo(m.color).css}">${esc(corto(m.texto,600))}</span><small>Pág. ${i+1}</small></blockquote>
     <div class="colores mini" role="radiogroup" aria-label="Color del subrayado">${COLORES.map(k=>`<button class="col" role="radio" aria-checked="${k.id===m.color}" data-vmc="${k.id}">${muestraCol(k)}${k.nombre}</button>`).join("")}</div>
-    <label class="lab" for="vp-nota">Nota</label><textarea id="vp-nota" rows="3" placeholder="Escribe aquí lo que quieras recordar…">${esc(m.nota||"")}</textarea>${dic}${traduceHTML(m.texto,meta&&meta.idioma)}${wikiHTML(m.texto)}
+    <label class="lab" for="vp-nota">Nota</label><textarea id="vp-nota" rows="3" placeholder="Escribe aquí lo que quieras recordar…">${esc(m.nota||"")}</textarea>${dic}${traduceHTML(m.texto,meta&&meta.idioma)}${wikiHTML(m.texto,{libro:meta.id,mid:m.id})}
     <div class="nt-ed" data-id="${esc(m.id)}">${extra()}</div>
     <div class="fila"><button class="btn" data-vm="copiar"><span data-i="copiar"></span>Copiar la cita</button><button class="btn peligro" data-vm="borrar">Borrar</button></div>`,null,async()=>{
       const t=(h.querySelector("#vp-nota")||{}).value;if(t!==undefined&&t!==(m.nota||"")){const l=(VP.marcas.get(i)||[]).map(x=>x.id===m.id?{...x,nota:t}:{...x});await vpGuardaPagina(i,l);vpPintaSubs(i)}},{ancla:btn});
@@ -803,7 +804,7 @@ function vpHojaMarca(m,btn){
   h.addEventListener("click",async e=>{
     if(await clicExtra(e,ctx))return;
     if(await traduceClic(e,h,m.texto,meta&&meta.idioma,h.querySelector("#vp-nota")))return;   // 3.6
-    if(await wikiClic(e,h,m.texto,meta&&meta.idioma,h.querySelector("#vp-nota")))return;   // 3.8
+    if(await wikiClic(e,h,m.texto,meta&&meta.idioma,h.querySelector("#vp-nota"),{libro:meta.id,mid:m.id}))return;   // 3.8
     const dw=e.target.closest(".dic a[data-w]");if(dw&&typeof vocAnadir==="function"){vocAnadir(dw.dataset.w,m,{meta,frase:vpFrase(i,m.ini,m.fin)});return}
     const c=e.target.closest("[data-vmc]");
     if(c){const l=(VP.marcas.get(i)||[]).map(x=>x.id===m.id?{...x,color:c.dataset.vmc}:{...x});m.color=c.dataset.vmc;await vpGuardaPagina(i,l);vpPintaSubs(i);
