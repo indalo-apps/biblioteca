@@ -62,9 +62,11 @@ function jsonEstable(v){
 // estado entero (el de datosCopia) → Map(clave → texto)
 function npPartir(j){
   const out=new Map(),d=new Map(),ix=new Map(),en=(m,k,f)=>{if(!m.has(k))m.set(k,f());return m.get(k)};
-  const base={};for(const k of Object.keys(j))if(!["libros","marcas","fecha","vocab","vocabBorr"].includes(k))base[k]=j[k];
+  const base={};for(const k of Object.keys(j))if(!["libros","marcas","fecha","vocab","vocabBorr","wiki","wikiBorr"].includes(k))base[k]=j[k];
   out.set("base",jsonEstable(base));
-  if((j.vocab&&j.vocab.length)||(j.vocabBorr&&Object.keys(j.vocabBorr).length))out.set("vocab",jsonEstable({vocab:j.vocab||[],vocabBorr:j.vocabBorr||{}}));
+  // 3.9: las consultas de Wikipedia van en el mismo paquete que el vocabulario (el servidor solo admite base, vocab, d: e i:)
+  const hayW=(j.wiki&&j.wiki.length)||(j.wikiBorr&&Object.keys(j.wikiBorr).length);
+  if((j.vocab&&j.vocab.length)||(j.vocabBorr&&Object.keys(j.vocabBorr).length)||hayW)out.set("vocab",jsonEstable(hayW?{vocab:j.vocab||[],vocabBorr:j.vocabBorr||{},wiki:j.wiki||[],wikiBorr:j.wikiBorr||{}}:{vocab:j.vocab||[],vocabBorr:j.vocabBorr||{}}));
   for(const l of j.libros||[]){const f={},i={};for(const k of Object.keys(l))(NP_INDICE.includes(k)?i:f)[k]=l[k];
     en(d,npD(l.id),()=>({libros:{},marcas:[]})).libros[l.id]=f;en(ix,npI(l.id),()=>({}))[l.id]=i}
   for(const m of j.marcas||[])en(d,npD(m.libro),()=>({libros:{},marcas:[]})).marcas.push(m);
@@ -77,7 +79,7 @@ function npJuntar(m){
   const j={app:"biblioteca",version:5,fecha:new Date().toISOString(),libros:[],marcas:[]},ind={};
   if(m.has("base"))Object.assign(j,JSON.parse(m.get("base")));
   j.fecha=j.fecha||new Date().toISOString();
-  if(m.has("vocab")){const v=JSON.parse(m.get("vocab"));j.vocab=v.vocab||[];j.vocabBorr=v.vocabBorr||{}}
+  if(m.has("vocab")){const v=JSON.parse(m.get("vocab"));j.vocab=v.vocab||[];j.vocabBorr=v.vocabBorr||{};if(v.wiki||v.wikiBorr){j.wiki=v.wiki||[];j.wikiBorr=v.wikiBorr||{}}}
   for(const [k,t] of m)if(k.startsWith("i:"))Object.assign(ind,JSON.parse(t));
   const libros=[],marcas=[];
   for(const [k,t] of m)if(k.startsWith("d:")){const v=JSON.parse(t);for(const id of Object.keys(v.libros||{}))libros.push(Object.assign({},v.libros[id],ind[id]||{}));marcas.push(...(v.marcas||[]))}

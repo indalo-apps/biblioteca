@@ -85,6 +85,7 @@ function ngPlano(m){const b=ngLibro(m.libro),k=m.texto+"\u0001"+(m.nota||"")+"\u
 async function pintaNotasGlobal(cont){
   const tok=++ngTok;
   if(NG.pest==="voc"&&typeof vocPinta==="function"){vocPinta(cont);return}   // 2.21: Notas › Vocabulario
+  if(NG.pest==="wiki"&&typeof wkPinta==="function"){wkPinta(cont);return}   // 3.9: Notas › Wikipedia
   const ids=new Set(LIBROS.map(l=>l.id));
   let ms=[];try{ms=(await DB.todos("marcas")).filter(m=>ids.has(m.libro))}catch(e){}
   if(tok!==ngTok||FILTRO.vista!=="notas")return;
@@ -105,7 +106,7 @@ function ngVisibles(){
 function ngItem(m){
   const lb=ngLibro(m.libro),c=colorInfo(m.color),ab=NG.abierto===m.id,pag=pagDeMeta(lb,m.cap,m.ini),tn=(m.nota||"").trim();
   return `<li class="nt ng${ab?" ab":""}" data-id="${esc(m.id)}">
-    <button class="fila-m nt-b" data-ngir="${esc(m.id)}"><span class="nt-t"><span class="nt-tx"><span class="nt-x${m.color==="linea"?" linea":""}" style="--c:${c.css}">${esc(corto(m.texto,320))}</span></span>${tn?`<span class="nt-n"><span class="sr">Nota: </span>${esc(tn)}</span>`:""}${etqChips(m)}<small>${NG.orden==="fecha"?esc(lb.titulo)+" · ":""}Pág. ${pag} · ${esc(fechaCorta(m.fecha))} · ${c.sim?c.sim+" ":""}${esc(c.nombre)}</small></span></button>
+    <button class="fila-m nt-b" data-ngir="${esc(m.id)}"><span class="nt-t"><span class="nt-tx"><span class="nt-x${m.color==="linea"?" linea":""}" style="--c:${c.css}">${esc(corto(m.texto,320))}</span></span>${tn?`<span class="nt-n"><span class="sr">Nota: </span>${esc(tn)}</span>`:""}${etqChips(m)}${typeof wkMarcaHTML==="function"?wkMarcaHTML(m.id):""}<small>${NG.orden==="fecha"?esc(lb.titulo)+" · ":""}Pág. ${pag} · ${esc(fechaCorta(m.fecha))} · ${c.sim?c.sim+" ":""}${esc(c.nombre)}</small></span></button>
     <button class="btn icono nt-m" data-ngm="${esc(m.id)}" aria-expanded="${ab}" aria-label="Editar color, nota y etiquetas de «${esc(corto(m.texto,40))}»">···</button>
     ${ab?`<div class="nt-ed">
       <div class="colores mini" role="radiogroup" aria-label="Color del subrayado">${COLORES.map(k=>`<button class="col" role="radio" aria-checked="${k.id===m.color}" data-ngcol="${k.id}"><i class="${k.id==="linea"?"linea":""}" style="${k.id==="linea"?"":"background:"+k.css}"></i>${k.nombre}</button>`).join("")}</div>
