@@ -1278,4 +1278,4 @@ a.btn{color:var(--fg);text-decoration:none}
 .aa-v{min-width:3.6rem;text-align:center;font-weight:700;font-variant-numeric:tabular-nums;color:var(--mut)}
 /* 3.10: el primer aviso del lector sale arriba, sin tapar la barra ni las flechas */
 .toast.arriba,.en-lector .toast.arriba,#lector.chrome~.toast.arriba{top:calc(env(safe-area-inset-top) + 3.6rem);bottom:auto;transform:translate(-50%,-30px)}
-.toast.arriba.on{transform:translate(-50%,0)}
+.toast.arriba.on{transform:translate(-50%,0);pointer-events:none}   /* no tiene botones: no estorba al subrayar debajo */

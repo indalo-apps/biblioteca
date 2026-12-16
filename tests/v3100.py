@@ -40,6 +40,7 @@ with sync_playwright() as p:
         pg.evaluate("id=>{location.hash='#leer/'+id}", i); pg.wait_for_selector("#lector:not([hidden])"); pg.wait_for_timeout(1500)
         t = pg.evaluate("()=>{const t=document.getElementById('toast');const r=t.getBoundingClientRect();return {on:t.classList.contains('on'),arriba:t.classList.contains('arriba'),bottom:r.bottom,h:innerHeight}}")
         ok(t["on"] and t["arriba"] and t["bottom"] < t["h"] / 2, f"el primer aviso del lector sale arriba ({t})")
+        ok(pg.evaluate("()=>getComputedStyle(document.getElementById('toast')).pointerEvents")=="none", "el aviso de arriba deja subrayar debajo (no recoge el dedo)")
         foto(pg, f"v3100-aviso-{esq}")
         pg.evaluate("()=>{toast('otro aviso')}"); pg.wait_for_timeout(100)
         ok(not pg.evaluate("()=>document.getElementById('toast').classList.contains('arriba')"), "los demás avisos siguen saliendo abajo")
