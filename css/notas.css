@@ -1,0 +1,127 @@
+/* Biblioteca · estilos: Notas: subrayados de todos los libros, etiquetas, vocabulario, Wikipedia, papelera y cuadernos. © 2026 Carlos Moreno Otto. Todos los derechos reservados.
+   Desde la 3.11 los estilos van por componentes (antes, todo en app.css), en este orden: base, biblioteca, hojas, notas, inicio, ajustes, resumen, lector, pdf.
+   El orden importa: tests/estilos_iguales.py comprueba que se pinta igual que con la hoja única. */
+/* ---------- 2.1: etiquetas, fijadas, enlaces, Notas y tarjeta ---------- */
+.nt-et{display:flex;flex-wrap:wrap;gap:.3rem}
+.et{display:inline-flex;align-items:center;gap:.2rem;min-height:28px;padding:0 .6em;border:1px solid var(--line);border-radius:14px;background:var(--card);font-size:.8rem;font-weight:600;color:var(--fg)}
+.et.fija{border-color:var(--ac);color:var(--ac)}
+.et.sug{min-height:44px;cursor:pointer;color:var(--mut)}
+.et.rel{padding:0;overflow:hidden}
+.et-x,.et-j{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;border:0;background:none;cursor:pointer;color:inherit;font:inherit;padding:0 .5em}
+.et-x{margin:0 -.3em 0 -.2em;font-size:.85rem}
+.et-j{justify-content:flex-start;text-align:left;font-weight:600;font-size:.82rem;max-width:16rem}
+.et-l{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin:.2rem 0 .5rem}
+.et:has(.et-x){min-height:44px;padding:0 0 0 .7em}
+.nt-x2{margin-top:.6rem}
+.nt-x2 .lab{margin:.7rem 0 .2rem}
+.nt-x2 select,.nt-ed select,#ng-libro{width:100%;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);padding:.3rem .6rem;font:inherit}
+.nt-acc #ng-libro{flex:1 1 12rem;width:auto}
+.nt-x2 .busca-f{display:flex;gap:.4rem}
+.nt-x2 .et-in{flex:1;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);padding:.3rem .7rem;font:inherit}
+.n-g{font-weight:500;color:var(--mut)}
+.ng-cab{position:sticky;top:0;z-index:2;background:var(--bg);padding-top:.2rem}
+.nt.ng .nt-t small{white-space:normal}
+#tj-cv{display:block;width:auto;max-width:100%;max-height:42dvh;margin:.2rem auto .5rem;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.tj-t .col{min-height:64px}
+.tj-b{justify-content:stretch}.tj-b .btn{flex:1 1 9rem}
+#pestanas button{max-width:7.5rem}
+.nt-l .nt-g h2.nt-h{margin:1rem 0 .1rem;font-size:.78rem;font-family:inherit;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+#estante.notas{display:block;max-width:760px}
+#estante.notas .nt-cab{margin-bottom:.4rem}
+#estante.notas .nt-acc{align-items:stretch}
+#estante.notas .nt-acc .seg{flex:0 1 16rem}
+#estante.notas .nt-f{flex-wrap:nowrap}
+
+/* ---------- 2.15: auditoría de usabilidad y aspecto ---------- */
+.nt-busca{display:flex;gap:.4rem;align-items:center}
+.nt-busca input[type=search]{flex:1;min-width:0}
+.nt-busca .btn[aria-expanded=true]{background:var(--ac2)}
+.nt .nt-pg{font-variant-numeric:tabular-nums}
+/* Notas › Vocabulario */
+.pest-notas{margin:0 0 .7rem}
+.voc-cab .seg{margin-bottom:.5rem}
+.voc-acc{flex-wrap:wrap;gap:.4rem;margin-top:.5rem}
+.voc-w{display:block;font-weight:700;font-size:1.12rem}
+.voc-f{display:block;font-family:"New York",ui-serif,Georgia,serif;font-size:.98rem;line-height:1.5;margin:.15rem 0}
+.voc-f b{background:color-mix(in srgb,var(--ac) 18%,transparent);border-radius:3px;padding:0 .1em}
+.voc-r{white-space:normal}
+.voc-auto{margin:.2rem 0 .6rem;font-size:.95rem;line-height:1.45}
+/* repaso con tarjetas */
+.rep-n{text-align:center;margin:0 0 .4rem}
+.rep-t{text-align:center;padding:1rem .4rem 1.2rem;border:1px solid var(--line);border-radius:16px;background:var(--card);margin-bottom:.8rem}
+.rep-w{font-family:"New York",ui-serif,Georgia,serif;font-size:2rem;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+.rep-f{font-family:"New York",ui-serif,Georgia,serif;font-size:1rem;line-height:1.5;color:var(--mut);margin:.6rem 0 0}
+.rep-f b{color:var(--fg)}
+.rep-r{margin-top:1rem;padding-top:.9rem;border-top:1px solid var(--line);font-size:1.08rem;line-height:1.5}
+.rep-b{gap:.5rem}.rep-b .btn{flex:1;min-height:48px}
+.rep-fin{text-align:center}
+
+/* Notas: buscador con ··· */
+.ng-fila{display:flex;gap:.5rem;align-items:center}.ng-fila input{flex:1;min-width:0}
+.nt-acc[hidden]{display:none}
+.nt-f .chip{width:18px;height:18px}.nt-f .chip b{font-size:.8rem}
+/* 2.36: Papelera */
+.pp-l .pp-i{display:flex;gap:.7rem;align-items:flex-start;padding:.7rem .2rem;border-bottom:1px solid var(--line)}
+.pp-t{flex:1;display:flex;flex-direction:column;gap:.3rem;min-width:0}
+.pp-t small{color:var(--mut)}
+.pp-i .btn{flex:none;min-height:44px}
+.ng-pp{margin-top:1rem}
+
+/* 3.9: Wikipedia guardada: elegir entre varios artículos, Notas › Wikipedia, glosario y señal en los subrayados */
+.wiki-op{margin:.3rem 0 0}
+.wiki-op .fila-m{display:flex;align-items:center;gap:.7rem;width:100%;text-align:left;min-height:56px;padding:.45rem .3rem}
+.wiki-op img,.wk-img{width:48px;height:48px;object-fit:cover;border-radius:6px;flex:none;background:var(--line)}
+.wiki-op span{display:flex;flex-direction:column;min-width:0}.wiki-op small{color:var(--mut);line-height:1.3}
+.wk-sin{width:48px;height:48px;flex:none;border-radius:6px;border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;font:700 1.15rem Georgia,serif;color:var(--mut)}
+.wk-l .nt-b{display:flex;gap:.75rem;align-items:flex-start}
+.wk-t{display:block;font-size:1rem}
+.wk-cab select{width:100%;min-height:44px;margin-bottom:.3rem}
+.glo .nt{display:flex;gap:.75rem;align-items:flex-start;padding:.7rem 0}
+.glo .nt-t{display:flex;flex-direction:column;min-width:0;flex:1}.glo .fila{margin-top:.4rem}
+.wk-m{display:flex;align-items:center;gap:.35rem;font-size:.82rem;color:var(--fg);margin:.2rem 0 .1rem}
+.wk-ic{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border:1.5px solid currentColor;border-radius:50%;font:700 10px/1 Georgia,serif;flex:none}
+.doc .rd-glo dt,#imprimir .rd-glo dt{font-weight:700;margin-top:.6em}.doc .rd-glo dd,#imprimir .rd-glo dd{margin:0 0 .4em}
+
+/* cuadernos */
+.cd-nuevo{display:flex;flex-wrap:wrap;gap:.5rem;margin:.6rem 0}
+.cd-nuevo input{flex:1 1 14rem;width:auto}
+.cd-nuevo .btn{flex:0 0 auto}
+.cd-l .fila-m,.cd-el .fila-m{align-items:center;border-bottom:1px solid var(--line)}
+.cd-tj b,.cd-el b{font-family:"New York",Georgia,serif;font-size:1.08rem}
+.cd-ico{display:inline-grid;place-items:center;width:2.6rem;height:2.6rem;border-radius:10px;background:var(--ac2);color:var(--ac);flex:none}
+.cd-el .fila-m[disabled]{opacity:.6;cursor:default}
+.cd-cab #cd-t{font-family:"New York",Georgia,serif;font-size:1.2rem;font-weight:700}
+.cd-its{list-style:none;margin:1rem 0;padding:0;display:flex;flex-direction:column;gap:.7rem}
+.cd-i{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:.7rem .8rem}
+.cd-i .lab{display:flex;align-items:center;gap:.35em;margin:.6rem 0 .25rem;font-size:.88rem}
+.cd-i.cd-n .lab{margin-top:0}
+.cd-h{display:flex;align-items:center;gap:.5rem;background:none;border:0;border-bottom:2px solid var(--fg);border-radius:0;padding:.6rem 0 .4rem;margin-top:.6rem}
+.cd-h .cd-hx{flex:1;border:0;background:none;padding:.2rem 0;font-family:"New York",Georgia,serif;font-size:1.15rem;font-weight:800;min-width:0}
+.cd-h .cd-hx:focus-visible{outline-offset:2px}
+.cd-q{margin:0;font-family:"New York",ui-serif,Georgia,serif;font-size:1.02rem;line-height:1.55;border-left:4px solid var(--c,#bbb);padding:.1rem 0 .1rem .7rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.cd-q.linea{border-left-style:double;border-left-width:5px}
+.cd-ref{margin:.35rem 0 0;font-size:.85rem;color:var(--mut)}
+.cd-pie{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;margin-top:.5rem}
+.cd-bs{display:flex;gap:.3rem;margin-left:auto}
+.cd-n .cd-bs,.cd-h .cd-bs{margin-top:.4rem}
+.cd-n{display:flex;flex-direction:column}
+.cd-n .cd-bs{align-self:flex-end}
+.cd-h .cd-bs{margin-top:0}
+.cd-anadir{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0}
+.cd-anadir .btn.primario{flex:1 1 100%}
+@media(min-width:560px){.cd-anadir .btn.primario{flex:0 1 auto}}
+.cd-exp-h{font-size:1rem;margin:1.4rem 0 0}
+.cd-borra{margin:1rem 0 2rem}
+.cd-vacio{margin:1rem 0}
+.h-cde .cde-f{display:flex;flex-wrap:wrap;gap:.4rem;margin:.5rem 0}
+.h-cde .cde-f select{flex:1 1 12rem;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:.3rem .6rem}
+.h-cde #cde-q{width:100%;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:.4rem .8rem}
+.cde-l{max-height:55dvh;overflow:auto}
+.cde-i{display:flex;gap:.7rem;align-items:flex-start;padding:.6rem .2rem;border-bottom:1px solid var(--line);cursor:pointer;min-height:48px}
+.cde-i input{width:22px;height:22px;margin:.25rem 0 0;flex:none;accent-color:var(--ac)}
+.cde-i.ya{opacity:.65;cursor:default}
+.rel-otro{margin-top:.4rem}
+/* Notas con cuatro pestañas: caben en el iPhone (los números se ven en cada pestaña al abrirla) */
+.pest-notas{overflow-x:auto;scrollbar-width:none}
+.pest-notas button{flex:1 1 auto;padding:0 .4em;white-space:nowrap;font-size:.9rem}
+@media(max-width:440px){.pest-notas small{display:none}}

@@ -1,0 +1,106 @@
+/* Biblioteca · estilos: Ajustes: apartados, sincronizar y su estado, copias, carpeta y limpiar la biblioteca. © 2026 Carlos Moreno Otto. Todos los derechos reservados.
+   Desde la 3.11 los estilos van por componentes (antes, todo en app.css), en este orden: base, biblioteca, hojas, notas, inicio, ajustes, resumen, lector, pdf.
+   El orden importa: tests/estilos_iguales.py comprueba que se pinta igual que con la hoja única. */
+/* 2.4 · Sincronizar entre dispositivos (Ajustes) */
+.nube-est{margin:.5rem 0;font-size:.95rem;min-height:1.4em}
+.nube-est:empty{margin:0;min-height:0}
+#n-clave{margin:.3rem 0 .2rem}
+.nube-av{margin-top:.7rem}
+.nube-av summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--mut)}
+.nube-av input{margin-top:.3rem}
+
+/* 2.8 · Recuperar lo perdido */
+.seg-l{list-style:none;margin:.3rem 0 .6rem;padding:0;display:flex;flex-direction:column;gap:.45rem}
+.seg-f{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.55rem .7rem;border-radius:12px;background:var(--ac2)}
+.seg-f .hint{margin:0}
+.seg-f .btn{flex:none;min-height:44px}
+.seg-plan{margin:.3rem 0 .8rem;padding-left:1.2rem;line-height:1.5}
+.seg-pag{display:flex;gap:.6rem;align-items:flex-start;padding:.6rem .7rem;border-radius:12px;background:var(--ac2);margin:.4rem 0;line-height:1.4}
+.seg-pag input{width:22px;height:22px;flex:none;margin-top:.1rem}
+.seg-pers{margin-top:1rem}
+
+/* 2.10 · Carpeta conectada */
+.carp-l{margin:.2rem 0 .7rem;padding-left:1.2rem;line-height:1.45}
+.carp-g{border:1px solid var(--line);border-radius:12px;margin:.5rem 0;padding:0 .6rem}
+.carp-g summary{min-height:44px;display:flex;align-items:center;gap:.4rem;cursor:pointer;font-weight:600}
+.carp-g summary .hint{margin:0;font-weight:400}
+.carp-ul{list-style:none;margin:0 0 .5rem;padding:0;display:flex;flex-direction:column;gap:.35rem}
+.carp-f{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.35rem 0;border-top:1px solid var(--line)}
+.carp-f>div{min-width:0}.carp-f b{overflow-wrap:anywhere}.carp-f .hint{margin:0}
+.carp-f .btn{flex:none;min-height:44px}
+.carp-e{flex:none;font-size:.85rem;color:var(--mut);max-width:9rem;text-align:right}
+#carp-q{width:100%;min-height:44px;margin-bottom:.4rem}
+/* 2.11 · lista de libros del servidor */
+.lista-n{list-style:none;margin:.4rem 0 .8rem;padding:0}
+.lista-n li{padding:.5rem 0;border-bottom:1px solid var(--lin,rgba(128,128,128,.25))}
+.lista-n li:last-child{border-bottom:0}
+
+/* ===== 2.27 ===== */
+/* Ajustes en apartados plegables */
+.aj-d{border-bottom:1px solid var(--line)}
+.aj-d>summary{list-style:none;display:flex;align-items:center;gap:.6rem;min-height:52px;cursor:pointer}
+.aj-d>summary::-webkit-details-marker{display:none}
+.aj-d>summary::after{content:"";flex:none;width:.55rem;height:.55rem;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(-45deg);margin-left:.2rem;transition:transform .15s}
+.aj-d[open]>summary::after{transform:rotate(45deg)}
+.aj-t{font-weight:700;font-size:1.02rem}
+.aj-e{margin-left:auto;color:var(--mut);font-size:.88rem;text-align:right}
+.aj-c{padding:0 0 1rem}
+.aj-c>h3:first-child{margin-top:.2rem}
+a.btn{color:var(--fg);text-decoration:none}
+.aa-ayuda{margin:.4rem 0}.aa-ayuda>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--mut);font-size:.9rem}
+/* 2.38 · Limpiar la biblioteca */
+.lp-d .aj-c{padding-bottom:.8rem}
+.lp-l{list-style:none;margin:.4rem 0 0;padding:0}
+.lp-g{border:1px solid var(--line);border-radius:12px;padding:.2rem .7rem;margin:0 0 .7rem}
+.lp-cs{list-style:none;margin:0;padding:0}
+.lp-c{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem .7rem;padding:.55rem 0}
+.lp-c+.lp-c{border-top:1px solid var(--line)}
+.lp-por{flex:none;width:38px;aspect-ratio:2/3;display:flex;align-items:flex-end;position:relative}
+.lp-por img{width:100%;height:auto;border-radius:2px 3px 3px 2px;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.lp-por .falsa{width:100%;height:100%;font-size:6px;overflow:hidden;border-radius:2px}
+.lp-por .falsa b,.lp-por .falsa span{display:none}
+.lp-por .nube-b{display:none}
+.lp-t{flex:1 1 170px;min-width:0;display:flex;flex-direction:column}
+.lp-t b{font-size:.95rem;line-height:1.25}
+.lp-t small,.lp-p small{color:var(--mut);font-size:.82rem;line-height:1.3}
+.lp-b{display:flex;gap:.4rem;flex:none;margin-left:auto}
+.lp-b .btn{min-height:44px}
+.lp-a{display:flex;align-items:center;gap:.6rem;padding:.45rem 0;border-bottom:1px solid var(--line)}
+.lp-a fieldset{border:0;margin:0;padding:0;flex:1;min-width:0}
+.lp-r{display:flex;align-items:center;gap:.55rem;min-height:44px;cursor:pointer}
+.lp-r input{width:20px;height:20px;flex:none;accent-color:var(--fg)}
+.lp-r small{color:var(--mut)}
+.lp-f{display:flex;align-items:flex-start;gap:.6rem;padding:.4rem 0;border-bottom:1px solid var(--line)}
+.lp-f details{flex:1;min-width:0}
+.lp-f summary{min-height:44px;display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;cursor:pointer}
+.lp-f summary small{color:var(--mut)}
+.lp-ft{margin:.2rem 0 .5rem;padding-left:1.1rem;font-size:.9rem;line-height:1.45}
+.lp-ft small{color:var(--mut)}
+.lp-pl{list-style:none;margin:.3rem 0 .7rem;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:.5rem}
+.lp-p{display:flex;align-items:center;gap:.6rem;border:1px solid var(--line);border-radius:12px;padding:.5rem .6rem;cursor:pointer;min-height:44px}
+.lp-p:has(input:checked){border-color:var(--fg);box-shadow:inset 0 0 0 1px var(--fg)}
+.lp-p input{width:20px;height:20px;flex:none;accent-color:var(--fg)}
+.lp-p img{width:44px;height:66px;object-fit:cover;border-radius:2px 3px 3px 2px;flex:none;background:var(--line)}
+.lp-p span{display:flex;flex-direction:column;min-width:0}
+.lp-p b{font-size:.92rem;line-height:1.25}
+.lp-sin summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--mut)}
+
+/* estado de la sincronización: abajo en la barra lateral y al final de Inicio */
+.nube-chip{display:flex;align-items:center;gap:.6rem;width:100%;min-height:48px;padding:.45rem .7rem;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);text-align:left;cursor:pointer}
+.nube-chip .nc-i{display:inline-grid;place-items:center;width:1.7rem;height:1.7rem;border-radius:50%;font-weight:800;flex:none;border:2px solid currentColor}
+.nube-chip.nc-al-dia .nc-i{color:var(--ok)}
+.nube-chip.nc-pend .nc-i,.nube-chip.nc-sincro .nc-i{color:var(--mut)}
+.nube-chip.nc-fallo{border-color:var(--mal)}.nube-chip.nc-fallo .nc-i{color:var(--mal);border-style:dashed}
+.nc-t{display:flex;flex-direction:column;min-width:0}
+.nc-t b{font-size:.9rem;font-weight:700}
+.nc-t small{font-size:.8rem;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lat-nube{margin-top:auto;padding-top:1rem}
+#lat-nube:empty{display:none}
+#ini-nube{margin:1.2rem 0 .4rem;max-width:30rem}
+.nube-sit li{display:flex;gap:.5rem;align-items:flex-start;font-size:.93rem}
+.nube-sit li>span{flex:none;width:1.4rem;text-align:center;font-weight:800}
+.disps li{display:flex;align-items:center;gap:.6rem}
+.dp-i{flex:none;color:var(--mut)}
+.dp-t{flex:1;min-width:0;display:flex;flex-direction:column}
+.dp-t small{color:var(--mut)}
+#n-disps .busca-f{margin-top:.3rem}

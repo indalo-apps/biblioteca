@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["3.11",["📓 Cuadernos (Notas › Cuadernos): reúne subrayados de varios libros sobre un tema, ordénalos, añade apartados, notas propias y un comentario a cada fragmento, y vuelve a la página exacta de cada uno. Se exportan a Word, Markdown, texto o PDF. Desde un subrayado: «A un cuaderno».","↔ Enlaces entre libros: una nota puede enlazarse con la de otro libro («Enlazar con una nota de cualquier libro…»), en los dos sentidos, y el enlace te lleva allí.","🔎 Buscar enseña todos los resultados, en grupos que se abren y se cierran: libros, autores, cuadernos, subrayados, notas y dentro de los libros.","✓ El estado de la sincronización, a la vista (al final de Inicio y en la barra lateral): cuándo fue la última vez, si queda algo por subir y con qué dispositivos. En Ajustes, la lista de dispositivos y el nombre de este.","⚡ Mucho más rápida con muchos libros: con 1.000 libros, Inicio pasa de unos 2 s a 0,15 s y Buscar en todo, de 7 s a 0,2 s."]],
   ["3.10",["✨ Iconos de línea en lugar de emojis en toda la app, todos con el mismo trazo.","🖍 La hoja del subrayado, más ordenada: diccionario, traducir y Wikipedia del mismo ancho; abajo, «Copiar cita» y «Tarjeta» a la par y «Borrar subrayado» aparte.","📝 En toda la app se dice «Subrayados» (antes, en algunos sitios, «Resaltados»).","↔ Las filas de botones que no caben se desvanecen por el borde también en el panel de Notas del lector: se ve que hay más.","🏠 En Inicio, el título del libro ocupa todo el ancho; «···» pasa a la fila de abajo.","Aa Entre los botones de tamaño se ve el tamaño de la letra.","💡 El aviso de la primera vez en el lector sale arriba y ya no tapa la barra de abajo."]],
   ["3.9",["🌐 Lo que consultas en Wikipedia se guarda: en Notas hay una pestaña nueva, «Wikipedia», con todos los artículos por libro, un buscador y «Ir al subrayado».","📌 El subrayado recuerda su artículo: al volver a tocarlo sale ya, aunque no tengas conexión, con «Otro artículo» y «Quitar». En las listas de subrayados, los que tienen artículo llevan una W.","🔎 Si hay varios artículos posibles («Mercurio»: el planeta, el dios, el metal), salen los tres primeros con su foto y eliges el bueno.","📖 Glosario de cada libro: en el panel del lector (Contenido, Marcadores, Notas y ahora Glosario; en los PDF, en «Subrayados y marcadores») y al final del resumen en Word, Markdown, texto e impreso (se quita con una casilla).","☁️ Las consultas viajan con la copia de seguridad y la sincronización."]],
   ["3.8",["📊 Estadísticas: en Inicio, junto a «Ajustar», tu año de lectura: horas, días leídos (un punto por día que crece con los minutos), la racha más larga, libros terminados, subrayados por mes, los libros más subrayados y los autores del año. Puedes ir a años anteriores.","🖼 «Tu año leyendo»: una imagen con todo eso y las portadas de lo terminado, para guardarla o compartirla.","🌐 Wikipedia: en los subrayados cortos (un nombre, un lugar), un botón busca el artículo y te enseña el principio, con «Añadir a la nota».","📚 En la Biblioteca salen el título y el autor bajo cada portada («Con títulos», en «Ordenar y ver»; «Solo portadas» sigue ahí).","📄 Los PDF cuya primera página es solo texto llevan una portada con el título y el autor en vez de la página en miniatura.","📖 La portada del libro ya no se amplía con un toque: un toque saca las barras y dos toques la amplían.","➖ Abajo, el capítulo dice lo mismo que arriba («Parte I › Capítulo primero») y, con las barras a la vista, ya no se lee medio renglón cortado.","🏠 Inicio: si no tienes ningún libro empezado, primero lo que hay para leer y los objetivos en una fila."]],
@@ -108,6 +109,8 @@ const IC={dic:'<path d="M2 5.5c2.5-1.3 6.5-1.5 10 1 3.5-2.5 7.5-2.3 10-1v13c-2.5
   escoba:'<path d="M14.5 3.5l-4 8M7 12.5l7.5 3.5-2 4.5H4.5zM9.5 13.5l-1.5 7M12 14.7l-1 5.8"/>',
   papelera:'<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>',
   subrayador:'<path d="M14 4l6 6-7.5 7.5H9L7 15.5V12z"/><path d="M7 15.5L4 19h4.5L10 17.5"/><path d="M11 6.5l6.5 6.5"/>',
+  cuaderno:'<path d="M7 3.5h10.5a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H7z"/><path d="M7 3.5H5.5M7 20.5H5.5M4 7.5h3M4 12h3M4 16.5h3M10.5 8h5M10.5 11.5h5"/>',
+  enlace:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/>',
   sincro:'<path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3M18 3v4h-4M6 21v-4h4"/>'
 };
 // texto sin tildes ni mayúsculas y con la MISMA longitud (para buscar y luego señalar lo encontrado en el texto original)
@@ -142,7 +145,7 @@ PREF.lector.sub=normSub(PREF.lector.sub);subColores(PREF.lector.sub);   // 2.7: 
   if(MIG[P.tema]){[P.tema,P.apariencia]=MIG[P.tema]}
   if(P.fuente==="serif")P.fuente="tema";else if(P.fuente==="sans")P.fuente="sf";
 })();
-// Temas como los de Libros: cada uno con su fondo, su letra y su versión oscura (colores en app.css)
+// Temas como los de Libros: cada uno con su fondo, su letra y su versión oscura (colores en css/lector.css)
 const TEMAS=[
   {id:"original",nombre:"Original",fuente:"newyork"},
   {id:"silencio",nombre:"Silencio",fuente:"newyork"},
@@ -232,15 +235,32 @@ const DB=(()=>{
     if(c.portada instanceof Blob&&!PORT.esMini(c.portada)){try{await PORT.poner(c.id,c.portada)}catch(e){}}
     delete c.portada;delete c.portadaB;delete c.portadaT;return c};
   const hecho=t=>new Promise((ok,no)=>{t.oncomplete=()=>ok();t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)});
+  /* 3.11: todos los subrayados, en memoria. Con 1.000 libros y 30.000 subrayados, leerlos de la base de datos tardaba unos
+     2 s cada vez (Inicio, Notas, Buscar, Cuadernos). Ahora se leen una vez y cada cambio de este archivo (put, del,
+     cambiarMarcas, borrarLibro) se aplica también aquí. Se entregan copias, para que nadie cambie la memoria sin guardar.
+     Al volver a la app se vuelven a leer, por si otra pestaña cambió algo. */
+  const MC={m:null,arr:null,carga:null,gen:0};
+  const copiaM=m=>{const c={...m};if(Array.isArray(c.etiq))c.etiq=[...c.etiq];if(Array.isArray(c.rel))c.rel=[...c.rel];return c};
+  const mcPon=m=>{MC.gen++;if(MC.m&&m&&m.id){MC.m.set(m.id,copiaM(m));MC.arr=null}};
+  const mcQuita=k=>{MC.gen++;if(MC.m&&MC.m.delete(k))MC.arr=null};
+  async function mcTodas(){
+    if(!MC.m){if(!MC.carga)MC.carga=(async()=>{const d=await abre();let r,g;
+      do{g=MC.gen;r=await req(d.transaction("marcas").objectStore("marcas").getAll())}while(g!==MC.gen);   // si algo se guardó mientras se leía, se vuelve a leer
+      MC.m=new Map(r.map(m=>[m.id,m]));MC.arr=null;MC.carga=null})().catch(e=>{MC.carga=null;throw e});await MC.carga}
+    if(!MC.arr)MC.arr=[...MC.m.values()].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+    return MC.arr.map(copiaM);
+  }
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&!MC.carga){MC.m=null;MC.arr=null}});
   return {
-    async todos(n){if(n==="libros")await PORT.listo();const d=await abre();const r=await req(d.transaction(n).objectStore(n).getAll());return n==="libros"?r.map(conPortada):r},
+    async todos(n){if(n==="marcas")return mcTodas();if(n==="libros")await PORT.listo();const d=await abre();const r=await req(d.transaction(n).objectStore(n).getAll());return n==="libros"?r.map(conPortada):r},
+    olvidaMarcas(){MC.m=null;MC.arr=null},
     async get(n,k){if(n==="libros")await PORT.listo();const d=await abre();const r=await req(d.transaction(n).objectStore(n).get(k));return n==="libros"?conPortada(r):r},
     async crudo(n){const d=await abre();return req(d.transaction(n).objectStore(n).getAll())},
     async crudo1(k){const d=await abre();return req(d.transaction("libros").objectStore("libros").get(k))},
-    async put(n,v,k){if(n==="libros")v=await sinPortadaBlob(v);const d=await abre();const t=d.transaction(n,"readwrite");k===undefined?t.objectStore(n).put(v):t.objectStore(n).put(v,k);await hecho(t);if(n==="libros")avisaCambio()},
+    async put(n,v,k){if(n==="libros")v=await sinPortadaBlob(v);const d=await abre();const t=d.transaction(n,"readwrite");k===undefined?t.objectStore(n).put(v):t.objectStore(n).put(v,k);await hecho(t);if(n==="marcas")mcPon(v);if(n==="libros")avisaCambio()},
     // guardar una ficha sin avisar a la sincronización (cambios que no viajan, como sacar la portada de la ficha)
     async putCallado(v){v=await sinPortadaBlob(v);const d=await abre();const t=d.transaction("libros","readwrite");t.objectStore("libros").put(v);await hecho(t)},
-    async del(n,k){const d=await abre();const t=d.transaction(n,"readwrite");t.objectStore(n).delete(k);return hecho(t)},
+    async del(n,k){const d=await abre();const t=d.transaction(n,"readwrite");t.objectStore(n).delete(k);await hecho(t);if(n==="marcas")mcQuita(k)},
     async marcasDe(libro){const d=await abre();return req(d.transaction("marcas").objectStore("marcas").index("libro").getAll(libro))},
     /* Cada cambio sella la marca con «mod» (cuándo se tocó por última vez) y cada borrado se apunta en «bib.borradas»:
        así, al fusionar copias de dos dispositivos se sabe qué versión es más reciente y qué se borró a propósito.
@@ -254,12 +274,12 @@ const DB=(()=>{
         if(dels.length||puts.length){const b=store.get("bib.borradas",{});let c=false;
           dels.forEach(k=>{b[k]=ahora;c=true});puts.forEach(m=>{if(b[m.id]){delete b[m.id];c=true}});
           if(c){for(const k of Object.keys(b))if(ahora-b[k]>730*864e5)delete b[k];store.set("bib.borradas",b)}}}
-      puts.forEach(m=>s.put(m));dels.forEach(k=>s.delete(k));await hecho(t);if(!fusion)avisaCambio();
+      puts.forEach(m=>s.put(m));dels.forEach(k=>s.delete(k));await hecho(t);puts.forEach(mcPon);dels.forEach(mcQuita);if(!fusion)avisaCambio();
       if(viejas.length)try{await PAPEL.guarda(viejas)}catch(e){}},
     async borrarLibro(id,conMarcas=true){avisaCambio();const d=await abre();const t=d.transaction(["libros","archivos","marcas"],"readwrite");t.objectStore("libros").delete(id);t.objectStore("archivos").delete(id);
       if(!conMarcas)return hecho(t);
       const ix=t.objectStore("marcas").index("libro"),c=ix.openKeyCursor(IDBKeyRange.only(id));
-      c.onsuccess=()=>{const cur=c.result;if(cur){t.objectStore("marcas").delete(cur.primaryKey);cur.continue()}};return hecho(t)},
+      c.onsuccess=()=>{const cur=c.result;if(cur){t.objectStore("marcas").delete(cur.primaryKey);mcQuita(cur.primaryKey);cur.continue()}};return hecho(t)},
     async prueba(){try{await abre();return true}catch(e){return false}}
   };
 })();

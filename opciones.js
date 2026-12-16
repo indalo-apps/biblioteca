@@ -167,7 +167,7 @@ function abrirAjustes(){
     if(b.dataset.tema){PREF.tema=b.dataset.tema;guardaPref();aplicaTema();h.querySelectorAll("[data-tema]").forEach(x=>x.setAttribute("aria-pressed",x===b));return}
     if(b.dataset.fsapp){PREF.fsApp=b.dataset.fsapp;guardaPref();aplicaTema();h.querySelectorAll("[data-fsapp]").forEach(x=>x.setAttribute("aria-pressed",x===b));return}
     const x=b.dataset.x;
-    if(x&&x.startsWith("n-")){nubeAjustesAccion(x,h);return}
+    if(x&&x.startsWith("n-")){nubeAjustesAccion(x,h,b);return}
     if(x==="instalar"){cerrarHoja(true);abrirInstalar()}
     else if(x==="perdido")abrirCopiasAuto();
     else if(x==="apple"){if(typeof abrirImportarApple==="function")abrirImportarApple()}
@@ -189,7 +189,8 @@ async function datosCopia(){
     pos:m.pos,prog:m.prog,resumen:m.resumen,ultimo:m.ultimo,...(m.alta?{alta:m.alta}:{}),marcadores:m.marcadores||[],colecciones:m.colecciones||[],paraLeer:!!m.paraLeer,terminado:m.terminado||0,estT:m.estT||0,abierto:!!m.abierto,anadido:m.anadido||0,tiempo:m.tiempo||0,posD:m.posD||"",posN:m.posN||"",...ubicDe(m),ed:m.ed||null,cua:m.cua||null,...(m.tipo==="pdf"?{tipo:"pdf",nPag:m.nPag||0}:{}),...(m.fmt?{fmt:m.fmt}:{})}));
   return {app:"biblioteca",version:5,fecha:new Date().toISOString(),libros,marcas:await DB.todos("marcas"),borradas:store.get("bib.borradas",{}),quitados:store.get("bib.quitados",{}),fuera:store.get("bib.fuera",{}),
     colecciones:store.get("bib.colecciones",[]),colFuera:store.get("bib.col-fuera",{}),colAlta:store.get("bib.col-alta",{}),vistas:vistasTodas(),lectura:store.get("bib.lectura",{}),objetivo:store.get("bib.objetivo",null),ritmo:store.get("bib.ritmo",null),subrayado:PREF.lector.sub,
-    vocab:store.get("bib.vocab",[]),vocabBorr:store.get("bib.vocab-borr",{}),wiki:store.get("bib.wiki",[]),wikiBorr:store.get("bib.wiki-borr",{}),cita:store.get("bib.cita",null),letra:typeof letraParaCopia==="function"?letraParaCopia():null,copiaCarp:store.get("bib.copia-carp",0)};
+    vocab:store.get("bib.vocab",[]),vocabBorr:store.get("bib.vocab-borr",{}),wiki:store.get("bib.wiki",[]),wikiBorr:store.get("bib.wiki-borr",{}),cita:store.get("bib.cita",null),letra:typeof letraParaCopia==="function"?letraParaCopia():null,copiaCarp:store.get("bib.copia-carp",0),
+    disps:store.get("bib.disps",{}),dispsBorr:store.get("bib.disps-borr",{}),cuad:store.get("bib.cuad",[]),cuadBorr:store.get("bib.cuad-borr",{})};
 }
 async function exportarCopia(completa){
   const j=await datosCopia(),f=new Date().toISOString().slice(0,10);let ok=false;
@@ -261,6 +262,8 @@ async function fusionarDatos(j){
   if(typeof letraFusiona==="function")letraFusiona(j.letra);   // 2.21: la letra elegida
   if(typeof vocFusiona==="function")vocFusiona(j.vocab,j.vocabBorr);   // 2.21: vocabulario
   if(typeof wkFusiona==="function")wkFusiona(j.wiki,j.wikiBorr);   // 3.9: consultas de Wikipedia
+  if(typeof dispsFusiona==="function")dispsFusiona(j.disps,j.dispsBorr);   // 3.11: dispositivos conectados
+  if(typeof cdFusiona==="function")cdFusiona(j.cuad,j.cuadBorr);   // 3.11: cuadernos
   if(+j.copiaCarp>store.get("bib.copia-carp",0))store.set("bib.copia-carp",+j.copiaCarp);   // 2.26: «_subrayados» puesta al día en otro dispositivo
   if(j.quitados&&typeof j.quitados==="object")store.set("bib.quitados",Object.assign({},j.quitados,store.get("bib.quitados",{})));
   /* Libros de la copia que no están aquí (2.9): entran en la biblioteca como libros sin archivo, con su página, marcadores,

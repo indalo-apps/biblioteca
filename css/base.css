@@ -1,0 +1,71 @@
+/* Biblioteca · estilos: variables, colores claro y oscuro, letra, botones, iconos, campos, listas, colores de subrayado y avisos generales. © 2026 Carlos Moreno Otto. Todos los derechos reservados.
+   Desde la 3.11 los estilos van por componentes (antes, todo en app.css), en este orden: base, biblioteca, hojas, notas, inicio, ajustes, resumen, lector, pdf.
+   El orden importa: tests/estilos_iguales.py comprueba que se pinta igual que con la hoja única. */
+:root{--bg:#f6f4ef;--fg:#1b1b1d;--mut:#5b5b62;--card:#fff;--line:#d8d4c9;--ac:#7b2d26;--acf:#fff;--ac2:#f1e4e1;--foco:#1a5fd0;--ok:#1f6b3a;--mal:#a3231c;color-scheme:light}
+[data-t=oscuro]{--bg:#121214;--fg:#ececee;--mut:#a6a6ae;--card:#1d1d21;--line:#303036;--ac:#e58b82;--acf:#1b0b09;--ac2:#34211f;--foco:#7db1ff;--ok:#6fcf8c;--mal:#ff8c84;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{font-size:16px;-webkit-text-size-adjust:100%}
+html[data-fs=g]{font-size:18px}html[data-fs=xg]{font-size:20px}
+body{margin:0;background:var(--bg);color:var(--fg);font:1rem/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100dvh;overscroll-behavior:none}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+button,input,textarea,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--foco);outline-offset:2px}
+svg.ic{width:1.35em;height:1.35em;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.45em;min-height:44px;min-width:44px;padding:0 1em;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer;font-weight:600;line-height:1.1;text-align:center}
+.btn.primario{background:var(--ac);color:var(--acf);border-color:var(--ac)}
+.btn.icono{padding:0;width:44px}
+.btn.block{display:flex;width:100%}
+.btn:active{transform:scale(.98)}
+.btn[disabled]{opacity:.5}
+.btn.peligro{color:var(--mal);border-color:var(--mal)}
+
+#aviso-guardado{position:sticky;top:0;z-index:50;background:var(--mal);color:#fff;padding:.7em 1em;font-weight:600}
+#barra-act{position:fixed;left:0;right:0;top:0;z-index:99;background:var(--ac);color:var(--acf);padding:calc(env(safe-area-inset-top) + .5em) 1em .5em;text-align:center;font-weight:600}
+
+.hint{color:var(--mut);font-size:.9rem}
+.fila{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+.seg button{flex:1;min-height:44px;border:0;background:none;cursor:pointer;padding:0 .6em;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true],.seg button[aria-checked=true]{background:var(--ac);color:var(--acf);font-weight:700}
+textarea,input[type=text],input[type=password]{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:.6rem .8rem;resize:vertical;min-height:44px}
+textarea{line-height:1.4}
+label.lab{display:block;font-weight:600;margin:.8rem 0 .3rem}
+
+.colores{display:flex;justify-content:space-between;gap:.3rem}
+.col{flex:1 1 auto;min-width:44px;min-height:58px;border:2px solid transparent;border-radius:12px;background:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;padding:.2rem .2rem;font-size:.75rem;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
+.col i{display:flex;align-items:center;justify-content:center;width:30px;height:22px;border-radius:6px;position:relative;font-style:normal;font-size:.85rem;font-weight:800;color:#222;line-height:1}
+.col i b{font:inherit}.col[aria-checked=true] i b{visibility:hidden}
+.chip b{font:800 .62rem/1 system-ui,sans-serif;color:#222;display:flex;align-items:center;justify-content:center;height:100%}
+.col i.linea{background:transparent;border-bottom:4px solid var(--c-linea,#d9534f);border-radius:0;height:20px}
+.col i.goma{background:var(--card);border:2px dashed var(--mut)}
+.col[aria-checked=true]{border-color:var(--ac);background:var(--ac2)}
+.col[aria-checked=true] i:after{content:"✓";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:.9rem;font-style:normal;font-weight:800;color:#222}
+.col i.linea:after{color:var(--fg)!important;top:-3px}
+.lista-m{list-style:none;margin:0;padding:0}
+.lista-m li{border-bottom:1px solid var(--line)}
+.lista-m button.fila-m{display:flex;width:100%;gap:.7rem;text-align:left;background:none;border:0;padding:.7rem .2rem;min-height:48px;cursor:pointer;align-items:flex-start}
+.chip{display:inline-block;flex:none;width:14px;height:14px;border-radius:4px;margin-top:.3em}
+.chip.linea{background:none;border-bottom:3px solid var(--c-linea,#d9534f);border-radius:0;height:12px}
+.lista-m small{color:var(--mut);display:block}
+.lista-m .nivel1 button{padding-left:1.2rem}.lista-m .nivel2 button{padding-left:2.2rem}
+/* ===== 2.25: Literata dentro de la app (TypeTogether para Google, SIL OFL 1.1; letras/Literata-OFL.txt).
+   Solo letras latinas (castellano, inglés y lenguas de Europa occidental) para que pese poco: unos 200 KB las cuatro caras. ===== */
+@font-face{font-family:"Literata App";src:url("../letras/Literata-Regular.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Literata App";src:url("../letras/Literata-Italic.woff2") format("woff2");font-weight:400;font-style:italic;font-display:swap}
+@font-face{font-family:"Literata App";src:url("../letras/Literata-Bold.woff2") format("woff2");font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:"Literata App";src:url("../letras/Literata-BoldItalic.woff2") format("woff2");font-weight:700;font-style:italic;font-display:swap}
+
+/* pantallas vacías con icono de línea */
+.vacio .grande svg{width:3rem;height:3rem}
+/* colores: nada de azul suelto */
+:root{--nuevo:var(--ac);--nuevof:var(--acf)}
+[data-t=oscuro]{--nuevo:var(--ac);--nuevof:var(--acf)}
+/* Pestañas que no caben: se desvanecen por el lado que sigue (hay más si se desliza) */
+.chips.corta{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 2.6rem),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 2.6rem),transparent)}
+.chips.corta-i{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 2.6rem),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 2.6rem),transparent)}
+.chips.corta.corta-i{-webkit-mask-image:linear-gradient(to right,transparent,#000 2.6rem,#000 calc(100% - 2.6rem),transparent);mask-image:linear-gradient(to right,transparent,#000 2.6rem,#000 calc(100% - 2.6rem),transparent)}
+/* 3.10: iconos de línea en lugar de emojis, dentro del texto */
+html :is(.et,.nt-h,.nt-g h3,small,.hint,.aviso b,summary,.chips button,.seg-pers) svg.ic{width:1.05em;height:1.05em;vertical-align:-.17em;margin-right:.25em}
+.rep-fin .grande svg.ic{width:3rem;height:3rem;color:var(--ac);stroke-width:1.6}

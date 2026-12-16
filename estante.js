@@ -191,7 +191,7 @@ function pintaEstante(){
   const cmp=ORDEN.comparador(ord,FILTRO.orden2);
   const libros=LIBROS.filter(m=>pasaBase(m)&&pasaFiltro(m,FILTRO.f)&&(!q||plano(m.titulo+" "+(m.autor||"")).replace(/\s+/g," ").includes(q))).sort(cmp);
   pintaFiltroRes(libros.length);
-  if(v==="buscar"){pintaBuscarTodo(cont,FILTRO.q,libros,libros.map(m=>fichaLibro(m,datoLibro(ord,m))).join(""));return}
+  if(v==="buscar"){pintaBuscarTodo(cont,FILTRO.q,libros,l=>l.map(m=>fichaLibro(m,datoLibro(ord,m))).join(""));return}
   if(!libros.length){
     const vac={"para-leer":"Aún no hay libros en «Para leer». Añádelos desde el botón ··· de cada libro.",terminados:"Aún no has terminado ningún libro. Al llegar a la última página, el libro pasa aquí solo.",col:"Esta colección está vacía. Añade libros desde el botón ··· de cada libro o con «Elegir».",carp:"No hay libros en esta carpeta.",vg:"Ahora mismo ningún libro cumple el filtro de esta vista."}[v];
     cont.innerHTML=`<div class="vacio"><p>${q?`No hay ningún libro que coincida con «${esc(FILTRO.q)}».`:nf&&v!=="vg"&&LIBROS.some(pasaBase)?"Ningún libro cumple el filtro.":esc(vac||"No hay ningún libro.")}</p></div>`;return}

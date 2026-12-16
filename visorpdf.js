@@ -785,7 +785,8 @@ function vpHojaMarca(m,btn){
   const trozos=m.texto.split(/\s+/).filter(Boolean),pal=[...new Set(trozos.map(w=>w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu,"")).filter(w=>w.length>1))];
   const dic=trozos.length<=3&&pal.length?`<div class="dic fila">${pal.map(w=>`<a class="btn" href="${urlDic(w,meta.idioma)}" target="_blank" rel="noopener" data-w="${esc(w)}">${icono("dic")}«${esc(w)}» en el diccionario</a>`).join("")}</div><p class="hint">La palabra se guarda en Notas › Vocabulario para repasarla.</p>`:"";
   const extra=()=>{const x=vpTodas().find(y=>y.id===m.id)||m,todas=vpTodas();
-    const rels=(x.rel||[]).map(id=>todas.find(y=>y.id===id)).filter(Boolean).map(y=>({id:y.id,texto:y.texto,pag:y.cap+1}));
+    const rels=(x.rel||[]).map(id=>{const y=todas.find(z=>z.id===id);if(y)return {id:y.id,texto:y.texto,pag:y.cap+1};const o=typeof REL!=="undefined"&&REL.m.get(id);return o?relRef(o):null}).filter(Boolean);   // 3.11: también de otros libros
+    if(typeof relCarga==="function"){const f=(x.rel||[]).filter(id=>!todas.some(z=>z.id===id)&&!REL.m.has(id));if(f.length)relCarga(f).then(c=>{if(c){const e=document.querySelector("#sheet .nt-ed");if(e)e.innerHTML=extra()}})}
     const otras=todas.filter(y=>y.id!==x.id&&!(x.rel||[]).includes(y.id)).sort((a,b)=>a.cap-b.cap||a.ini-b.ini).slice(0,300).map(y=>({id:y.id,texto:y.texto,pag:y.cap+1}));
     return editorExtra(x,{sug:etqDe(todas),rels,otras})};
   const h=abrirHoja("Subrayado",`<blockquote class="vp-cita"><span class="nt-x${m.color==="linea"?" linea":""}" style="--c:${colorInfo(m.color).css}">${esc(corto(m.texto,600))}</span><small>Pág. ${i+1}</small></blockquote>
@@ -799,7 +800,7 @@ function vpHojaMarca(m,btn){
   const ctx={marca:id=>vpTodas().find(x=>x.id===id),
     cambia:async(ids,fn)=>{for(const id of ids){const x=vpTodas().find(y=>y.id===id);if(!x)continue;const l=(VP.marcas.get(x.cap)||[]).map(y=>y.id===id?fn({...y}):{...y});await vpGuardaPagina(x.cap,l);if(id===m.id)Object.assign(m,l.find(y=>y.id===id)||{})}},
     repinta:()=>{const e=h.querySelector(".nt-ed");if(e)e.innerHTML=extra()},
-    ir:async x=>{cerrarHoja(true);await vpVeMarca(x)},meta:()=>VP.m};
+    ir:async x=>{cerrarHoja(true);if(x.libro&&x.libro!==VP.id){ngIr(x);return}await vpVeMarca(x)},meta:()=>VP.m};
   h.addEventListener("keydown",e=>{teclaExtra(e,ctx)});h.addEventListener("change",e=>{cambioExtra(e,ctx)});
   h.addEventListener("click",async e=>{
     if(await clicExtra(e,ctx))return;

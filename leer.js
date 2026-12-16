@@ -369,7 +369,7 @@ function editarMarca(m){
   const h=abrirHoja("Subrayado",`<p class="cita-t" style="--c:${colorInfo(real.color).css};font-family:inherit">«${esc(real.texto)}»</p>
     <div class="colores" role="radiogroup" aria-label="Color del subrayado" style="margin:.6rem 0">${cols}</div>
     <label class="lab" for="nota-m">Nota (opcional)</label><textarea id="nota-m" rows="3" placeholder="Escribe aquí lo que quieras recordar…">${esc(real.nota||"")}</textarea>${dic}${traduceHTML(real.texto,L&&L.idioma)}${wikiHTML(real.texto,{libro:L.id,mid:real.id})}`,
-    `<div class="fila"><button class="btn" data-x="copiar">${icono("copiar")}Copiar cita</button><button class="btn" data-x="tarjeta">${icono("imagen")}Tarjeta</button><button class="btn peligro" data-x="borrar">${icono("papelera")}Borrar subrayado</button><button class="btn primario" data-cerrar="1" style="margin-left:auto">Listo</button></div>`,null,{clase:"h-sub"});   // 3.10: hoja ordenada
+    `<div class="fila"><button class="btn" data-x="copiar">${icono("copiar")}Copiar cita</button><button class="btn" data-x="tarjeta">${icono("imagen")}Tarjeta</button><button class="btn" data-x="cuaderno">${icono("cuaderno")}A un cuaderno</button><button class="btn peligro" data-x="borrar">${icono("papelera")}Borrar subrayado</button><button class="btn primario" data-cerrar="1" style="margin-left:auto">Listo</button></div>`,null,{clase:"h-sub"});   // 3.10: hoja ordenada
   const ta=h.querySelector("#nota-m");
   const guarda=async()=>{const lista=(MARC.get(cap)||[]).map(x=>({...x}));const x=lista.find(y=>y.id===real.id);if(!x)return;x.nota=ta.value.trim();await fijarMarcas(cap,lista);if(lector.cap===cap)lector.setMarcas(lista)};
   let t=null;ta.addEventListener("input",()=>{clearTimeout(t);t=setTimeout(guarda,500)});
@@ -384,6 +384,7 @@ function editarMarca(m){
     const x=e.target.closest("[data-x]");if(!x)return;
     if(x.dataset.x==="copiar"){copiarTexto(citaDe(real)).then(ok=>toast(ok?"Cita copiada":"No se ha podido copiar"))}   // 2.28: con su referencia
     if(x.dataset.x==="tarjeta")abrirTarjeta(datosTarjeta(real,L));
+    if(x.dataset.x==="cuaderno"&&typeof cdAnadirMarca==="function"){const r=(MARC.get(cap)||[]).find(y=>y.id===real.id)||real;cdAnadirMarca({...r,libro:L.id})}   // 3.11
     if(x.dataset.x==="borrar"){const lista=(MARC.get(cap)||[]).filter(y=>y.id!==real.id);const vieja=(MARC.get(cap)||[]).map(y=>({...y}));await fijarMarcas(cap,lista);if(lector.cap===cap)lector.setMarcas(lista);cerrarHoja(true);
       toast("Subrayado borrado",{label:"Deshacer",fn:()=>restaurar([{cap,vieja}])})}
   });

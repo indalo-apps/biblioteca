@@ -191,8 +191,8 @@ async function vocExportar(fmt){
 /* ---------- pestañas de Notas: Subrayados · Vocabulario ---------- */
 NG.pest=store.get("bib.ng-pest","res");
 function pestNotasHTML(){
-  const n=vocTodas().length,nw=typeof wkTodas==="function"?wkTodas().length:0;   // 3.9: y Wikipedia
-  return `<div class="seg pest-notas" role="group" aria-label="Qué ver en Notas"><button data-ngpest="res" aria-pressed="${NG.pest!=="voc"&&NG.pest!=="wiki"}">Subrayados</button><button data-ngpest="voc" aria-pressed="${NG.pest==="voc"}">Vocabulario${n?` <small>${n}</small>`:""}</button><button data-ngpest="wiki" aria-pressed="${NG.pest==="wiki"}">Wikipedia${nw?` <small>${nw}</small>`:""}</button></div>`;
+  const n=vocTodas().length,nw=typeof wkTodas==="function"?wkTodas().length:0;   // 3.9: y Wikipedia; 3.11: y Cuadernos
+  return `<div class="seg pest-notas" role="group" aria-label="Qué ver en Notas"><button data-ngpest="res" aria-pressed="${NG.pest!=="voc"&&NG.pest!=="wiki"&&NG.pest!=="cua"}">Subrayados</button><button data-ngpest="cua" aria-pressed="${NG.pest==="cua"}">Cuadernos${typeof cdTodos==="function"&&cdTodos().length?` <small>${cdTodos().length}</small>`:""}</button><button data-ngpest="voc" aria-pressed="${NG.pest==="voc"}">Vocabulario${n?` <small>${n}</small>`:""}</button><button data-ngpest="wiki" aria-pressed="${NG.pest==="wiki"}">Wikipedia${nw?` <small>${nw}</small>`:""}</button></div>`;
 }
 (()=>{
   const est=$("#estante"),activo=()=>FILTRO.vista==="notas";

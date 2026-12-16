@@ -1,0 +1,153 @@
+/* Biblioteca · estilos: hojas (ventanas), aviso de abajo, datos y ficha de cada libro, hoja del subrayado y estadísticas. © 2026 Carlos Moreno Otto. Todos los derechos reservados.
+   Desde la 3.11 los estilos van por componentes (antes, todo en app.css), en este orden: base, biblioteca, hojas, notas, inicio, ajustes, resumen, lector, pdf.
+   El orden importa: tests/estilos_iguales.py comprueba que se pinta igual que con la hoja única. */
+/* ---------- hojas ---------- */
+#sheet{position:fixed;inset:0;z-index:80}
+.sheet-bg{position:absolute;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);color:var(--fg);width:100%;max-width:640px;max-height:92dvh;overflow:auto;border-radius:20px 20px 0 0;padding:.6rem 1rem calc(1rem + env(safe-area-inset-bottom));position:relative;animation:sube .2s ease-out}
+@keyframes sube{from{transform:translateY(30px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.sheet{animation:none}}
+@media(min-width:700px){.sheet-bg{align-items:center}.sheet{border-radius:20px}}
+.sheet .grab{width:42px;height:5px;border-radius:3px;background:var(--line);margin:0 auto .5rem}
+.sheet h2{margin:.2rem 44px .6rem 0;font-size:1.25rem;font-family:"New York",Georgia,serif}
+.sheet h3{margin:1.1rem 0 .4rem;font-size:.82rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.xbtn{position:absolute;right:.6rem;top:.6rem;width:44px;height:44px;border-radius:22px;border:0;background:var(--card);cursor:pointer;font-size:1.1rem}
+.sheet p{margin:.5rem 0}
+.lista-b{display:flex;flex-direction:column;gap:.5rem}
+.about{display:flex;gap:.8rem;align-items:center}
+.about img{width:56px;height:56px;border-radius:13px}
+.steps-list{padding-left:0;list-style:none;counter-reset:s;margin:.6rem 0}
+.steps-list li{counter-increment:s;display:flex;gap:.7rem;margin:.6rem 0;align-items:flex-start}
+.steps-list li:before{content:counter(s);flex:none;width:1.6rem;height:1.6rem;border-radius:50%;background:var(--ac);color:var(--acf);font-weight:700;display:flex;align-items:center;justify-content:center;font-size:.85rem;margin-top:.1rem}
+.steps-list svg{width:1.2em;height:1.2em;vertical-align:-.2em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.kbd{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:0 .4em;background:var(--card);font-weight:600}
+.hintbox{background:var(--ac2);border-radius:12px;padding:.6rem .8rem}
+.toast{position:fixed;left:50%;bottom:calc(4.8rem + env(safe-area-inset-bottom));transform:translate(-50%,30px);background:#222;color:#fff;padding:.55rem .9rem;border-radius:14px;font-size:.92rem;white-space:nowrap;box-shadow:0 4px 18px rgba(0,0,0,.25);z-index:120;opacity:0;pointer-events:none;transition:.2s;max-width:min(92vw,28rem);text-align:center;display:flex;gap:.8rem;align-items:center}
+/* 2.15: en el lector, el aviso sale abajo (encima de la barra o del número de página), sin tapar el texto de arriba */
+.en-lector .toast{bottom:calc(env(safe-area-inset-bottom) + 2.4rem);transform:translate(-50%,30px)}
+#lector.chrome~.toast{bottom:calc(env(safe-area-inset-bottom) + 8.4rem)}
+#lector.marcando~.toast{bottom:calc(env(safe-area-inset-bottom) + 8.8rem)}
+[data-t=oscuro] .toast{background:#3a3a40;border:1px solid #55555c}
+.toast{max-width:min(92vw,34rem);width:max-content;white-space:normal;text-align:center}   /* 3.6: un aviso largo se parte en renglones y no se sale de la pantalla */
+.toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast.act{padding-right:.4rem;white-space:normal;width:max-content;text-align:left}   /* 3.2: un aviso largo con botón se parte en dos líneas y el botón no se sale de la pantalla */
+.toast-act{flex:none}
+.en-lector .toast.on{transform:translate(-50%,0)}
+.toast-act{background:none;border:0;color:#ffd54a;font-weight:700;min-height:44px;padding:0 .8rem;cursor:pointer}
+/* 2.32: cuadraditos de color dentro del aviso de subrayado */
+.toast.con-col{white-space:normal;flex-wrap:wrap;justify-content:center;gap:0 .5rem;max-width:min(94vw,36rem)}
+.toast-cols{display:flex}
+.toast-col{background:none;border:0;padding:0;min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:10px}
+.toast-col i{display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:7px;position:relative;font-style:normal;font-size:.8rem;font-weight:800;color:#222;line-height:1}
+.toast-col i b{font:inherit}
+.toast-col i.linea{background:transparent;border-bottom:4px solid var(--c-linea,#d9534f);border-radius:0;height:22px}
+.toast-col[aria-checked=true] i{box-shadow:0 0 0 2px #222,0 0 0 4px #fff}
+.toast-col[aria-checked=true] i.linea{box-shadow:none;outline:2px solid #fff;outline-offset:3px}
+.toast-col[aria-checked=true] i b{visibility:hidden}
+.toast-col[aria-checked=true] i:after{content:"✓";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:.95rem;font-weight:800;color:#222}
+.toast-col[aria-checked=true] i.linea:after{color:#fff}
+.toast-col:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+[data-t=oscuro] .toast-col[aria-checked=true] i{box-shadow:0 0 0 2px #3a3a40,0 0 0 4px #fff}
+@media(max-width:599px){.toast.con-col{width:min(94vw,19rem);justify-content:space-between;padding:.2rem .4rem .3rem 1rem}.toast.con-col .toast-cols{order:3;flex-basis:100%;justify-content:space-between;margin-left:-.6rem}}
+.nov h3{text-transform:none;letter-spacing:0;font-size:1rem;color:var(--fg)}
+.nov ul{margin:.2rem 0 .6rem;padding-left:1.2rem}
+/* hojas: nota al pie, búsqueda, colecciones */
+.nota-t{font-family:"New York",Georgia,serif;font-size:1.05rem;line-height:1.5;max-height:50dvh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:.7rem .9rem}
+.busca-f{display:flex;gap:.5rem}
+.busca-f input{flex:1;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:.5rem .8rem}
+.lista-m mark{background:rgba(255,150,40,.45);color:inherit;border-bottom:2px dotted currentColor}
+.lista-m .acc{display:flex;align-items:center}
+.lista-m .acc .fila-m{flex:1}
+.dic{margin-top:.6rem}
+/* 2.16 · dónde está el archivo */
+.ubic{margin:.2rem 0 .8rem;padding:.6rem .8rem;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.ubic-t{margin:0;line-height:1.45}
+.ubic-ed summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--ac);font-weight:600}
+.ubic-ed textarea{width:100%;margin-bottom:.4rem}
+
+/* 2.20: datos del libro */
+.ed-por{display:flex;gap:1rem;align-items:center;margin-bottom:.4rem}
+.ed-img{width:84px;aspect-ratio:2/3;flex:none;border-radius:4px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.ed-img img{width:100%;height:100%;object-fit:cover;display:block}
+.ed-img .falsa{height:100%;font-size:.6rem}
+.ed-pb{display:flex;flex-direction:column;gap:.4rem;align-items:flex-start}
+.ed-pb .btn{min-height:44px}
+.sheet input[type=text][id^=ed-]{display:block;width:100%;min-height:44px;padding:0 .7rem;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg);font:inherit}
+.ed-2{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.ed-h{margin:1.2rem 0 .2rem;font-size:1rem}
+.ed-r img,.ed-sin{width:40px;height:60px;object-fit:cover;flex:none;border-radius:3px;background:var(--line)}
+#ed-isbn{flex:1}
+
+/* hoja de cada libro */
+.acc4{display:grid;grid-template-columns:repeat(4,1fr);gap:.4rem}
+.acc4 .btn{flex-direction:column;gap:2px;min-height:60px;padding:.3rem .2rem;font-size:.78rem;line-height:1.15;text-align:center}
+.acc4 .btn svg.ic{width:1.35em;height:1.35em}
+.acc4 .btn small{font-size:.72rem;color:var(--mut);font-weight:700}
+.acc4 .btn[aria-pressed=true]{border-color:var(--ac);color:var(--ac);font-weight:800}
+.quitar-d>summary{list-style:none;cursor:pointer}.quitar-d>summary::-webkit-details-marker{display:none}
+.quitar-d[open]>summary{margin-bottom:.4rem}.quitar-d>.btn{margin-top:.4rem}
+/* ---------- 2.28: notas del libro, valoración, ficha de cierre y forma de citar ---------- */
+.cua{display:flex;flex-direction:column;gap:.2rem}
+.cua .lab{display:block;font-weight:600;margin:.8rem 0 .3rem}
+.cua-v{display:grid;grid-template-columns:repeat(5,1fr);gap:.4rem;max-width:22rem}
+.cua-v .btn{flex-direction:column;gap:0;min-height:56px;padding:.2rem;line-height:1.1}
+.cua-v .cua-e{font-size:1.5rem}
+.cua-v .cua-n{font-size:.78rem;color:var(--mut)}
+.cua-v .btn[aria-checked=true]{border-width:2px;border-color:var(--ac);font-weight:700}
+.cua-v .btn[aria-checked=true] .cua-n{color:inherit}
+.cua input[type=date]{min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:.4rem .8rem;max-width:100%}
+.cua #cua-n{min-height:8rem}
+.cita-ej{white-space:pre-wrap;font:inherit;font-size:.9rem;border:1px solid var(--line);border-left-width:4px;border-radius:10px;padding:.6rem .8rem;margin:.3rem 0 0;background:var(--card)}
+.doc .rd-fi{margin:0 0 1em}
+@media print{#imprimir .rd-fi{margin:0 0 10pt;font-size:12pt}}
+
+/* 3.6: traducir la frase */
+.trad{margin-top:.6rem}.trad-r:empty{display:none}.trad-r{margin-top:.4rem}
+.trad-t{margin:.2rem 0 .5rem;padding:.5rem .7rem;border-left:3px solid var(--ac);background:color-mix(in srgb,var(--fg) 6%,transparent);border-radius:0 8px 8px 0}
+#vp-mapa i{height:100%}
+/* 3.8: Wikipedia en la hoja del subrayado */
+.wiki{margin-top:.6rem}.wiki-r:empty{display:none}.wiki-r{margin-top:.4rem}
+.wiki .btn [data-i],.wiki .btn .ic{width:18px;height:18px}
+.wiki-t{margin:.2rem 0 .5rem;padding:.5rem .7rem;border-left:3px solid var(--fg);background:color-mix(in srgb,var(--fg) 6%,transparent);border-radius:0 8px 8px 0;display:flex;gap:.7rem;align-items:flex-start}
+.wiki-t img{width:56px;height:56px;object-fit:cover;border-radius:6px;flex:none}
+.wiki-t p{margin:.25rem 0 0;line-height:1.4}
+/* 3.8: Estadísticas */
+.est-anio{justify-content:center;gap:1rem;margin:.2rem 0 .8rem}
+.est-anio h3{margin:0;font-size:1.5rem;font-variant-numeric:tabular-nums;min-width:4ch;text-align:center}
+.est-ks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin-bottom:.6rem}
+@media (min-width:700px){.est-ks{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.est-k{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:.7rem .8rem;display:flex;flex-direction:column;min-width:0}
+.est-k b{font-size:1.55rem;line-height:1.1;font-variant-numeric:tabular-nums}
+.est-k span{color:var(--fg);font-size:.9rem}
+.est-k small{color:var(--mut);font-size:.8rem;margin-top:.15rem}
+.est-h{font-size:1.05rem;margin:1.3rem 0 .5rem}
+.est-bar{display:block;width:100%;height:auto;max-width:560px}
+.est-bar rect{fill:var(--ac)}.est-bar rect.cero{fill:var(--line)}
+.est-bar text{font:600 10px system-ui,sans-serif;fill:var(--fg);text-anchor:middle}
+.est-bar text.m{font-weight:500;fill:var(--mut)}
+.est-cal{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:.2rem}
+.est-cal svg{display:block;min-width:620px;width:100%;max-width:900px;height:auto}
+.est-cal circle{fill:var(--fg)}.est-cal circle.nada{fill:var(--line)}
+.est-cal text{font:500 9px system-ui,sans-serif;fill:var(--mut)}
+.est-ley{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;color:var(--mut);font-size:.8rem;margin:.3rem 0 0}
+.est-ley svg{width:16px;height:16px}.est-ley circle{fill:var(--fg)}
+.est-ley-t{flex-basis:100%}
+.est-libros{list-style:none;margin:.6rem 0 0;padding:0}
+.est-libros .fila-m{display:flex;align-items:center;gap:.8rem;width:100%;text-align:left;min-height:44px}
+.est-libros img,.est-libros i{width:36px;aspect-ratio:2/3;object-fit:cover;border-radius:3px;flex:none;display:block}
+.est-libros span{display:flex;flex-direction:column;min-width:0}.est-libros small{color:var(--mut)}
+.est-top{margin:0;padding-left:1.4rem}
+.est-top li{display:flex;justify-content:space-between;gap:1rem;padding:.35rem 0;border-bottom:1px solid var(--line)}
+.est-top li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.est-top li b{flex:none;font-weight:600;font-variant-numeric:tabular-nums}
+.est-top li{display:list-item}.est-top li>span,.est-top li>b{display:inline}.est-top li>b{float:right;margin-left:1rem}
+#est-cv{display:block;width:auto;max-width:100%;max-height:52dvh;margin:.2rem auto .6rem;border:1px solid var(--line);border-radius:10px}
+.ini-est{margin:0 0 .4rem;justify-content:center}
+.ini-est [data-i],.ini-est .ic{width:20px;height:20px}
+.lib-p .falsa:has(+ .lib-pdf){padding-top:22%}
+/* 3.10: hoja del subrayado ordenada: consultas en rejilla del mismo ancho y, abajo, Copiar y Tarjeta a la par y Borrar aparte */
+.h-sub :is(.dic,.trad>.fila,.wiki>.fila,.wiki-r .fila){display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.5rem}
+.h-sub :is(.dic,.trad,.wiki) .btn{width:100%;justify-content:flex-start;text-align:left}
+.h-sub .sheet-pie .fila,.h-sub>.fila:last-child{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.h-sub .sheet-pie .btn,.h-sub>.fila:last-child .btn{width:100%;margin-left:0!important}
+.h-sub .sheet-pie .peligro{grid-column:1/-1}

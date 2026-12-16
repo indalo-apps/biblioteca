@@ -1,0 +1,227 @@
+/* Biblioteca · estilos: barra lateral, estantería, ordenar, organizar, autores y Buscar. © 2026 Carlos Moreno Otto. Todos los derechos reservados.
+   Desde la 3.11 los estilos van por componentes (antes, todo en app.css), en este orden: base, biblioteca, hojas, notas, inicio, ajustes, resumen, lector, pdf.
+   El orden importa: tests/estilos_iguales.py comprueba que se pinta igual que con la hoja única. */
+/* ---------- biblioteca (como Libros: barra lateral en pantallas anchas, pestañas abajo en el móvil) ---------- */
+/* 2.15: barra lateral con los colores de la app (crema y burdeos) */
+:root{--side:#efebe2;--sel:var(--ac);--self:var(--acf);--nuevo:#1d2a5c;--nuevof:#fff}
+[data-t=oscuro]{--side:#18181b;--sel:var(--ac);--self:var(--acf);--nuevo:#b9c6ff;--nuevof:#0b1440}
+#biblio{display:flex;min-height:100dvh;outline:0}
+#lateral{display:none}
+#vista{flex:1;min-width:0;padding:env(safe-area-inset-top) max(1rem,env(safe-area-inset-right)) calc(5.6rem + env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left))}
+.cab{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:1rem 0 .7rem;flex-wrap:wrap}
+.cab h1{margin:0;font:700 2.1rem/1.1 "New York",ui-serif,Georgia,serif;letter-spacing:-.01em;min-width:0;overflow-wrap:anywhere}
+.cab-b{display:flex;gap:.5rem;align-items:center}
+.btn.redondo{border-radius:22px;font-size:1.15rem;letter-spacing:.05em}
+#pestanas{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;justify-content:space-around;background:color-mix(in srgb,var(--bg) 90%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--line);padding:3px max(.5rem,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 3px) max(.5rem,env(safe-area-inset-left))}
+#pestanas button{flex:1;max-width:9rem;display:flex;flex-direction:column;align-items:center;gap:1px;min-height:52px;border:0;background:none;color:var(--mut);font-size:.72rem;font-weight:600;cursor:pointer;justify-content:center}
+#pestanas svg.ic{width:1.5em;height:1.5em;padding:2px 12px;box-sizing:content-box;border-radius:14px}
+#pestanas button.on{color:var(--fg);font-weight:800}
+#pestanas button.on svg.ic{background:var(--ac2);color:var(--ac)}
+@media(min-width:900px){
+  #pestanas{display:none}
+  #lateral{display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100dvh;overflow:auto;width:260px;flex:none;padding:calc(env(safe-area-inset-top) + 18px) 12px 18px calc(12px + env(safe-area-inset-left));background:var(--side);border-right:1px solid var(--line)}
+  #vista{padding:1.2rem 2.4rem 3rem}
+  .cab h1{font-size:2.7rem}
+  #b-cols{display:none!important}
+  .toast{bottom:1.2rem}
+}
+.lat-i{display:flex;align-items:center;gap:.7rem;min-height:44px;padding:0 .75rem;border:0;border-radius:10px;background:none;cursor:pointer;text-align:left;font-size:1rem;font-weight:500;color:var(--fg);width:100%}
+.lat-i svg.ic{color:var(--mut)}
+.lat-i:hover{background:color-mix(in srgb,var(--fg) 7%,transparent)}
+.lat-i.on{background:var(--sel);color:var(--self);font-weight:700}
+.lat-i.on svg.ic{color:var(--self)}
+.lat-i span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lat-h{font-size:.95rem;font-weight:800;margin:1.2rem .75rem .35rem;color:var(--fg)}
+.lat-nueva{color:var(--mut)}
+#aviso-inst .inst{display:flex;gap:.7rem;align-items:center;background:#fff3c4;color:#3a2e00;border:1px solid #e3cf7a;border-radius:14px;padding:.7rem;margin:.4rem 0 .8rem}
+#aviso-inst .inst img{width:44px;height:44px;border-radius:10px}
+#aviso-inst .inst div{flex:1;font-size:.92rem;line-height:1.3}
+#aviso-inst .inst .btn{background:#3a2e00;color:#fff3c4;border-color:#3a2e00;min-height:44px}
+#aviso-inst .inst .x{background:none;border:0;width:44px;height:44px;font-size:1.6rem;color:#3a2e00;cursor:pointer}
+.vacio{grid-column:1/-1;text-align:center;padding:3rem 1rem;color:var(--mut)}
+.vacio h2{color:var(--fg);font-family:"New York",Georgia,serif;margin:.4rem 0}
+.vacio .grande{font-size:3rem}
+.vacio ol{text-align:left;max-width:30rem;margin:1rem auto;padding-left:1.4rem;line-height:1.5}
+/* estantería: portadas con su forma, alineadas abajo y con sombra */
+#estante{--mn:140px;display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--mn),1fr));gap:1.5rem 1.1rem;align-items:end;padding-top:.4rem}
+@media(min-width:900px){#estante{gap:2.2rem 1.6rem}}
+@media(min-width:1200px){#estante{--mn:168px;gap:2.4rem 2rem}}
+#estante[data-tam=s]{--mn:104px}#estante[data-tam=g]{--mn:176px}
+@media(min-width:1200px){#estante[data-tam=s]{--mn:128px}#estante[data-tam=g]{--mn:208px}}
+.lib{display:flex;flex-direction:column;min-width:0}
+.lib-p{border:0;padding:0;background:none;cursor:pointer;display:flex;align-items:flex-end;justify-content:center;width:100%;aspect-ratio:3/4.4;border-radius:4px}
+.lib-p img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;border-radius:2px 4px 4px 2px;box-shadow:0 1px 2px rgba(0,0,0,.2),0 8px 18px rgba(0,0,0,.2)}
+.lib-p .falsa{aspect-ratio:2/3;height:100%;max-width:100%;border-radius:2px 4px 4px 2px;box-shadow:0 1px 2px rgba(0,0,0,.2),0 8px 18px rgba(0,0,0,.2)}
+.falsa{width:auto;display:flex;flex-direction:column;justify-content:space-between;padding:12% 10%;color:#fff;text-align:left;font-family:"New York",Georgia,serif}
+.falsa b{font-size:1.05rem;line-height:1.15;overflow:hidden;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical}
+.falsa span{font-size:.78rem;opacity:.9}
+.falsa span[data-a]::after{content:attr(data-a)}
+.lib-t{display:none}
+.lib-i{display:flex;align-items:center;gap:.4rem;margin-top:.45rem;min-height:30px}
+.lib-e{font-size:.8rem;color:var(--mut);font-weight:600;white-space:nowrap}
+.n-sub{font-size:.78rem;color:var(--mut);font-weight:600;margin-right:auto;display:inline-flex;align-items:center;gap:.25em;cursor:default}
+.n-sub svg.ic{width:1.25em;height:1.25em;stroke-width:1.8}
+.nuevo{display:inline-block;background:var(--nuevo);color:var(--nuevof);font-size:.68rem;font-weight:800;letter-spacing:.05em;padding:.2em .65em;border-radius:20px}
+.btn.mas{flex:none;min-height:44px;min-width:44px;margin:-8px -10px -8px auto;border:0;background:none;font-size:1.15rem;letter-spacing:.06em;color:var(--mut);padding:0}
+#estante.lista{grid-template-columns:1fr;gap:0}
+#estante.lista .lib{flex-direction:row;align-items:center;gap:.9rem;padding:.6rem 0;border-bottom:1px solid var(--line)}
+#estante.lista .lib-p{width:52px;flex:none;aspect-ratio:2/3}
+#estante.lista .lib-t{display:block;flex:1;min-width:0}
+#estante.lista .lib-t b{display:block;font-size:.98rem;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#estante.lista .lib-t small{display:block;color:var(--mut);font-size:.85rem}
+#estante.lista .lib-i{margin:0;flex:none}
+/* dato del orden elegido (2.6): en la cuadrícula, bajo la portada; en la lista, bajo el autor */
+.lib-od{color:var(--mut);font-size:.8rem;line-height:1.25;margin-top:-.15rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#estante.lista .lib-od{display:none}
+#estante.lista .lib-t small.lib-o{font-size:.8rem;margin-top:.1rem}
+#estante:not(.lista) .lib-o{display:none}
+/* 3.8: «Con títulos»: título (dos renglones como mucho) y autor bajo cada portada */
+#estante.titulos .lib-t{display:block;min-width:0;margin-top:.5rem}
+#estante.titulos .lib-t b{font-size:.9rem;line-height:1.22;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#estante.titulos .lib-t small{display:block;color:var(--mut);font-size:.8rem;line-height:1.25;margin-top:.1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#estante.titulos .lib-i{margin-top:.15rem}
+/* «Ordenar y ver»: lista de órdenes por grupos, con ✓ en el elegido (no solo color) */
+.ord-g{display:flex;flex-direction:column;margin:.2rem 0 .7rem;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+.ord-g .hint{padding:.45rem .8rem .2rem;font-size:.8rem;text-transform:uppercase;letter-spacing:.04em}
+.ord-b{display:flex;align-items:center;gap:.55rem;min-height:44px;padding:0 .8rem;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.ord-b .ord-v{width:1.1em;flex:none;font-weight:700;color:var(--ac);visibility:hidden}
+.ord-b[aria-pressed=true]{font-weight:700}
+.ord-b[aria-pressed=true] .ord-v{visibility:visible}
+.ord-b:focus-visible{outline:3px solid var(--ac);outline-offset:-3px}
+#estante.lista .n-sub{margin-right:0}
+.barra-p{height:4px;background:var(--line);border-radius:2px;margin-top:.35rem;overflow:hidden}
+.barra-p i{display:block;height:100%;background:var(--ac)}
+/* biblioteca: buscar, ordenar y colecciones */
+#herr{display:flex;gap:.5rem;margin:.2rem 0 1rem}
+#herr input{flex:1;min-width:0;min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:.4rem .9rem;font-size:1.05rem}
+.chips{display:flex;gap:.4rem;overflow-x:auto;padding:.1rem 0 .5rem;scrollbar-width:none}
+.chips button{flex:none;min-height:44px;border:1px solid var(--line);border-radius:22px;background:var(--card);padding:0 1em;cursor:pointer;font-weight:600}
+.chips button[aria-pressed=true]{background:var(--ac);color:var(--acf);border-color:var(--ac)}
+.chips button[aria-pressed=true]:before{content:"✓ "}
+.aviso{display:flex;gap:.7rem;align-items:center;background:var(--ac2);border:1px solid var(--line);border-radius:14px;padding:.6rem .7rem;margin:.4rem 0 .8rem}
+.aviso div{flex:1;font-size:.92rem;line-height:1.3}
+.aviso .x{background:none;border:0;width:44px;height:44px;font-size:1.6rem;color:inherit;cursor:pointer;flex:none}
+.col-l label{display:flex;align-items:center;gap:.6rem;min-height:44px;font-weight:600}
+.col-l input[type=checkbox]{width:24px;height:24px;accent-color:var(--ac)}
+/* 2.9 · Libros sin archivo en este dispositivo: portada en gris con una nube */
+.lib-p{position:relative}
+.lib-p.sin-arch img{filter:grayscale(1);opacity:.5}
+.nube-b{position:absolute;right:6px;bottom:6px;min-width:28px;height:28px;padding:0 6px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--fg);border:1.5px solid var(--fg);font-size:15px;line-height:1;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+#aviso-arch .aviso label.btn{flex:none}
+#estante.lista .nube-b{min-width:20px;height:20px;font-size:11px;right:1px;bottom:1px;padding:0 3px;border-width:1px}
+.lib-p.sin-arch .falsa{filter:none;opacity:1;background:#5c5c5c!important}
+
+/* 2.18 · organizar: colecciones dentro de colecciones, carpeta Libros, filtros, vistas y elegir varios */
+.lat-i{padding-left:calc(.75rem + var(--niv,0)*1.1rem)}
+.col-l label{padding-left:calc(var(--niv,0)*1.5rem)}
+.col-l label small{color:var(--mut);font-weight:500}
+#b-filtro{position:relative}
+#b-filtro.act{border:2px solid var(--fg)}
+#b-filtro .cnt{position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--fg);color:var(--bg);font-size:.75rem;font-weight:800;display:grid;place-items:center;line-height:1}
+#b-filtro .cnt:empty{display:none}
+.chips button svg.ic{width:1.05em;height:1.05em;vertical-align:-.16em;margin-right:.3em}
+.chips.envuelve{flex-wrap:wrap;overflow:visible;padding-bottom:.2rem}
+.filtro-res{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .5rem;padding:.4rem .4rem .4rem .8rem;margin:0 0 .8rem;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.filtro-res span{flex:1 1 14rem}
+.filtro-res .btn{font-size:.9rem;padding:0 .8em}
+.migas{display:flex;align-items:center;flex-wrap:wrap;gap:.15rem .35rem;margin:0 0 .7rem;color:var(--mut);font-size:.95rem}
+.migas .mig{border:0;background:none;padding:0 .35em;min-width:0;color:var(--fg);text-decoration:underline;text-underline-offset:3px;font-weight:600}
+.mig-c{display:inline-flex;align-items:center;gap:.3em}.mig-c svg.ic{width:1.1em;height:1.1em}
+.mig-a{font-weight:800;color:var(--fg)}
+.subs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:.5rem;margin:0 0 1.2rem}
+.sub-b{display:flex;align-items:center;gap:.7rem;min-height:56px;padding:.45rem .8rem;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);text-align:left;cursor:pointer;font:inherit}
+.sub-b svg.ic{width:1.4em;height:1.4em;color:var(--mut);flex:none}
+.sub-t{flex:1;min-width:0;display:flex;flex-direction:column}.sub-t b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sub-t small{color:var(--mut);font-size:.85rem}
+.sub-f{color:var(--mut);font-size:1.3rem}
+.sub-b:focus-visible,.mig:focus-visible{outline:3px solid var(--foco);outline-offset:2px}
+.casilla{display:flex;align-items:center;gap:.6rem;min-height:44px;margin-top:.7rem;font-weight:600}
+.casilla input{width:24px;height:24px;accent-color:var(--ac);flex:none}
+.sheet select{display:block;width:100%;min-height:44px;padding:0 .7rem;border:1px solid var(--line);border-radius:10px;background:var(--card);accent-color:var(--ac)}
+.fila-b{display:flex;gap:.5rem;margin-top:8px}.fila-b .btn{flex:1}
+/* elegir varios */
+.lib-p{position:relative}
+.chk{position:absolute;right:6px;bottom:6px;width:30px;height:30px;border-radius:50%;border:2.5px solid #fff;background:rgba(0,0,0,.35);color:transparent;display:grid;place-items:center;font-weight:900;font-size:1rem;box-shadow:0 1px 4px rgba(0,0,0,.45)}
+.elegido .chk{background:#1b1b1d;color:#fff}
+.elegido .lib-p{outline:3px solid var(--fg);outline-offset:3px}
+#estante.lista .chk{width:22px;height:22px;right:-6px;bottom:-6px;font-size:.75rem;border-width:2px}
+#barra-sel{position:fixed;left:0;right:0;bottom:0;z-index:12;display:flex;flex-direction:column;gap:.4rem;background:color-mix(in srgb,var(--bg) 94%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--line);padding:.5rem max(.75rem,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + .5rem) max(.75rem,env(safe-area-inset-left))}
+#barra-sel[hidden]{display:none}
+.sel-a{display:flex;align-items:center;gap:.5rem}
+#sel-n{flex:1;font-weight:700}
+.sel-b{display:grid;grid-template-columns:repeat(4,1fr);gap:.4rem}
+.sel-b .btn{flex-direction:column;gap:2px;min-height:54px;padding:.2rem .3rem;font-size:.78rem}
+.sel-b svg.ic{width:1.35em;height:1.35em}
+.eligiendo #pestanas{display:none}
+.eligiendo #vista{padding-bottom:10rem}
+@media(min-width:900px){
+  #barra-sel{left:260px;flex-direction:row;align-items:center;justify-content:center;gap:1rem;padding-top:.6rem;padding-bottom:.6rem}
+  .sel-a{order:2}.sel-b{display:flex}.sel-b .btn{flex-direction:row;font-size:.9rem;min-height:44px;padding:0 .9em}
+  #sel-n{flex:none;min-width:10rem;text-align:right}
+}
+@media(prefers-reduced-motion:no-preference){.chk{transition:background .12s}}
+.cab-b .btn{white-space:nowrap}
+.eligiendo .toast{bottom:calc(9rem + env(safe-area-inset-bottom))}
+@media(min-width:900px){.eligiendo .toast{bottom:5.5rem}}
+@media(max-width:520px){
+  #b-anadir{width:44px;padding:0;border-radius:50%}
+  #b-anadir span:not([data-i]){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+}
+
+/* 2.19: autores, series y buscar en todo */
+.idx{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.5rem}
+.idx-l{grid-column:1/-1;font-size:1rem;font-weight:800;margin:.8rem .2rem 0;color:var(--fg)}
+.idx-l:first-child{margin-top:0}
+#estante.buscar{align-items:start}
+.bt-h{grid-column:1/-1;font-size:1.1rem;font-weight:800;margin:1rem 0 -.6rem;color:var(--fg)}
+.bt-h:first-child{margin-top:0}
+.bt-c{font-size:.85rem;font-weight:700;color:var(--mut)}
+.bt-n{grid-column:1/-1;color:var(--mut);margin:0}
+.bt-l,#bt-texto{grid-column:1/-1}
+#bt-texto .bt-est{margin-bottom:.6rem}
+.bt-libro{margin:0 0 1.1rem}
+.bt-lt{display:flex;align-items:baseline;gap:.6rem;flex-wrap:wrap;padding:.3rem 0;border-bottom:1px solid var(--line)}
+.bt-lt b{font-size:1rem}.bt-lt small{color:var(--mut)}
+.bt-ver{margin-top:.5rem;min-height:44px}
+.bq-t small{margin-top:.2rem}
+
+/* cabecera en el móvil: una sola fila */
+@media(max-width:620px){
+  .cab{flex-wrap:nowrap;padding-top:.8rem}
+  .cab h1{font-size:1.75rem}
+  .cab-b{flex:none;gap:.4rem}
+  #b-elegir{display:none}
+}
+/* Elegir: la barra cabe también en el iPad vertical */
+@media(min-width:900px){
+  #barra-sel{gap:.6rem;flex-wrap:wrap}
+  #barra-sel>div{max-width:100%}
+  .sel-b{gap:.35rem}
+  .sel-b .btn{white-space:nowrap;font-size:.85rem;padding:0 .7em}
+  #sel-n{min-width:0;white-space:nowrap}
+}
+/* Ordenar y ver: los criterios en dos columnas */
+.ord-g{display:grid;grid-template-columns:1fr 1fr;column-gap:.4rem}
+.ord-g>.hint{grid-column:1/-1}
+.mv-elegir{margin-bottom:.9rem}
+/* portadas más suaves en oscuro */
+[data-t=oscuro] .lib-p img,[data-t=oscuro] .lib-p .falsa{filter:brightness(.88)}
+
+/* «Nuevo»: discreto (un punto y la palabra), sin competir con el título */
+.nuevo{display:inline-flex;align-items:center;gap:.35em;background:none!important;color:var(--ac)!important;font-size:.76rem;font-weight:700;letter-spacing:0;padding:0;border-radius:0}
+.nuevo::before{content:"";width:.5em;height:.5em;border-radius:50%;background:currentColor;flex:none}
+/* 3.8: portada de título y autor un poco más de libro: lomo a la izquierda y un filete fino por dentro */
+.falsa{position:relative;background-image:linear-gradient(90deg,rgba(0,0,0,.22) 0 5%,rgba(255,255,255,.08) 5% 6%,transparent 6%)!important;background-blend-mode:normal}
+.falsa:before{content:"";position:absolute;inset:6% 7% 6% 11%;border:1px solid rgba(255,255,255,.35);border-radius:2px;pointer-events:none}
+.falsa b,.falsa span{position:relative;padding-left:6%}
+/* ---------- 3.11: buscar en todo por grupos, estado de la sincronización y cuadernos ---------- */
+.bt-d{grid-column:1/-1;border-bottom:1px solid var(--line);padding-bottom:.4rem}
+.bt-d>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:.5rem;min-height:48px;border-radius:10px}
+.bt-d>summary::-webkit-details-marker{display:none}
+.bt-d>summary::before{content:"";width:.55rem;height:.55rem;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(-45deg);transition:transform .15s;flex:none;margin:0 .2rem}
+.bt-d[open]>summary::before{transform:rotate(45deg)}
+.bt-d .bt-h{margin:0}
+.bt-cu{padding:.2rem 0 .6rem}
+.bt-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--mn),1fr));gap:1.5rem 1.1rem;align-items:end}
+#estante.lista .bt-g{grid-template-columns:1fr;gap:0}
+.bt-mas{margin-top:.6rem}
+@media (prefers-reduced-motion:reduce){.bt-d>summary::before{transition:none}}
