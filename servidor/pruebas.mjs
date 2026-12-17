@@ -34,6 +34,12 @@ r=await fetch(B+"/libro/0123456789abcdef01234567",{headers:H(tk)});ok(r.status==
 r=await fetch(B+"/libro/0123456789abcdef01234567",{method:"DELETE",headers:H(tk)});ok(r.status===200,"borra el libro");
 
 r=await fetch(B+"/info",{headers:H(tk)});j=await r.json();ok(j.libros.length===0,"ni en la lista");
+// 3.14: traer artículos: solo con la clave y solo páginas web públicas
+r=await fetch(B+"/articulo?u="+encodeURIComponent("https://ejemplo.org/"),{headers:{Origin:"http://localhost:8123"}});ok(r.status===401,"artículo sin clave: 401");
+r=await fetch(B+"/articulo?u="+encodeURIComponent("http://localhost/x"),{headers:H(tk)});ok(r.status===400,"artículo de una dirección local: 400");
+r=await fetch(B+"/articulo?u="+encodeURIComponent("http://192.168.1.10/"),{headers:H(tk)});ok(r.status===400,"artículo de una red privada: 400");
+r=await fetch(B+"/articulo?u=ftp%3A%2F%2Fejemplo.org",{headers:H(tk)});ok(r.status===400,"artículo que no es http(s): 400");
+r=await fetch(B+"/articulo?u=hola",{headers:H(tk)});ok(r.status===400,"dirección no válida: 400");
 r=await fetch(B+"/info",{method:"OPTIONS",headers:{Origin:"https://indalo-apps.github.io","Access-Control-Request-Method":"GET"}});ok(r.status===204&&/X-Nueva/.test(r.headers.get("access-control-allow-headers")),"preflight");
 // 2.22: límite de intentos por IP y cambio de clave
 {const ipA={"CF-Connecting-IP":"203.0.113.7"},ipB={"CF-Connecting-IP":"203.0.113.8"};

@@ -267,7 +267,7 @@ function menuVista(btn){
   const ops2=()=>`<option value="">Nada más</option>`+grupos.map(gr=>`<optgroup label="${esc(gr)}">${ORDEN.L.filter(o=>o.g===gr&&o.k!==FILTRO.orden).map(o=>`<option value="${o.k}"${o.k===FILTRO.orden2?" selected":""}>${esc(o.t)}</option>`).join("")}</optgroup>`).join("");
   const hijas=enCol?COL.hijas(coleccionesDe(),FILTRO.col).length:0;
   const hayElegir=VISTAS_LIB.includes(FILTRO.vista)&&LIBROS.length>0;
-  const h=abrirHoja("Ordenar y ver",`${hayElegir?`<button class="btn block mv-elegir" data-vx2="elegir"><span data-i="terminado"></span>Elegir varios libros</button>`:""}${hayElegir&&typeof abrirLimpieza==="function"?`<button class="btn block mv-elegir" data-vx2="limpiar"><span data-i="escoba"></span>Limpiar la biblioteca</button>`:""}<div class="hint" id="mv-c">Ver como</div><div class="seg" role="group" aria-labelledby="mv-c"><button data-como="titulos" aria-pressed="${FILTRO.como==="titulos"}"><span data-i="rejilla"></span> Con títulos</button><button data-como="rejilla" aria-pressed="${FILTRO.como==="rejilla"}"><span data-i="rejilla"></span> Solo portadas</button><button data-como="lista" aria-pressed="${FILTRO.como==="lista"}"><span data-i="vlista"></span> Lista</button></div>
+  const h=abrirHoja("Ordenar y ver",`${hayElegir?`<button class="btn block mv-elegir" data-vx2="elegir"><span data-i="terminado"></span>Elegir varios libros</button>`:""}${hayElegir&&typeof abrirLimpieza==="function"?`<button class="btn block mv-elegir" data-vx2="limpiar"><span data-i="escoba"></span>Limpiar la biblioteca</button>`:""}${VISTAS_LIB.includes(FILTRO.vista)&&typeof abrirArticulo==="function"?`<button class="btn block mv-elegir" data-vx2="articulo"><span data-i="web"></span>Añadir un artículo de la web</button>`:""}<div class="hint" id="mv-c">Ver como</div><div class="seg" role="group" aria-labelledby="mv-c"><button data-como="titulos" aria-pressed="${FILTRO.como==="titulos"}"><span data-i="rejilla"></span> Con títulos</button><button data-como="rejilla" aria-pressed="${FILTRO.como==="rejilla"}"><span data-i="rejilla"></span> Solo portadas</button><button data-como="lista" aria-pressed="${FILTRO.como==="lista"}"><span data-i="vlista"></span> Lista</button></div>
     <div class="hint" id="mv-t" style="margin-top:.8rem">Tamaño de las portadas</div><div class="seg" role="group" aria-labelledby="mv-t"><button data-tam="s" aria-pressed="${TAM_P()==="s"}">Pequeñas</button><button data-tam="m" aria-pressed="${TAM_P()==="m"}">Medianas</button><button data-tam="g" aria-pressed="${TAM_P()==="g"}">Grandes</button></div>
     <div class="hint" id="mv-s" style="margin-top:.8rem">Sentido</div><div class="seg mini" role="group" aria-labelledby="mv-s" id="mv-sen">${sentido(FILTRO.orden,"asc")}</div>
     <h3 id="mv-o">Ordenar por</h3>
@@ -290,6 +290,7 @@ function menuVista(btn){
     const c=e.target.closest("[data-como]");if(c){FILTRO.como=c.dataset.como;store.set("bib.como",FILTRO.como);h.querySelectorAll("[data-como]").forEach(x=>x.setAttribute("aria-pressed",x===c));pintaEstante();return}
     if(e.target.closest("[data-vx2=elegir]")){cerrarHoja(true);selEmpieza();return}
     if(e.target.closest("[data-vx2=limpiar]")){cerrarHoja(true);abrirLimpieza();return}
+    if(e.target.closest("[data-vx2=articulo]")){cerrarHoja(true);abrirArticulo();return}   // 3.14
     const vx=e.target.closest("[data-vx]");if(vx&&g){
       if(vx.dataset.vx==="filtro"){cerrarHoja(true);return menuFiltro($("#b-filtro"))}
       if(vx.dataset.vx==="borrar"){g.borr=true;guardaVista(g);cerrarHoja(true);irVista("todo");toast("Vista «"+g.n+"» borrada");return}
@@ -568,7 +569,7 @@ async function anadirLibroFondo(file){
    página, marcadores, resumen, colecciones…) llega con la sincronización y se guarda en «libros» con «sinArchivo».
    No se suben ni se bajan libros: al elegir el archivo (de iCloud Drive, por ejemplo) se une solo a su ficha, porque
    el libro se reconoce por la huella de su contenido. Los subrayados están en «marcas», como los de cualquier libro. */
-const USUARIO=["pos","prog","ultimo","anadido","resumen","marcadores","colecciones","paraLeer","terminado","estT","abierto","tiempo","ubic","ubicA","ubicT","ed","cua"];
+const USUARIO=["pos","prog","ultimo","anadido","resumen","marcadores","colecciones","paraLeer","terminado","estT","abierto","tiempo","ubic","ubicA","ubicT","ed","cua","xr"];
 /* Dónde está el archivo (2.16): nota de texto en la ficha del libro («ubic»). La rellena sola el ordenador con la carpeta
    conectada (ubicA: puesta por la app; no pisa nunca una nota escrita a mano) y se puede escribir en las opciones del libro.
    Viaja con la sincronización y las copias: gana la cambiada más tarde (ubicT). */

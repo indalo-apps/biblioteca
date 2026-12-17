@@ -3,7 +3,7 @@
    En pantallas anchas cada panel sale como ventanita junto a su botón (como en Libros del Mac y del iPad);
    en el móvil, los tres primeros comparten una hoja con pestañas (como en Libros del iPhone). */
 "use strict";
-const PANELES={indice:"Contenido",marcadores:"Marcadores",marcas:"Subrayados y notas",glosario:"Glosario"};   // 3.9: Glosario
+const PANELES={indice:"Contenido",marcadores:"Marcadores",marcas:"Subrayados y notas",glosario:"Glosario",xray:"X-Ray"};   // 3.9: Glosario; 3.14: X-Ray
 const fechaLarga=ts=>{const t=new Date(ts||Date.now()).toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long",year:"numeric"});return t.charAt(0).toUpperCase()+t.slice(1)};
 const corto=(t,n)=>t.length>n?t.slice(0,n).replace(/\s+\S*$/,"")+"…":t;
 // Estado del panel de notas: se conserva mientras el libro está abierto
@@ -12,15 +12,15 @@ const NT={q:"",color:"",etiq:"",conNota:false,mapa:false,orden:store.get("bib.nt
 function abrirPanel(tab,ancla){
   tab=tab||store.get("bib.tab-idx","indice");
   const pop=!!ancla&&innerWidth>=760;
-  NT.sel=null;NT.abierto=null;
+  NT.sel=null;NT.abierto=null;if(typeof XR!=="undefined")XR.abierto=null;
   if(tab==="marcas")DB.todos("marcas").then(ms=>{NT.sugG=etqDe(ms)}).catch(()=>{});
-  const tabs=pop?"":`<div class="tab-s"><div class="seg" role="group" aria-label="Qué mostrar">${["indice","marcadores","marcas","glosario"].map(t=>`<button data-tab="${t}" aria-pressed="${t===tab}">${t==="marcas"?"Notas":PANELES[t]}</button>`).join("")}</div></div>`;
+  const tabs=pop?"":`<div class="tab-s"><div class="seg" role="group" aria-label="Qué mostrar">${["indice","marcadores","marcas","glosario","xray"].map(t=>`<button data-tab="${t}" aria-pressed="${t===tab}">${t==="marcas"?"Notas":PANELES[t]}</button>`).join("")}</div></div>`;
   const h=abrirHoja(pop?PANELES[tab]:esc(L.titulo||"Este libro"),tabs+`<div id="idx-c" class="panel-c"></div>`,null,null,{ancla,clase:"panel panel-"+tab});   // 2.15: en el móvil, la hoja lleva el título del libro y manda la pestaña
   const c=h.querySelector("#idx-c");
   const pinta=t=>{
     tab=t;store.set("bib.tab-idx",t);
     h.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tab===t));
-    if(t==="indice")pintaIndice(c);else if(t==="marcadores")pintaMarcadores(c);else if(t==="glosario"){c.innerHTML=glosarioHTML(L.id);iconos(c)}else pintaNotas(c);
+    if(t==="indice")pintaIndice(c);else if(t==="marcadores")pintaMarcadores(c);else if(t==="glosario"){c.innerHTML=glosarioHTML(L.id);iconos(c)}else if(t==="xray")pintaXray(c);else pintaNotas(c);
   };
   h._pinta=()=>pinta(tab);
   pinta(tab);
@@ -28,10 +28,11 @@ function abrirPanel(tab,ancla){
   h.addEventListener("click",async e=>{
     const t=e.target.closest("[data-tab]");if(t){pinta(t.dataset.tab);return}
     const gl=e.target.closest("[data-gloir]");if(gl){const m=buscaMarca(gl.dataset.gloir);if(m)await saltaA(m.cap,m.ini,[m.ini,m.fin]);else toast("Ese subrayado ya no existe");return}   // 3.9
+    if(tab==="xray"){await clicXray(e,c);return}   // 3.14
     if(await clicIndice(e)||await clicMarcadores(e,c)||await clicNotas(e,c,h))return;
   });
   h.addEventListener("input",e=>inputNotas(e,c));
-  h.addEventListener("change",e=>changeNotas(e,c));
+  h.addEventListener("change",e=>{if(tab==="xray"&&changeXray(e,c))return;changeNotas(e,c)});
   h.addEventListener("keydown",e=>{teclaExtra(e,ctxPanel(c))});
 }
 const repintaPanel=()=>{const h=document.querySelector("#sheet .sheet.panel");if(h&&h._pinta)h._pinta()};
@@ -228,7 +229,7 @@ async function changeNotas(e,c){
 
 /* ---------- Temas y ajustes (Aa) ---------- */
 // 2.15: «Personalizar texto» y «Subrayado» van en apartados que se abren; se recuerda cuáles dejaste abiertos
-const AA_ABRE=Object.assign({texto:false,sub:false,pantalla:false},store.get("bib.aa-abre",{}));
+const AA_ABRE=Object.assign({texto:false,sub:false,pantalla:false,pistas:false},store.get("bib.aa-abre",{}));
 // 2.12: explica qué tamaño se está cambiando
 function textoFsl(){return fsPropio()?`Este libro tiene su propio tamaño. Los demás usan ${PREF.lector.fs} px.`:"El tamaño se cambia en todos los libros que no tengan uno propio."}
 function abrirTexto(ancla){
@@ -243,6 +244,8 @@ function abrirTexto(ancla){
     ${typeof letrasAaHTML==="function"?letrasAaHTML():""}
     <label class="cita-f aa-neg"><input type="checkbox" id="aa-neg" ${P.negrita?"checked":""}> Texto en negrita</label>
     <div class="hint" id="aa-lh">Interlineado</div><div class="seg" role="group" aria-labelledby="aa-lh"><button data-lh="3" aria-pressed="${P.lh===3}">Muy junto</button><button data-lh="0" aria-pressed="${P.lh===0}">Junto</button><button data-lh="1" aria-pressed="${P.lh===1}">Normal</button><button data-lh="2" aria-pressed="${P.lh===2}">Amplio</button></div>
+    <div class="hint" id="aa-le">Espacio entre letras</div><div class="seg" role="group" aria-labelledby="aa-le"><button data-le="0" aria-pressed="${!P.le}">Normal</button><button data-le="1" aria-pressed="${P.le===1}">Algo más</button><button data-le="2" aria-pressed="${P.le===2}">Más</button></div>
+    <div class="hint" id="aa-pe">Espacio entre palabras</div><div class="seg" role="group" aria-labelledby="aa-pe"><button data-pe="0" aria-pressed="${!P.pe}">Normal</button><button data-pe="1" aria-pressed="${P.pe===1}">Algo más</button><button data-pe="2" aria-pressed="${P.pe===2}">Más</button></div>
     <div class="hint" id="aa-mg">Márgenes</div><div class="seg" role="group" aria-labelledby="aa-mg"><button data-mg="0" aria-pressed="${P.margen===0}">Estrechos</button><button data-mg="1" aria-pressed="${P.margen===1}">Normales</button><button data-mg="2" aria-pressed="${P.margen===2}">Anchos</button></div>
     <div class="hint" id="aa-al">Alineación</div><div class="seg" role="group" aria-labelledby="aa-al"><button data-j="0" aria-pressed="${!P.justificar}">Izquierda</button><button data-j="1" aria-pressed="${!!P.justificar}">Justificado</button></div>
     <div class="hint" id="aa-gu">Guiones</div><div class="seg" role="group" aria-labelledby="aa-gu"><button data-gu="1" aria-pressed="${P.guiones!==false}">Partir palabras</button><button data-gu="0" aria-pressed="${P.guiones===false}">Sin guiones</button></div>
@@ -252,6 +255,11 @@ function abrirTexto(ancla){
     ${ancho?`<div class="hint" id="aa-dos">Páginas</div><div class="seg" role="group" aria-labelledby="aa-dos"><button data-dos="0" aria-pressed="${P.dos===false}">Una</button><button data-dos="1" aria-pressed="${P.dos!==false}">Dos, en horizontal</button></div>`:""}
     </div></details>
     ${typeof pantallaAaHTML==="function"?`<details class="aa-sec" data-sec="pantalla" ${AA_ABRE.pantalla?"open":""}><summary>Pantalla<small>encendida, más oscuro, hora</small></summary><div class="aa-sec-c">${pantallaAaHTML()}</div></details>`:""}
+    <details class="aa-sec" data-sec="pistas" ${AA_ABRE.pistas?"open":""}><summary>Pistas de palabras<small>${P.pistas?["","pocas","normal","muchas"][P.pistas]:"no"}${L&&!pistasIngles()?" · solo libros en inglés":""}</small></summary><div class="aa-sec-c">
+    <p class="hint" id="aa-ww-h">En los libros en inglés, encima de las palabras poco corrientes sale en pequeño lo que significan, como Word Wise de Kindle. Las pistas se hacen de forma automática y alguna puede no encajar con la frase: para la definición completa, toca la palabra y usa el diccionario.${L&&!pistasIngles()?" <b>Este libro no está en inglés</b>: aquí no salen.":""}</p>
+    <div class="hint" id="aa-ww">Cuántas</div><div class="seg" role="group" aria-labelledby="aa-ww" aria-describedby="aa-ww-h"><button data-ww="0" aria-pressed="${!P.pistas}">Ninguna</button><button data-ww="1" aria-pressed="${P.pistas===1}">Pocas</button><button data-ww="2" aria-pressed="${P.pistas===2}">Normal</button><button data-ww="3" aria-pressed="${P.pistas===3}">Muchas</button></div>
+    <div class="hint" id="aa-wwl">En</div><div class="seg" role="group" aria-labelledby="aa-wwl"><button data-wwl="0" aria-pressed="${!P.pistasEn}">Español</button><button data-wwl="1" aria-pressed="${!!P.pistasEn}">Inglés sencillo</button></div>
+    </div></details>
     <details class="aa-sec" data-sec="sub" ${AA_ABRE.sub?"open":""}><summary>Subrayado<small>forma, colores…</small></summary><div class="aa-sec-c">${seccionSub()}</div></details>`,
     null,null,{ancla,clase:"aa"});
   h.querySelectorAll("details.aa-sec").forEach(d=>d.addEventListener("toggle",()=>{AA_ABRE[d.dataset.sec]=d.open;store.set("bib.aa-abre",AA_ABRE)}));
@@ -264,6 +272,10 @@ function abrirTexto(ancla){
     else if(b.dataset.f){P.fuente=b.dataset.f;P.fuenteN=(FUENTES[P.fuente]||{}).nombre||"";P.fuenteT=Date.now();marca("[data-f]",P.fuente,"aria-checked");avisaCambio()}
     else if(b.dataset.lh){P.lh=+b.dataset.lh;marca("[data-lh]",P.lh)}
     else if(b.dataset.mg){P.margen=+b.dataset.mg;marca("[data-mg]",P.margen)}
+    else if(b.dataset.le!=null){P.le=+b.dataset.le||0;marca("[data-le]",P.le)}
+    else if(b.dataset.pe!=null){P.pe=+b.dataset.pe||0;marca("[data-pe]",P.pe)}
+    else if(b.dataset.ww!=null){P.pistas=+b.dataset.ww||0;marca("[data-ww]",P.pistas);const sm=h.querySelector('[data-sec="pistas"] summary small');if(sm)sm.textContent=(P.pistas?["","pocas","normal","muchas"][P.pistas]:"no")+(L&&!pistasIngles()?" · solo libros en inglés":"")}
+    else if(b.dataset.wwl!=null){P.pistasEn=b.dataset.wwl==="1";marca("[data-wwl]",b.dataset.wwl)}
     else if(b.dataset.j!=null){P.justificar=b.dataset.j==="1";marca("[data-j]",b.dataset.j)}
     else if(b.dataset.gu!=null){P.guiones=b.dataset.gu==="1";marca("[data-gu]",b.dataset.gu)}
     else if(b.dataset.anc!=null){P.ancho=+b.dataset.anc||0;marca("[data-anc]",b.dataset.anc)}

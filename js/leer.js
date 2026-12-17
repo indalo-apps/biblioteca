@@ -36,7 +36,7 @@ const PROG={mov:false};
 /* Número de página aproximado de todo el libro (como en Libros): caracteres por página medidos en un capítulo largo con la letra y el tamaño de ahora */
 function midePaginas(){
   if(!L||!lector||!lector.tok||lector.barra)return;   // con la página acortada del modo Subrayar no se mide
-  const P=PREF.lector,k=[fsActual(),P.guiones!==false,P.lh,P.margen,P.fuente,P.tema,P.negrita,lector.W,lector.H,!!P.continuo].join(",");
+  const P=PREF.lector,k=[fsActual(),P.guiones!==false,P.lh,P.margen,P.fuente,P.tema,P.negrita,lector.W,lector.H,!!P.continuo,P.le||0,P.pe||0,lector.pref.pistas||0].join(",");
   if(L.cppK===k)return;
   const np=lector.npag*(lector.dos?2:1);
   if(np>=3&&(L.longs[lector.cap]||0)>2500){L.cpp=L.longs[lector.cap]/np;L.cppK=k}
@@ -179,7 +179,7 @@ async function seguirEnlace(a){
 // 2.12: el libro abierto puede tener su propio tamaño de letra; si no, el general
 const fsPropio=()=>{const m=PREF.lector.fsLibro;return L&&m&&+m[L.id]?+m[L.id]:0};
 const fsActual=()=>fsPropio()||PREF.lector.fs;
-function prefEfectiva(){const P=PREF.lector,t=temaDe(P.tema);return {guiones:P.guiones!==false,fs:fsActual(),fuente:P.fuente==="tema"?t.fuente:P.fuente,lh:P.lh,margen:P.margen,justificar:P.justificar,negrita:!!(P.negrita||t.negrita),dos:P.dos!==false,estilo:P.estilo==="app"?"app":"libro",ancho:[0,1,2].includes(P.ancho)?P.ancho:0,continuo:!!P.continuo}}
+function prefEfectiva(){const P=PREF.lector,t=temaDe(P.tema);return {guiones:P.guiones!==false,fs:fsActual(),fuente:P.fuente==="tema"?t.fuente:P.fuente,lh:P.lh,margen:P.margen,justificar:P.justificar,negrita:!!(P.negrita||t.negrita),dos:P.dos!==false,estilo:P.estilo==="app"?"app":"libro",ancho:[0,1,2].includes(P.ancho)?P.ancho:0,continuo:!!P.continuo,le:[0,1,2].includes(P.le)?P.le:0,pe:[0,1,2].includes(P.pe)?P.pe:0,pistas:typeof pistasNivel==="function"?pistasNivel():0}}
 function aplicaPrefLector(mantener){
   aplicaTema();
   lector.aplicarPref(prefEfectiva(),mantener);
@@ -433,6 +433,7 @@ function accionLector(a){
   if(a==="p-indice")return abrirPanel("indice",b);
   if(a==="p-marcadores")return abrirPanel("marcadores",b);
   if(a==="p-notas")return abrirPanel("marcas",b);
+  if(a==="p-xray")return abrirPanel("xray",b);   // 3.14
   if(a==="aa")return abrirTexto();
   if(a==="p-aa")return abrirTexto(b);
   if(a==="buscar")return abrirBuscar();

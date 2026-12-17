@@ -88,7 +88,7 @@ class Lector{
     this.stage=o.stage;this.view=o.view;this.cols=o.cols;this.safe=o.safe;this.cb=o.cb||{};
     this.libro=null;this.cap=-1;this.raiz=null;this.T=null;this.tok=null;this.urls=[];
     this.pag=0;this.trans=0;this.npag=1;this.W=300;this.H=500;this.gap=40;this.stride=340;this.vl=0;
-    this.modo="off";this.color="amarillo";this.marcas=[];this.pref={fs:20,fuente:"newyork",lh:1,margen:1,justificar:false,negrita:false,dos:true,estilo:"libro",ancho:0,continuo:false};
+    this.modo="off";this.color="amarillo";this.marcas=[];this.pref={fs:20,fuente:"newyork",lh:1,margen:1,justificar:false,negrita:false,dos:true,estilo:"libro",ancho:0,continuo:false,le:0,pe:0,pistas:0};
     this.estiloEl=document.createElement("style");this.estiloEl.id="estilo-libro";document.head.appendChild(this.estiloEl);
     this.cc=null;this.pt=null;this.g=null;this.at=null;this.cargando=false;this.off=0;this.idioma="es";
     this.busca=null;this.salto=null;
@@ -125,8 +125,13 @@ class Lector{
     Object.assign(this.pref,p||{});
     const c=this.cols.style,q=this.pref;
     c.setProperty("--fs",q.fs+"px");
-    c.setProperty("--lh",[1.4,1.6,1.85,1.2][q.lh]||1.6);
-    {const lr=document.getElementById("lector");if(lr)lr.style.setProperty("--lrh",(q.fs*([1.4,1.6,1.85,1.2][q.lh]||1.6)).toFixed(1)+"px")}   // 3.8: alto del renglón, para el velo de las barras
+    // 3.14: con las pistas de palabras, más aire entre renglones para que quepan encima de cada palabra
+    const lhv=([1.4,1.6,1.85,1.2][q.lh]||1.6)*(q.pistas?1.3:1);
+    c.setProperty("--lh",lhv.toFixed(3));
+    {const lr=document.getElementById("lector");if(lr)lr.style.setProperty("--lrh",(q.fs*lhv).toFixed(1)+"px")}   // 3.8: alto del renglón, para el velo de las barras
+    // 3.14: espacio entre letras y entre palabras (Aa › Personalizar texto)
+    c.setProperty("--le",["0",".04em",".08em"][q.le]||"0");c.setProperty("--pe",["0",".16em",".32em"][q.pe]||"0");
+    this.cols.classList.toggle("esp-l",q.le>0);this.cols.classList.toggle("esp-p",q.pe>0);
     c.setProperty("--lf",(FUENTES[q.fuente]||FUENTES.newyork).css);
     c.setProperty("--lw",q.negrita?"600":"400");
     c.setProperty("--al",q.justificar?"justify":"left");
@@ -184,6 +189,7 @@ class Lector{
     else{const f=this.cols.querySelector(".lt-fincap");if(f)f.remove();const sw=this.cols.scrollWidth;this.npag=Math.max(1,Math.round((sw+this.gap)/this.stride))}
     this.cc=new Int32Array(this.tok?this.tok.len:0).fill(-2);this.cy=new Float64Array(this.tok?this.tok.len:0).fill(NaN);this.pt=null;
     this.vista=null;
+    if(typeof pintaPistas==="function")pintaPistas(this);   // 3.14: pistas de palabras (libros en inglés)
   }
 
   /* ---------- carga de capítulos ---------- */
