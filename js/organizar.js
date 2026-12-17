@@ -23,6 +23,31 @@ const COL={
   },
   hijas:(lista,c)=>lista.filter(x=>COL.padre(x)===c),
 };
+/* 3.13: orden propio de las colecciones, como en Libros del Mac: se arrastran en la barra lateral (o «Subir»/«Bajar»
+   en «Ordenar y ver»). «bib.col-orden» = {l:[rutas en orden], t:cuándo}; viaja en la copia y en la sincronización y gana el
+   más reciente. Lo que no está en la lista (colecciones nuevas) va detrás de las ordenadas, por orden alfabético. */
+const colOrden=()=>{const o=store.get("bib.col-orden",null);return o&&Array.isArray(o.l)?o:{l:[],t:0}};
+function ordenaCols(lista){
+  const pos=new Map(colOrden().l.map((c,i)=>[c,i])),rk=c=>pos.has(c)?pos.get(c):Infinity;
+  return COL.arbol(lista).sort((a,b)=>{const x=a.split(SEP),y=b.split(SEP);
+    for(let i=0;i<Math.min(x.length,y.length);i++){if(x[i]===y[i])continue;
+      const pa=x.slice(0,i+1).join(SEP),pb=y.slice(0,i+1).join(SEP),ra=rk(pa),rb=rk(pb);
+      return ra!==rb?(ra<rb?-1:1):x[i].localeCompare(y[i],"es",{numeric:true})}
+    return x.length-y.length});
+}
+// mueve la colección c entre sus hermanas: delante de «ante» (o al final si ante es ""), o un puesto arriba (-1) o abajo (+1)
+function colMueve(c,donde){
+  const todas=coleccionesDe(),grupo=x=>/^Leídos en \d{4}$/.test(x),her=todas.filter(x=>COL.padre(x)===COL.padre(c)&&grupo(x)===grupo(c));
+  const i=her.indexOf(c);if(i<0)return false;
+  const sin=her.filter(x=>x!==c);let j;
+  if(typeof donde==="number"){j=i+donde;if(j<0||j>sin.length)return false}
+  else{j=donde?sin.indexOf(donde):sin.length;if(j<0)return false}
+  sin.splice(j,0,c);if(sin.every((x,k)=>x===her[k]))return false;
+  // la lista entera en el orden que se ve, con las hermanas en su orden nuevo
+  let k=0;const nueva=todas.map(x=>her.includes(x)?sin[k++]:x);
+  store.set("bib.col-orden",{l:nueva,t:Date.now()});
+  return true;
+}
 const enCol=(m,c)=>(m.colecciones||[]).some(x=>COL.dentro(x,c));
 /* Colecciones borradas o renombradas: se apuntan con su fecha para que otro dispositivo no las devuelva al sincronizar.
    Si se vuelve a crear una con ese nombre, manda la fecha de alta. */

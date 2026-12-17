@@ -33,6 +33,12 @@
 .lat-i span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lat-h{font-size:.95rem;font-weight:800;margin:1.2rem .75rem .35rem;color:var(--fg)}
 .lat-nueva{color:var(--mut)}
+/* 3.13: arrastrar colecciones */
+#lat-cols .lat-i{position:relative}
+#lat-cols .lat-i.arrastrando{opacity:.45}
+#lat-cols .lat-i.drop-antes::before,#lat-cols .lat-i.drop-despues::after{content:"";position:absolute;left:.5rem;right:.5rem;height:3px;border-radius:2px;background:var(--foco)}
+#lat-cols .lat-i.drop-antes::before{top:-2px}
+#lat-cols .lat-i.drop-despues::after{bottom:-2px}
 /* 3.12: títulos de grupo que pliegan */
 .lat-h .lat-gb{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:.4rem;width:100%;min-height:44px;cursor:pointer;border-radius:8px}
 .lat-h .lat-gb::after{content:"";flex:none;width:.45rem;height:.45rem;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(45deg);margin:0 .2rem 0 auto;transition:transform .15s}

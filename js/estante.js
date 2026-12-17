@@ -18,7 +18,7 @@ if(!ORDEN.POR[FILTRO.orden2]||FILTRO.orden2===FILTRO.orden)FILTRO.orden2="";
 if(FILTRO.col&&!CON_CLAVE.includes(FILTRO.vista))FILTRO.vista="col";
 if(FILTRO.vista==="vg"){const g=vistaDe(FILTRO.col);FILTRO.f=normF(g&&g.f)}
 const VISTAS={inicio:"Inicio",notas:"Notas",todo:"Biblioteca","para-leer":"Para leer",terminados:"Terminados",buscar:"Buscar",autores:"Autores",series:"Series"};
-const coleccionesDe=()=>COL.arbol([...new Set([...store.get("bib.colecciones",[]),...LIBROS.flatMap(m=>m.colecciones||[])])].filter(colViva));
+const coleccionesDe=()=>ordenaCols([...new Set([...store.get("bib.colecciones",[]),...LIBROS.flatMap(m=>m.colecciones||[])])].filter(colViva));
 async function renderBiblio(){
   LIBROS=await DB.todos("libros");
   const ms=await DB.todos("marcas"),ids=new Set(LIBROS.map(l=>l.id));let ant=Infinity,n=0;
@@ -49,6 +49,7 @@ function pintaNav(){
   // 3.12: grupos plegables; las «Leídos en AAAA» van juntas en «Por año»; Tus vistas y Carpeta de libros, al final
   const anio=cols.filter(esColAnio),propias=cols.filter(c=>!esColAnio(c));
   $("#lat-cols").innerHTML=propias.map(c=>item("col",c,"coleccion",COL.nombre(c),COL.nivel(c),dentro(c))).join("");
+  $("#lat-cols").querySelectorAll(".lat-i").forEach(b=>{b.draggable=true;b.title="Arrastra para cambiar el orden"});
   $("#lat-extra").innerHTML=latGrupo("anio","Por año",anio.map(c=>item("col",c,"coleccion",COL.nombre(c),COL.nivel(c),dentro(c))).join(""))+
     latGrupo("vistas","Tus vistas",vgs.map(g=>item("vg",g.id,"filtro",g.n,0)).join(""))+
     latGrupo("carp","Carpeta de libros",carps.map(c=>item("carp",c,"carpeta",COL.nombre(c),COL.nivel(c),dentro(c))).join(""));
@@ -70,6 +71,21 @@ function pintaNav(){
 /* 3.12: grupos de la barra lateral que se pliegan (solo en este dispositivo, «bib.lat-pleg»). Por año y Carpeta de libros
    empiezan plegados. Un grupo con lo que estás viendo dentro se enseña abierto aunque esté plegado. */
 const esColAnio=c=>/^Leídos en \d{4}$/.test(c);
+const colHermanas=c=>coleccionesDe().filter(x=>COL.padre(x)===COL.padre(c)&&esColAnio(x)===esColAnio(c));
+/* 3.13: arrastrar las colecciones de «Tus colecciones» para ordenarlas, como en Libros del Mac (ratón o, en el iPad, mantener el dedo).
+   Solo entre hermanas (las del mismo nivel dentro de la misma colección); la raya azul marca dónde quedará. */
+let COL_ARR=null;
+$("#lat-cols").addEventListener("dragstart",e=>{const b=e.target.closest(".lat-i[data-ncol]");if(!b)return;
+  COL_ARR=b.dataset.ncol;b.classList.add("arrastrando");e.dataTransfer.effectAllowed="move";try{e.dataTransfer.setData("text/plain",COL.nombre(COL_ARR))}catch(x){}});
+const colDropLimpia=()=>document.querySelectorAll("#lat-cols .drop-antes,#lat-cols .drop-despues,#lat-cols .arrastrando").forEach(x=>x.classList.remove("drop-antes","drop-despues","arrastrando"));
+const colDestino=e=>{const b=e.target.closest(".lat-i[data-ncol]");if(!b||!COL_ARR||b.dataset.ncol===COL_ARR||COL.padre(b.dataset.ncol)!==COL.padre(COL_ARR))return null;
+  const r=b.getBoundingClientRect();return {b,antes:e.clientY<r.top+r.height/2}};
+$("#lat-cols").addEventListener("dragover",e=>{const d=colDestino(e);document.querySelectorAll("#lat-cols .drop-antes,#lat-cols .drop-despues").forEach(x=>x.classList.remove("drop-antes","drop-despues"));
+  if(!d)return;e.preventDefault();e.dataTransfer.dropEffect="move";d.b.classList.add(d.antes?"drop-antes":"drop-despues")});
+$("#lat-cols").addEventListener("dragend",()=>{COL_ARR=null;colDropLimpia()});
+$("#lat-cols").addEventListener("drop",async e=>{const d=colDestino(e),c=COL_ARR;colDropLimpia();COL_ARR=null;if(!d)return;e.preventDefault();
+  const her=colHermanas(c).filter(x=>x!==c),i=her.indexOf(d.b.dataset.ncol),ante=d.antes?her[i]:(her[i+1]||"");
+  if(colMueve(c,ante)){avisaCambio();await renderBiblio()}});
 const LAT_PLEG0={cols:false,anio:true,vistas:false,carp:true};
 const latPlegado=g=>{const p=store.get("bib.lat-pleg",{})||{};return g in p?!!p[g]:!!LAT_PLEG0[g]};
 function latGrupo(g,titulo,items){
@@ -260,7 +276,7 @@ function menuVista(btn){
     <p class="hint" id="mv-o2h">Cuando dos libros empatan en el primer orden (por ejemplo, el mismo autor), se ordenan por este.</p>
     <select id="mv-o2" aria-describedby="mv-o2h">${ops2()}</select>
     <div class="seg mini" role="group" aria-label="Sentido del segundo orden" id="mv-sen2" style="margin-top:.5rem"${FILTRO.orden2?"":" hidden"}>${FILTRO.orden2?sentido(FILTRO.orden2,"asc2"):""}</div>
-    ${enCol?`<h3>Colección «${esc(COL.nombre(FILTRO.col))}»</h3><div class="lista-b"><button class="btn" data-cx="sub"><span data-i="mas"></span>Nueva colección dentro de esta</button><button class="btn" data-cx="renombrar">Cambiar el nombre o el lugar</button><button class="btn peligro" data-cx="borrar">Borrar la colección</button></div><p class="hint">Al borrar la colección no se quita ningún libro${hijas?`; se borran también las ${hijas} colecciones de dentro`:""}.</p>`:""}
+    ${enCol?`<h3>Colección «${esc(COL.nombre(FILTRO.col))}»</h3><div class="lista-b"><button class="btn" data-cx="sub"><span data-i="mas"></span>Nueva colección dentro de esta</button><button class="btn" data-cx="renombrar">Cambiar el nombre o el lugar</button>${colHermanas(FILTRO.col).length>1?`<div class="fila"><button class="btn" data-cx="subir"${colHermanas(FILTRO.col)[0]===FILTRO.col?" disabled":""}><span data-i="arriba"></span>Subir</button><button class="btn" data-cx="bajar"${colHermanas(FILTRO.col).at(-1)===FILTRO.col?" disabled":""}><span data-i="abajo"></span>Bajar</button></div>`:""}<button class="btn peligro" data-cx="borrar">Borrar la colección</button></div><p class="hint">Al borrar la colección no se quita ningún libro${hijas?`; se borran también las ${hijas} colecciones de dentro`:""}.</p>`:""}
     ${g?`<h3>Vista «${esc(g.n)}»</h3><p class="hint">${esc(textoFiltro(g.f)||"Todos los libros")}</p><div class="lista-b"><button class="btn" data-vx="filtro"><span data-i="filtro"></span>Cambiar el filtro</button><button class="btn" data-vx="nombre">Cambiar el nombre</button><button class="btn peligro" data-vx="borrar">Borrar la vista</button></div><p class="hint">Al borrar la vista no se quita ningún libro.</p>`:""}`,
     `<button class="btn primario block" data-cerrar="1">Listo</button>`,null,{ancla:btn});
   const sen2=()=>{const d=h.querySelector("#mv-sen2");d.hidden=!FILTRO.orden2;d.innerHTML=FILTRO.orden2?sentido(FILTRO.orden2,"asc2"):""};
@@ -283,6 +299,11 @@ function menuVista(btn){
     const x=e.target.closest("[data-cx]");if(!x)return;
     if(x.dataset.cx==="borrar")return cambiaColeccion(FILTRO.col,null);
     if(x.dataset.cx==="sub")return nuevaColeccion(FILTRO.col);
+    if(x.dataset.cx==="subir"||x.dataset.cx==="bajar"){   // 3.13: lo mismo que arrastrar en la barra lateral
+      if(colMueve(FILTRO.col,x.dataset.cx==="subir"?-1:1)){avisaCambio();await renderBiblio();const her=colHermanas(FILTRO.col);
+        h.querySelector("[data-cx=subir]").disabled=her[0]===FILTRO.col;h.querySelector("[data-cx=bajar]").disabled=her.at(-1)===FILTRO.col;
+        toast(`«${COL.nombre(FILTRO.col)}» es ahora la ${her.indexOf(FILTRO.col)+1}.ª de ${her.length}`)}
+      return}
     hojaMoverColeccion(FILTRO.col);
   });
 }
@@ -302,6 +323,7 @@ async function cambiaColeccion(vieja,nueva){ // nueva = null: borrar (con las de
   afect.forEach(colFuera);if(nueva)afect.map(mapa).forEach(colAlta);
   for(const m of LIBROS)if((m.colecciones||[]).some(c=>COL.dentro(c,vieja))){const r=await DB.get("libros",m.id);r.colecciones=[...new Set((r.colecciones||[]).map(mapa).filter(Boolean))];await DB.put("libros",r)}
   store.set("bib.colecciones",[...new Set([...store.get("bib.colecciones",[]).map(mapa),...(nueva?[nueva]:[])].filter(Boolean))]);
+  {const o=colOrden();if(o.l.some(c=>COL.dentro(c,vieja)))store.set("bib.col-orden",{l:[...new Set(o.l.map(mapa).filter(Boolean))],t:Date.now()})}   // 3.13
   // los filtros y las vistas que miraban esa colección pasan a la nueva (o se quedan sin colección)
   const fc=f=>{if(f&&f.col&&COL.dentro(f.col,vieja))f.col=mapa(f.col)||""};
   fc(FILTRO.f);store.set("bib.filtro",FILTRO.vista==="vg"?F0():FILTRO.f);
