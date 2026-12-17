@@ -3,14 +3,14 @@
 /* Recibe el cuerpo de Ajustes (una serie de «<h3>título</h3> contenido») y lo devuelve en apartados que se abren y se cierran,
    cada uno con su estado en una línea. Acerca de, Fuentes, Aviso y Versión van juntos en uno. */
 function ajustesEstados(){
-  const tema={auto:"Automático",claro:"Claro",oscuro:"Oscuro"}[PREF.tema]||"Automático",fs={m:"letra normal",g:"letra grande",xg:"letra muy grande"}[PREF.fsApp]||"letra normal";
+  const tema={auto:"Automática",claro:"Clara",oscuro:"Oscura"}[PREF.tema]||"Automática",fs={m:"letra normal",g:"letra grande",xg:"letra muy grande"}[PREF.fsApp]||"letra normal";
   const u=Math.max(store.get("bib.ultima-copia",0)||0,store.get("bib.copia-carp",0)||0);
   const carp=typeof CARP!=="undefined"&&CARP.h?(CARP.permiso==="granted"?"Conectada":"Conectada, falta el permiso"):"Sin conectar";
   return {
     "Apariencia":`${tema} · ${fs}`,
     "Al abrir la app":PREF.alAbrir==="libro"?"Ir al último libro":"Ver la biblioteca",
     "Al copiar una cita":(CITA_FORMAS.find(x=>x[0]===citaForma())||[])[2]||"",
-    "Instalar en el móvil":isStandalone()?"Ya instalada":"Cómo instalarla",
+    "Instalar la app":isStandalone()?"Ya instalada":"Cómo instalarla",
     "Sincronizar entre dispositivos":nubeConectada()?((typeof nubeResumen==="function"&&nubeResumen())||{t:"Conectado"}).t:"Sin conectar",
     "Carpeta de tus libros":carp,
     "Importar de Libros de Apple":(()=>{const n=Object.keys(store.get("bib.apple-hecho",{})).length;return n?n+" importado"+(n===1?"":"s"):""})(),

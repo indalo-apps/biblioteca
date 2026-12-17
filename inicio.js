@@ -59,7 +59,7 @@ function pintaInicio(){
     :`<section class="ini-sec" aria-labelledby="h-obj">${cabObj}<div class="obj">
       <div class="obj-c">${ring}
         <div><b>Lectura de hoy</b><p>${frac>=1?`¡Objetivo cumplido! Has leído ${Math.round(s/60)} minutos.`:`${Math.floor(s/60)} de ${o.min} minutos`}</p><small class="${r?"":"sin-racha"}">${r?`Racha: ${r} día${r===1?"":"s"} seguido${r===1?"":"s"}`:"Lee un poco cada día para empezar una racha."}</small></div></div>
-      <div class="obj-c vert"><div class="obj-lt"><b>Libros leídos este año</b><p>${term.length} de ${o.libros}</p></div>
+      <div class="obj-c vert"><div class="obj-lt"><b>Libros terminados este año</b><p>${term.length} de ${o.libros}</p></div>
         <div class="obj-l" aria-hidden="true">${term.slice(-12).map(m=>{const u=pdfDeTexto(m)?"":urlPortada(m);return u?`<img src="${u}" alt="">`:`<i class="falsa-m" style="background:${colorDe(m.id)}"></i>`}).join("")}${"<i class='hueco'></i>".repeat(huecos)}</div></div>
     </div>${est}</section>`;
   el.innerHTML=(nadaEmpezado

@@ -1,4 +1,4 @@
-/* Biblioteca · paneles del lector: Contenido, Marcadores, Subrayados y notas, y Temas y ajustes.
+/* Biblioteca · paneles del lector: Contenido, Marcadores, Subrayados y notas, Glosario y Aa (temas y ajustes).
    © 2026 Carlos Moreno Otto. Todos los derechos reservados.
    En pantallas anchas cada panel sale como ventanita junto a su botón (como en Libros del Mac y del iPad);
    en el móvil, los tres primeros comparten una hoja con pestañas (como en Libros del iPhone). */
@@ -299,6 +299,7 @@ function seccionSub(){
     <p class="hint" id="aa-svd">Cuánto hay que mantener el dedo para empezar a subrayar y lo que tarda en pasar de página al llegar al borde.</p>
     <div class="hint" id="aa-sl">Apple Pencil</div><div class="seg" role="group" aria-labelledby="aa-sl" aria-describedby="aa-sld">${b("sl","sub","Subraya")}${b("sl","borrar","Borra")}${b("sl","dedo","Como el dedo")}</div>
     <p class="hint" id="aa-sld">Con «Subraya», al pasar el Pencil por el texto se subraya al momento con el último color, sin mantener ni entrar en Subrayar; con «Borra», quita lo subrayado. Un toque con el Pencil pasa la página o abre la nota, como el dedo.</p>
+    <p class="hint">La velocidad, el Apple Pencil y los colores valen en todos los libros. La intensidad, la forma, las esquinas y el grosor, en los EPUB, los textos y Markdown; en los PDF y los cómics el subrayado es siempre una franja de color.</p>
     <div class="hint" id="aa-sc">Colores</div>
     <div class="aa-cols" role="group" aria-labelledby="aa-sc">${COLORES.map(c=>`<label><input type="color" data-scol="${c.id}" value="${c.css}" aria-label="Color de «${c.nombre}»">${esc(c.nombre)}</label>`).join("")}</div>
     <button class="btn" data-sreset="1" ${Object.keys(S.cols).length?"":"disabled"}>Volver a los colores de siempre</button>

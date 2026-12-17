@@ -419,7 +419,7 @@ setInterval(()=>{if(nubeConectada()&&document.visibilityState==="visible"&&Date.
 
 /* ---------- 3.11: el estado de la sincronización, a la vista ----------
    «Al día», «Sincronizando…», «Cambios por subir» o «Sin sincronizar desde…», con la hora de la última vez que fue bien.
-   Sale abajo en la barra lateral (pantallas anchas) y al final de Inicio; al tocarlo se abre Ajustes › Sincronizar.
+   Sale abajo en la barra lateral (pantallas anchas) y al final de Inicio; al tocarlo se abre Ajustes › Sincronizar entre dispositivos.
    Dispositivos conectados: cada uno se apunta en «bib.disps» = {id: {n: nombre, t: cuándo se sincronizó, ver: versión}}
    como mucho cada 6 horas (o al cambiar de nombre o de versión) y la lista viaja en el paquete «base».
    Al fusionar gana la fecha más reciente; los quitados de la lista van en «bib.disps-borr» (id → fecha) y vuelven si se

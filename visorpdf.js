@@ -107,7 +107,7 @@ function vpHTML(){
       <div class="pill" role="group" aria-label="Herramientas">
         <button class="btn icono" data-v="buscar" aria-label="Buscar en el PDF"><span data-i="lupa"></span></button>
         <button class="btn icono" data-v="subrayar" aria-label="Subrayar" aria-pressed="false"><span data-i="lapiz"></span></button>
-        <button class="btn icono" data-v="ver" aria-label="Tamaño, vista y pantalla"><span data-i="aa"></span></button>
+        <button class="btn icono" data-v="ver" aria-label="Aa · tamaño, vista y pantalla"><span data-i="aa"></span></button>
         <button class="btn icono" data-v="marcador" aria-label="Marcador en esta página" aria-pressed="false"><span data-i="marcador"></span></button>
       </div>
     </header>
@@ -793,7 +793,7 @@ function vpHojaMarca(m,btn){
     <div class="colores mini" role="radiogroup" aria-label="Color del subrayado">${COLORES.map(k=>`<button class="col" role="radio" aria-checked="${k.id===m.color}" data-vmc="${k.id}">${muestraCol(k)}${k.nombre}</button>`).join("")}</div>
     <label class="lab" for="vp-nota">Nota</label><textarea id="vp-nota" rows="3" placeholder="Escribe aquí lo que quieras recordar…">${esc(m.nota||"")}</textarea>${dic}${traduceHTML(m.texto,meta&&meta.idioma)}${wikiHTML(m.texto,{libro:meta.id,mid:m.id})}
     <div class="nt-ed" data-id="${esc(m.id)}">${extra()}</div>
-    <div class="fila"><button class="btn" data-vm="copiar"><span data-i="copiar"></span>Copiar la cita</button><button class="btn peligro" data-vm="borrar">${icono("papelera")}Borrar</button></div>`,null,async()=>{
+    <div class="fila"><button class="btn" data-vm="copiar"><span data-i="copiar"></span>Copiar cita</button><button class="btn peligro" data-vm="borrar">${icono("papelera")}Borrar subrayado</button><button class="btn primario" data-cerrar="1" style="margin-left:auto">Listo</button></div>`,null,async()=>{
       const t=(h.querySelector("#vp-nota")||{}).value;if(t!==undefined&&t!==(m.nota||"")){const l=(VP.marcas.get(i)||[]).map(x=>x.id===m.id?{...x,nota:t}:{...x});await vpGuardaPagina(i,l);vpPintaSubs(i)}},{ancla:btn,clase:"h-sub"});
   iconos(h);
   // etiquetas, fijar, enlazar y tarjeta (notas.js), con las marcas de este PDF
@@ -846,8 +846,8 @@ function vpEnlazaSub(s){
   // el pellizco (pdfmas.js) cancela lo que hubiera empezado un dedo
   VP.cancelaGesto=()=>{clearTimeout(lp);lpN++;ESPERA.quita();if(raf){cancelAnimationFrame(raf);raf=0}if(auto){clearInterval(auto);auto=0}
     if(g){const x=g;g=null;VP.subrayando=false;vpPrev(x,null);if(x.asa)VP.oculta=null;vpPintaSubs(x.i)}};
-  const empieza=async(e,pg)=>{if(VP.pinza)return;const r=tx()?await vpTexto(pg.i):await vpGeo(pg.i);if(!r||VP.pinza)return;const k=letra(e,pg,r);if(k<0){g=null;return}
-    g={i:pg.i,el:pg.el,pg,r,a:k,b:k,id:e.pointerId,activo:true,borrar:VP.modo==="borrar",y:e.clientY,x0:e.clientX,y0:e.clientY,color:VP.color,tipo:e.pointerType};VP.subrayando=true;try{z.setPointerCapture(e.pointerId)}catch(_){}
+  const empieza=async(e,pg,o)=>{if(VP.pinza)return;const r=tx()?await vpTexto(pg.i):await vpGeo(pg.i);if(!r||VP.pinza)return;const k=letra(e,pg,r);if(k<0){g=null;return}
+    g={i:pg.i,el:pg.el,pg,r,a:k,b:k,id:e.pointerId,activo:true,borrar:o?!!o.borrar:VP.modo==="borrar",y:e.clientY,x0:e.clientX,y0:e.clientY,color:VP.color,tipo:e.pointerType,lapiz:!!(o&&o.lapiz)};VP.subrayando=true;try{z.setPointerCapture(e.pointerId)}catch(_){}
     if(VP.modo==="off")vibra();
     const [a,b]=vpAjusta(r.t,k,k);vpPrev(g,{ini:a,fin:b,color:g.color,borrar:g.borrar})};
   // 3.7: tiradores del subrayado recién hecho: al cogerlos, el gesto sigue desde el otro extremo
@@ -864,15 +864,18 @@ function vpEnlazaSub(s){
   z.addEventListener("pointerdown",e=>{if(VP.asas&&!(e.target.closest&&e.target.closest(".asa")))vpQuitaAsas();
     if(e.isPrimary===false||VP.pinza){VP.cancelaGesto();return}const pg=VP.doc&&pagDe(e);if(!pg)return;VP.supr=false;
     if(VP.modo!=="off"){e.preventDefault();VP.supr=true;empieza(e,pg);return}
+    // 3.11.1: el Apple Pencil y la velocidad de Aa › Subrayado valen también en los PDF
+    const S=PREF.lector.sub||{},largo=(SUB_VEL[S.vel]||SUB_VEL.normal).largo;
+    if(e.pointerType==="pen"&&S.lapiz&&S.lapiz!=="dedo"){e.preventDefault();VP.supr=true;VP.color=PREF.lector.color||VP.color;empieza(e,pg,{lapiz:true,borrar:S.lapiz==="borrar"});return}
     const x0=e.clientX,y0=e.clientY;clearTimeout(lp);const n=++lpN;
-    lp=setTimeout(()=>{ESPERA.quita();VP.supr=true;VP.color=PREF.lector.color||VP.color;empieza(e,pg)},480);
+    lp=setTimeout(()=>{ESPERA.quita();VP.supr=true;VP.color=PREF.lector.color||VP.color;empieza(e,pg)},largo);
     // 3.7: mientras se mantiene, la palabra se va coloreando
     (async()=>{let rects=null;const p=pto(e);
       if(tx()){const x=document.elementFromPoint(p.clientX,p.clientY),sp=x&&x.closest?x.closest("[data-o]"):null;if(sp&&!sp.classList.contains("vt-s"))rects=[...sp.getClientRects()]}
       else{const r=await vpGeo(pg.i).catch(()=>null);if(!r||n!==lpN)return;const [x,y]=vpPunto(p,pg),k=vpLetra(r,x,y);if(k<0)return;const [a,b]=vpAjusta(r.t,k,k);
         const c=pg.el.getBoundingClientRect(),ox=parseFloat(pg.el.style.getPropertyValue("--ox"))||0,oy=parseFloat(pg.el.style.getPropertyValue("--oy"))||0;
         rects=vpCajas(r,a,b).map(q=>({left:q.x+c.left-ox,top:q.y+c.top-oy,width:q.w,height:q.h}))}
-      if(rects&&n===lpN&&!g)ESPERA.muestra(rects,PREF.lector.color||VP.color,480)})();
+      if(rects&&n===lpN&&!g)ESPERA.muestra(rects,PREF.lector.color||VP.color,largo)})();
     const cancela=ev=>{if(Math.hypot(ev.clientX-x0,ev.clientY-y0)>10){clearTimeout(lp);lpN++;ESPERA.quita();z.removeEventListener("pointermove",cancela)}};
     z.addEventListener("pointermove",cancela);z.addEventListener("pointerup",()=>{clearTimeout(lp);lpN++;ESPERA.quita();z.removeEventListener("pointermove",cancela)},{once:true})},true);
   const mueve=e=>{if(!g)return;const k=letra(e,g.pg,g.r);if(k<0)return;g.b=k;
@@ -891,6 +894,7 @@ function vpEnlazaSub(s){
     if(x.asa){VP.oculta=null;
       if(Math.hypot(e.clientX-x.x0,e.clientY-x.y0)<9){vpPintaSubs(x.i);const m=vpTodas().find(y=>y.id===x.marca.id);if(m)vpHojaMarca(m);return}
       const n=await vpAjustaMarca(x.i,x.marca,x.a,x.b);if(n)vpAsas(n);return}
+    if(x.lapiz&&Math.hypot(e.clientX-x.x0,e.clientY-x.y0)<4){VP.supr=false;vpPintaSubs(x.i);return}   // un toque con el Pencil: como el dedo
     if(x.a===x.b&&VP.modo!=="off"){   // un toque en modo Subrayar: si cae en un subrayado, se abre; si no, nada
       const m=tx()?vtMarcaDe(e):(()=>{const [px,py]=vpPunto(e,x.pg);return vpMarcaEn(x.r,x.i,px,py)})();vpPintaSubs(x.i);if(m)vpHojaMarca(m);return}
     const n=await vpSubraya(x.i,x.a,x.b,x.borrar);if(n&&!x.borrar)vpAsas(n)};

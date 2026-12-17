@@ -86,7 +86,7 @@ with sync_playwright() as p:
         pg.evaluate("()=>cerrarHoja(true)"); pg.wait_for_timeout(200)
         # --- orden por valoración
         pg.evaluate("()=>menuVista()"); pg.wait_for_timeout(300)
-        ok("Mi valoración" in pg.inner_text("#sheet"), "«Ordenar y ver» tiene «Mi valoración»")
+        ok("Tu valoración" in pg.inner_text("#sheet"), "«Ordenar y ver» tiene «Tu valoración»")
         pg.evaluate("()=>cerrarHoja(true)")
         # --- resumen: la ficha sale en todos los formatos
         pg.evaluate("""async id=>{const m=await DB.get('libros',id);await DB.cambiarMarcas([{id:'t228',libro:id,cap:0,ini:0,fin:2,color:'amarillo',texto:'Texto de prueba',nota:'',fecha:Date.now(),mod:Date.now()}],[]);location.hash='#resumen/'+id}""", ID)
