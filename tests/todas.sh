@@ -5,11 +5,11 @@
 #   AXE=… bash tests/todas.sh margen v2211                solo esas
 # Necesita: python3 con playwright y Pillow, node, y «npm ci» hecho en servidor/ (para las de sincronización).
 # Las que usan el servidor de sincronización arrancan uno local vacío cada una (wrangler, puerto 8787).
-# Al añadir una prueba nueva, hay que apuntarla aquí (en SIN o en CON).
+# Al añadir una prueba nueva, se pone en la carpeta de su tema y hay que apuntarla aquí (en SIN o en CON).
 set -u
 cd "$(dirname "$0")/.."
 export AXE="${AXE:-node_modules/axe-core/axe.min.js}"
-SIN="prueba v311 v3111 rendimiento v219 v220 v221 v2211 v222 v223 organizar fusion orden recuperar v214 v215 subrayado continuo estilo safari paginas tamano ubicacion portadas margen guiones alineacion carpeta v226 v227 v228 v229 v230 v2301 v231 v232 v233 v234 v236 v237 v238 v300 v310 v320 v330 v340 v350 v380 v390 v3100"
+SIN="prueba v312 v311 v3111 rendimiento v219 v220 v221 v2211 v222 v223 organizar fusion orden recuperar v214 v215 subrayado continuo estilo safari paginas tamano ubicacion portadas margen guiones alineacion carpeta v226 v227 v228 v229 v230 v2301 v231 v232 v233 v234 v236 v237 v238 v300 v310 v320 v330 v340 v350 v380 v390 v3100"
 CON="nube seguridad sinarchivo limpieza v224"
 elige(){ local f="" t; for t in $1; do [[ "$PEDIDAS" == *" $t "* ]] && f="$f $t"; done; echo "$f"; }
 if [ $# -gt 0 ]; then PEDIDAS=" $* "; SIN=$(elige "$SIN"); CON=$(elige "$CON"); fi
@@ -28,7 +28,9 @@ trap 'kill $WEB 2>/dev/null; para' EXIT
 sleep 1
 FALLAN=""
 # una prueba que falla se repite una vez: alguna depende del tiempo y falla de tarde en tarde con la máquina cargada
-una(){ timeout 420 python3 "tests/$1.py" > "/tmp/prueba_$1.log" 2>&1; }
+# 3.12: las pruebas van en carpetas por tema (tests/general, lector, subrayado, pdf, biblioteca, notas, sincronizar); se buscan por su nombre
+ruta(){ local f; f=$(ls tests/*/"$1".py 2>/dev/null | head -1); echo "${f:-tests/$1.py}"; }
+una(){ timeout 420 python3 "$(ruta "$1")" > "/tmp/prueba_$1.log" 2>&1; }
 pasa(){ echo "=== $1"; if una "$1" || { echo "    falla a la primera; se repite"; cp "/tmp/prueba_$1.log" "/tmp/prueba_$1.primera.log"; una "$1"; }; then echo "    bien ($(grep -c '✓' /tmp/prueba_$1.log) comprobaciones)"; else echo "    FALLA"; grep '✗' "/tmp/prueba_$1.log" | head -8; tail -4 "/tmp/prueba_$1.log"; FALLAN="$FALLAN $1"; fi; }
 for t in $SIN; do pasa "$t"; done
 if [ -n "$CON" ] && curl -s -m 2 http://127.0.0.1:8787/ >/dev/null; then echo "Ya hay un servidor en el puerto 8787: páralo antes (las pruebas necesitan uno vacío)."; exit 1; fi
