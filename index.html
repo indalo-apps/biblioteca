@@ -9,7 +9,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-version" content="3.13">
+<meta name="app-version" content="3.14">
 <meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121214" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -39,15 +39,15 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Biblioteca: un libro abierto con una frase subrayada en amarillo">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="css/base.css?r=c10a28ec">
-<link rel="stylesheet" href="css/biblioteca.css?r=c10a28ec">
-<link rel="stylesheet" href="css/hojas.css?r=c10a28ec">
-<link rel="stylesheet" href="css/notas.css?r=c10a28ec">
-<link rel="stylesheet" href="css/inicio.css?r=c10a28ec">
-<link rel="stylesheet" href="css/ajustes.css?r=c10a28ec">
-<link rel="stylesheet" href="css/resumen.css?r=c10a28ec">
-<link rel="stylesheet" href="css/lector.css?r=c10a28ec">
-<link rel="stylesheet" href="css/pdf.css?r=c10a28ec">
+<link rel="stylesheet" href="css/base.css?r=cbb40a64">
+<link rel="stylesheet" href="css/biblioteca.css?r=cbb40a64">
+<link rel="stylesheet" href="css/hojas.css?r=cbb40a64">
+<link rel="stylesheet" href="css/notas.css?r=cbb40a64">
+<link rel="stylesheet" href="css/inicio.css?r=cbb40a64">
+<link rel="stylesheet" href="css/ajustes.css?r=cbb40a64">
+<link rel="stylesheet" href="css/resumen.css?r=cbb40a64">
+<link rel="stylesheet" href="css/lector.css?r=cbb40a64">
+<link rel="stylesheet" href="css/pdf.css?r=cbb40a64">
 </head>
 <body>
 <div id="barra-act" hidden role="status">Actualizando a la versión nueva…</div>
@@ -122,6 +122,7 @@
       <button class="btn icono" data-a="p-indice" aria-label="Contenido"><span data-i="lista"></span></button>
       <button class="btn icono" data-a="p-marcadores" aria-label="Marcadores"><span data-i="panelmarc"></span></button>
       <button class="btn icono" data-a="p-notas" aria-label="Subrayados y notas"><span data-i="notas"></span></button>
+      <button class="btn icono" data-a="p-xray" aria-label="X-Ray: personajes, lugares y términos"><span data-i="xray"></span></button>
     </div>
     <div id="lt-titulo"></div>
     <div class="pill" role="group" aria-label="Herramientas">
@@ -168,42 +169,45 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="imprimir" aria-hidden="true"></div>
 
-<script src="js/jszip.min.js?r=c10a28ec"></script>
-<script src="js/epub.js?r=c10a28ec"></script>
-<script src="js/formatos.js?r=c10a28ec"></script>
-<script src="js/lector.js?r=c10a28ec"></script>
-<script src="js/fluido.js?r=c10a28ec"></script>
-<script src="js/resumen.js?r=c10a28ec"></script>
-<script src="js/orden.js?r=c10a28ec"></script>
-<script src="js/seguridad.js?r=c10a28ec"></script>
-<script src="js/organizar.js?r=c10a28ec"></script>
-<script src="js/datos.js?r=c10a28ec"></script>
-<script src="js/cuaderno.js?r=c10a28ec"></script>
-<script src="js/saltocap.js?r=c10a28ec"></script>
-<script src="js/explorar.js?r=c10a28ec"></script>
-<script src="js/app.js?r=c10a28ec"></script>
-<script src="js/estante.js?r=c10a28ec"></script>
-<script src="js/leer.js?r=c10a28ec"></script>
-<script src="js/opciones.js?r=c10a28ec"></script>
-<script src="js/arranque.js?r=c10a28ec"></script>
-<script src="js/tarjeta.js?r=c10a28ec"></script>
-<script src="js/notas.js?r=c10a28ec"></script>
-<script src="js/paneles.js?r=c10a28ec"></script>
-<script src="js/extras.js?r=c10a28ec"></script>
-<script src="js/papelera.js?r=c10a28ec"></script>
-<script src="js/limpieza.js?r=c10a28ec"></script>
-<script src="js/ajustes.js?r=c10a28ec"></script>
-<script src="js/inicio.js?r=c10a28ec"></script>
-<script src="js/estadisticas.js?r=c10a28ec"></script>
-<script src="js/vocab.js?r=c10a28ec"></script>
-<script src="js/wiki.js?r=c10a28ec"></script>
-<script src="js/cuadernos.js?r=c10a28ec"></script>
-<script src="js/nube.js?r=c10a28ec"></script>
-<script src="js/carpeta.js?r=c10a28ec"></script>
-<script src="js/apple.js?r=c10a28ec"></script>
-<script src="js/visorpdf.js?r=c10a28ec"></script>
-<script src="js/pdfmas.js?r=c10a28ec"></script>
-<script src="js/ultimavez.js?r=c10a28ec"></script>
-<script src="js/diag.js?r=c10a28ec"></script>
+<script src="js/jszip.min.js?r=cbb40a64"></script>
+<script src="js/epub.js?r=cbb40a64"></script>
+<script src="js/formatos.js?r=cbb40a64"></script>
+<script src="js/lector.js?r=cbb40a64"></script>
+<script src="js/fluido.js?r=cbb40a64"></script>
+<script src="js/resumen.js?r=cbb40a64"></script>
+<script src="js/orden.js?r=cbb40a64"></script>
+<script src="js/seguridad.js?r=cbb40a64"></script>
+<script src="js/organizar.js?r=cbb40a64"></script>
+<script src="js/datos.js?r=cbb40a64"></script>
+<script src="js/cuaderno.js?r=cbb40a64"></script>
+<script src="js/saltocap.js?r=cbb40a64"></script>
+<script src="js/explorar.js?r=cbb40a64"></script>
+<script src="js/app.js?r=cbb40a64"></script>
+<script src="js/estante.js?r=cbb40a64"></script>
+<script src="js/leer.js?r=cbb40a64"></script>
+<script src="js/opciones.js?r=cbb40a64"></script>
+<script src="js/arranque.js?r=cbb40a64"></script>
+<script src="js/tarjeta.js?r=cbb40a64"></script>
+<script src="js/notas.js?r=cbb40a64"></script>
+<script src="js/paneles.js?r=cbb40a64"></script>
+<script src="js/extras.js?r=cbb40a64"></script>
+<script src="js/papelera.js?r=cbb40a64"></script>
+<script src="js/limpieza.js?r=cbb40a64"></script>
+<script src="js/ajustes.js?r=cbb40a64"></script>
+<script src="js/inicio.js?r=cbb40a64"></script>
+<script src="js/estadisticas.js?r=cbb40a64"></script>
+<script src="js/vocab.js?r=cbb40a64"></script>
+<script src="js/wiki.js?r=cbb40a64"></script>
+<script src="js/xray.js?r=cbb40a64"></script>
+<script src="js/pistas.js?r=cbb40a64"></script>
+<script src="js/articulo.js?r=cbb40a64"></script>
+<script src="js/cuadernos.js?r=cbb40a64"></script>
+<script src="js/nube.js?r=cbb40a64"></script>
+<script src="js/carpeta.js?r=cbb40a64"></script>
+<script src="js/apple.js?r=cbb40a64"></script>
+<script src="js/visorpdf.js?r=cbb40a64"></script>
+<script src="js/pdfmas.js?r=cbb40a64"></script>
+<script src="js/ultimavez.js?r=cbb40a64"></script>
+<script src="js/diag.js?r=cbb40a64"></script>
 </body>
 </html>

@@ -66,7 +66,7 @@ function cabecerasCors(req) {
     "Access-Control-Allow-Origin": o,
     "Access-Control-Allow-Methods": "GET, PUT, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Nueva",
-    "Access-Control-Expose-Headers": "X-Version, X-Formato",
+    "Access-Control-Expose-Headers": "X-Version, X-Formato, X-Url, X-Tipo",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin",
   };
@@ -153,6 +153,10 @@ async function atiende(req, env) {
   await prepara(env);
   const mal = await compruebaClave(req, env);
   if (mal) return mal;
+
+  // 3.14: un artículo de la web para leerlo como libro. La app no puede pedir páginas de otras webs (el navegador no la deja),
+  // así que lo pide este servidor y le pasa el HTML tal cual; la app saca el texto y lo guarda en el dispositivo. Solo con la clave.
+  if (ruta === "/articulo" && req.method === "GET") return traeArticulo(url.searchParams.get("u") || "");
 
   if (ruta === "/info" && req.method === "GET") {
     const e = await env.DB.prepare(`SELECT (SELECT v FROM estado WHERE id = 1) AS v, (SELECT fecha FROM estado WHERE id = 1) AS fecha,
@@ -318,6 +322,30 @@ async function atiende(req, env) {
     }
   }
   return error(404, "ruta", "No existe.");
+}
+
+// ── Traer un artículo (3.14) ─────────────────────────────────────────────────────────────────────────
+const MAX_ARTICULO = 6 * 1024 * 1024;
+const HOST_PRIVADO = /^(localhost|.*\.local|.*\.internal|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|0\.|\[?::1\]?|\[?f[cd][0-9a-f]{2}:)/i;
+async function traeArticulo(u) {
+  let dir;
+  try { dir = new URL(u); } catch (e) { return error(400, "url", "La dirección no es válida."); }
+  if (!/^https?:$/.test(dir.protocol) || HOST_PRIVADO.test(dir.hostname) || u.length > 4000) return error(400, "url", "Solo direcciones de páginas web (http o https).");
+  let r;
+  try {
+    r = await fetch(dir.toString(), { redirect: "follow", signal: AbortSignal.timeout(20000),
+      headers: { "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+        "Accept": "text/html,application/xhtml+xml;q=0.9,text/plain;q=0.8", "Accept-Language": "es-ES,es;q=0.9,en;q=0.8" } });
+  } catch (e) { return error(502, "red", "No se ha podido abrir esa página (no contesta o tarda demasiado)."); }
+  if (!r.ok) return error(502, "pagina", `La página ha contestado con un error (${r.status}).`);
+  const tipo = (r.headers.get("Content-Type") || "").toLowerCase();
+  if (tipo && !/text\/html|application\/xhtml|text\/plain/.test(tipo)) return error(415, "tipo", "Esa dirección no es una página de texto (quizá es un PDF o una imagen: descárgalo y añádelo como libro).");
+  const lector = r.body.getReader(), trozos = []; let n = 0;
+  for (;;) { const { done, value } = await lector.read(); if (done) break; n += value.byteLength;
+    if (n > MAX_ARTICULO) { try { await lector.cancel(); } catch (e) {} return error(413, "grande", "La página es demasiado grande."); }
+    trozos.push(value); }
+  const o = new Uint8Array(n); let p = 0; for (const t of trozos) { o.set(t, p); p += t.byteLength; }
+  return new Response(o, { headers: { "Content-Type": "application/octet-stream", "X-Url": r.url || dir.toString(), "X-Tipo": tipo || "text/html", "Cache-Control": "no-store" } });
 }
 
 // ── Borrar un libro de los que quedaron (con sus partes, si era grande) ──────────────────────────────

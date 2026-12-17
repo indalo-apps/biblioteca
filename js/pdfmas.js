@@ -94,6 +94,7 @@ function vtAplica(){
   s.dataset.lt=temaDe(PREF.lector.tema).id;s.dataset.ld=lectorOscuro()?"oscuro":"claro";
   const st=h.style;st.setProperty("--fs",vtFs()+"px");st.setProperty("--lh",[1.4,1.6,1.85,1.2][q.lh]||1.6);
   st.setProperty("--lf",(FUENTES[q.fuente]||FUENTES.newyork).css);st.setProperty("--lw",q.negrita?"600":"400");st.setProperty("--al",q.justificar?"justify":"left");
+  st.setProperty("--le",["0",".04em",".08em"][q.le]||"0");st.setProperty("--pe",["0",".16em",".32em"][q.pe]||"0");   // 3.14
 }
 // cambia el tamaño de la letra sin moverse del sitio (la misma parte de la misma página)
 function vtCambiaFs(d){

@@ -93,6 +93,9 @@
 .b-fila .btn.lt{flex-direction:row;font-size:.9rem;gap:.3em}
 .tab-s{display:flex;margin:.2rem 0 .6rem}
 .tab-s .seg{width:100%}
+/* 3.14: cinco pestañas (con X-Ray): más justas, para que quepan en el iPhone */
+.tab-s .seg button{flex:1 1 auto;padding:0 .4em;font-size:.92rem;white-space:nowrap}
+@media(max-width:380px){.tab-s .seg button{padding:0 .25em;font-size:.84rem}}
 
 /* ---------- 1.1 ---------- */
 /* subrayados pintados con cajas cuando el navegador no tiene la API de resaltado */
@@ -394,3 +397,35 @@ input[type=range]{accent-color:var(--ac)}
 /* 3.10: el primer aviso del lector sale arriba, sin tapar la barra ni las flechas */
 .toast.arriba,.en-lector .toast.arriba,#lector.chrome~.toast.arriba{top:calc(env(safe-area-inset-top) + 3.6rem);bottom:auto;transform:translate(-50%,-30px)}
 .toast.arriba.on{transform:translate(-50%,0);pointer-events:none}   /* no tiene botones: no estorba al subrayar debajo */
+
+/* 3.14: espacio entre letras y entre palabras (por encima del estilo del libro) */
+#lt-cols.esp-l,#lt-cols.esp-l *{letter-spacing:var(--le)!important}
+#lt-cols.esp-p,#lt-cols.esp-p *{word-spacing:var(--pe)!important}
+/* 3.14: pistas de palabras: una capa encima del texto, dentro del bloque de columnas (se mueve con la página) */
+#lt-cols .capa-ww{position:absolute;left:0;top:0;width:0;height:0;z-index:1;pointer-events:none;letter-spacing:0!important;word-spacing:0!important}
+#lt-cols .capa-ww i{position:absolute;left:0;top:0;font-style:normal;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;font-weight:500;
+  font-size:max(10px,calc(var(--fs,20px)*.46));line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;
+  color:var(--lmut);text-indent:0;hyphens:none}
+#lt-cols .capa-ww i.en{font-style:italic}
+/* 3.14: X-Ray */
+.xr-int{margin-top:0}
+.xr-f{margin:.2rem 0 .5rem;flex-wrap:wrap}
+.xr-f small{color:inherit;opacity:.75;font-weight:400;margin-left:.15em}
+.xr-h{margin:.3rem 0 .6rem}
+.xr-l .fila-m{padding:.55rem .2rem}
+.xr-n{display:flex;flex-direction:column;gap:.15rem;flex:1;min-width:0}
+.xr-n b{font-weight:600}
+.xr-fr{display:flex;gap:1px;height:12px;margin-top:.25rem;width:100%;max-width:340px;align-items:stretch}
+.xr-fr i{flex:1;border-radius:1px;background:var(--ac);opacity:var(--a);min-width:0}
+.xr-fr i.xr-fut{background:repeating-linear-gradient(135deg,var(--line) 0 2px,transparent 2px 4px);opacity:1}
+.xr-fr-g .xr-fr{height:18px;max-width:none;margin:.2rem 0 .6rem}
+.xr-atras{margin:0 0 .4rem;padding-left:.4rem}
+.panel-c h3.xr-titulo{margin:.3rem 0 .2rem;font-size:1.3rem;text-transform:none;letter-spacing:0;color:var(--fg)}
+.xr-tr{display:block;margin-top:.15rem;line-height:1.4}
+.xr-tr mark{background:none;color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:2px}
+.xr-q{margin-top:.8rem}
+.xr-qi{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.4rem .2rem}
+.xr-quita{margin-top:1rem}
+.art-fila{display:flex;gap:.5rem;align-items:stretch}
+.art-fila input{flex:1;min-width:0}
+.art-pega textarea{width:100%;font:inherit}

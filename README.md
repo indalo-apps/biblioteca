@@ -21,6 +21,7 @@ Desde la 2.0 se parece a la app Libros del iPhone y del Mac: **Inicio** con «Se
 - Notas de todos los libros: subrayados, notas con etiquetas y enlaces, vocabulario, consultas de Wikipedia, glosario de cada libro y cuadernos con fragmentos de varios libros.
 - Tarjeta de cita, «PDF con tus subrayados» y estadísticas con «Tu año leyendo».
 - PDF como los EPUB: subrayar, marcadores, dos páginas, desplazamiento continuo, recortar márgenes, «Leer como texto» y PDF escaneados (con OCR en el ordenador).
+- Espacio entre letras y entre palabras; X-Ray (personajes, lugares y términos del libro); pistas de palabras encima de las palabras poco corrientes en los libros en inglés; artículos de la web guardados como libros.
 - Buscar en todo (libros, subrayados, notas y texto de dentro), importar de Libros de Apple y sincronizar subrayados, notas y página entre dispositivos con tu propio servidor (los libros no se suben).
 
 El detalle de cada versión, con los archivos y nombres del código, está en [`NOVEDADES.md`](NOVEDADES.md).
@@ -33,6 +34,7 @@ Usa la API de resaltado CSS (iOS 17.2 o más); en navegadores sin ella, los subr
 - `js/`: el código de la app en partes (`lector.js`, `visorpdf.js`, `estante.js`, `notas.js`, `nube.js`…) y JSZip.
 - `css/`: los estilos, por componentes.
 - `iconos/`, `letras/` (Literata), `pdfjs/` (PDF.js) y `pdflib/` (pdf-lib).
+- `datos/`: lo que se baja solo al usarlo y se guarda en su propia caché (`pistas-en-1.json` de las pistas de palabras y `readability.js`); ver `datos/LEEME.md`.
 - `herramientas/`: `sellar.js` (versiones y caché) y `pdf_con_texto.py` (OCR de PDF escaneados en el ordenador).
 - `tests/`: las pruebas, en carpetas por tema (`general`, `lector`, `subrayado`, `pdf`, `biblioteca`, `notas`, `sincronizar`); `datos/` y `hacer_epub.py` sirven a todas.
 - `servidor/`: el servidor de sincronización (Cloudflare Worker).
@@ -46,13 +48,17 @@ Usa la API de resaltado CSS (iOS 17.2 o más); en navegadores sin ella, los subr
 
 ## Servidor de sincronización
 
-Carpeta `servidor/` (Cloudflare Worker `biblioteca-nube`, en https://biblioteca-nube.carlos-bd9.workers.dev). Se despliega solo desde GitHub con Workers Builds al subir cambios a `main` (carpeta raíz `servidor`); la base de datos D1 y el espacio KV los creó Cloudflare en el primer despliegue y las tablas se crean solas. Desde la 3.3 el servidor no sube ni baja libros: solo los lista (`/info`) y borra los que quedaron en KV (`DELETE /libro/:id`); `PUT /libro` solo funciona en el servidor local de las pruebas (`--var PERMITIR_SUBIR:1`). Pruebas: `cd servidor && npm ci && npx wrangler dev --port 8787` y `node pruebas.mjs`; y las de la app con dos dispositivos: `python3 tests/sincronizar/nube.py` (servidor local vacío, ver cabecera del archivo).
+Carpeta `servidor/` (Cloudflare Worker `biblioteca-nube`, en https://biblioteca-nube.carlos-bd9.workers.dev). Se despliega solo desde GitHub con Workers Builds al subir cambios a `main` (carpeta raíz `servidor`); la base de datos D1 y el espacio KV los creó Cloudflare en el primer despliegue y las tablas se crean solas. Desde la 3.14 trae también artículos de la web (`GET /articulo?u=…`, con la clave; solo páginas http/https públicas, hasta 6 MB) porque la app no puede pedir páginas de otras webs. Desde la 3.3 el servidor no sube ni baja libros: solo los lista (`/info`) y borra los que quedaron en KV (`DELETE /libro/:id`); `PUT /libro` solo funciona en el servidor local de las pruebas (`--var PERMITIR_SUBIR:1`). Pruebas: `cd servidor && npm ci && npx wrangler dev --port 8787` y `node pruebas.mjs`; y las de la app con dos dispositivos: `python3 tests/sincronizar/nube.py` (servidor local vacío, ver cabecera del archivo).
 
 ## Autores
 
 Carlos Moreno Otto.
 
 ## Fuentes
+
+[Readability.js](https://github.com/mozilla/readability) de Mozilla (Apache 2.0), para sacar el texto de los artículos de la web (en `datos/`, se carga solo al usarlo).
+
+Pistas de palabras (`datos/pistas-en-1.json`, CC BY-SA 4.0): frecuencias de [wordfreq](https://github.com/rspeer/wordfreq) (CC BY-SA 4.0), [WordNet 3.0](https://wordnet.princeton.edu/) (licencia de WordNet) y traducciones del [Multilingual Central Repository](http://adimen.si.ehu.es/web/MCR/) (CC BY 3.0).
 
 [JSZip](https://stuk.github.io/jszip/) 3.10.1 (MIT), para leer y escribir archivos zip (EPUB, .docx y copias).
 
