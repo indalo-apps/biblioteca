@@ -11,7 +11,7 @@ const COLORES=[
   {id:"verde",nombre:"Idea",css:"#6cc07a",fondo:"rgba(108,192,122,.45)",fondoN:"rgba(108,192,122,.34)"},
   {id:"rosa",nombre:"Duda",css:"#ff8fb1",fondo:"rgba(255,143,177,.48)",fondoN:"rgba(255,143,177,.36)"},
   {id:"azul",nombre:"Dato",css:"#6fb1ff",fondo:"rgba(111,177,255,.45)",fondoN:"rgba(111,177,255,.34)"},
-  {id:"linea",nombre:"Subrayado",css:"#d9534f",fondo:"",fondoN:""}
+  {id:"linea",nombre:"Línea",css:"#d9534f",fondo:"",fondoN:""}
 ];
 COLORES.forEach(c=>{c.css0=c.css});
 // 2.15: cada tipo lleva además una forma, para no depender solo del color

@@ -323,8 +323,8 @@ function alAbrirEnlaza(h){
 async function alAbrirApp(){
   if(PREF.alAbrir!=="libro"||location.hash)return;
   try{
-    const l=(await DB.todos("libros")).filter(m=>!m.sinArchivo&&m.ultimo).sort((a,b)=>(b.ultimo||0)-(a.ultimo||0))[0];
-    if(!l||!(await DB.get("archivos",l.id)))return;
+    const l=(await DB.todos("libros")).filter(m=>m.ultimo).sort((a,b)=>(b.ultimo||0)-(a.ultimo||0))[0];   // 3.11.1: si al último le falta el archivo, se ve la biblioteca (como dice Ajustes)
+    if(!l||l.sinArchivo||!(await DB.get("archivos",l.id)))return;
     history.replaceState(null,"","#leer/"+l.id);
   }catch(e){}
 }
