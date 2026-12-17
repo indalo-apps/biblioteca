@@ -45,7 +45,11 @@
 .aj-t{font-weight:700;font-size:1.02rem}
 .aj-e{margin-left:auto;color:var(--mut);font-size:.88rem;text-align:right}
 .aj-c{padding:0 0 1rem}
-.aj-c>h3:first-child{margin-top:.2rem}
+.aj-c>h4:first-child{margin-top:.2rem}
+.aj-c h4{margin:1.1rem 0 .4rem;font-size:.82rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+/* 3.12: títulos de los cuatro bloques de Ajustes */
+.sheet h3.aj-bloque{margin:1.5rem 0 .2rem;padding-bottom:.35rem;border-bottom:1px solid var(--line)}
+.sheet h3.aj-bloque:first-of-type{margin-top:.6rem}
 a.btn{color:var(--fg);text-decoration:none}
 .aa-ayuda{margin:.4rem 0}.aa-ayuda>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--mut);font-size:.9rem}
 /* 2.38 · Limpiar la biblioteca */

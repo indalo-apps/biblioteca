@@ -11,10 +11,10 @@
   "lang": "es",
   "categories": ["books", "education"],
   "icons": [
-    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
-    {"src": "icon-1024.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any"},
-    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+    {"src": "iconos/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "iconos/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "iconos/icon-1024.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any"},
+    {"src": "iconos/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
   ],
   "file_handlers": [
     {
@@ -26,13 +26,13 @@
         "text/markdown": [".md", ".markdown"],
         "application/vnd.comicbook+zip": [".cbz"]
       },
-      "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"}],
+      "icons": [{"src": "iconos/icon-192.png", "sizes": "192x192", "type": "image/png"}],
       "launch_type": "single-client"
     }
   ],
   "shortcuts": [
-    {"name": "Seguir leyendo", "short_name": "Seguir", "url": "./?ver=seguir", "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"}]},
-    {"name": "Notas", "url": "./?ver=notas", "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"}]},
-    {"name": "Buscar", "url": "./?ver=buscar", "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"}]}
+    {"name": "Seguir leyendo", "short_name": "Seguir", "url": "./?ver=seguir", "icons": [{"src": "iconos/icon-192.png", "sizes": "192x192", "type": "image/png"}]},
+    {"name": "Notas", "url": "./?ver=notas", "icons": [{"src": "iconos/icon-192.png", "sizes": "192x192", "type": "image/png"}]},
+    {"name": "Buscar", "url": "./?ver=buscar", "icons": [{"src": "iconos/icon-192.png", "sizes": "192x192", "type": "image/png"}]}
   ]
 }
