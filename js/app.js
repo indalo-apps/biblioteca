@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["3.16.1",["☁︎ Nuevo distintivo en la portada de los libros que no están en este dispositivo: un círculo claro con una nube de línea, como los demás iconos de la app. Nube con flecha: está en tu nube y se baja al tocarlo. Nube tachada: no está ni aquí ni en tu nube. Se distinguen por la forma, no por el color, y se ven igual sobre cualquier portada."]],
   ["3.16",["🖼 Las portadas de tus libros se ven en todos tus dispositivos, aunque el libro no esté en ese: cada dispositivo sube a tu nube una miniatura pequeña de la portada de los libros que tiene (cifrada con tu clave, como los libros) y los demás la bajan. Ocupan muy poco: unos 10 KB cada una, y solo se guardan las de los libros que no tienes.","Cuando bajas el libro, su portada buena sale del propio archivo. Tus subrayados, notas y página no cambian."]],
   ["3.15.1",["📁 Cuando vuelves a dar permiso a tu carpeta de libros en el ordenador (con el botón, desde «Ver los libros de la carpeta» o porque el navegador lo da solo al volver a la app), Biblioteca une en seguida los libros que te faltaban y los sube a tu nube.","☁︎ Los libros que se unen mientras ya está subiendo ya no se quedan fuera: van en otra tanda al terminar."]],
   ["3.15",["☁︎ Libros en tu nube: los archivos de tus libros se guardan también en tu servidor, cifrados en el dispositivo con tu clave (Cloudflare no puede leerlos). Un libro que no tengas en el iPad o el iPhone sale con la nube y la flecha en la portada y se baja solo al tocarlo, con una barrita.","Para activarlo, escribe tu clave una vez en cada dispositivo: Ajustes › Libros en tu nube. Desde ahí, «Subir lo que falta» sube los que ya tienes (el ordenador con tu carpeta conectada los tiene todos).","Si quieres ahorrar sitio, elige en Ajustes cuántos libros guarda cada dispositivo; los demás se quitan solo de ahí cuando tu servidor confirma que los tiene enteros, y se vuelven a bajar al tocarlos. «Tener siempre en este dispositivo», en las opciones de cada libro, los deja fijos.","Tus subrayados, notas, marcadores y página no cambian: siguen yendo por la sincronización de siempre y nunca se tocan al subir, bajar o quitar un archivo."]],
@@ -119,6 +120,8 @@ const IC={xray:'<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c.6-3.3 2.8-5.2
   cuaderno:'<path d="M7 3.5h10.5a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H7z"/><path d="M7 3.5H5.5M7 20.5H5.5M4 7.5h3M4 12h3M4 16.5h3M10.5 8h5M10.5 11.5h5"/>',
   enlace:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/>',
   nube:'<path d="M7 18.5h10.5a4 4 0 0 0 .6-8 6 6 0 0 0-11.6 1.6A3.4 3.4 0 0 0 7 18.5z"/>',
+  nubebaja:'<path d="M9.3 18H7a3.4 3.4 0 0 1-.5-6.8 6 6 0 0 1 11.6-1.6 4.2 4.2 0 0 1-.4 8.4h-3"/><path d="M12 11.5v9.5M8.8 17.8l3.2 3.2 3.2-3.2"/>',
+  nubeno:'<path d="M7 18.5h10.5a4 4 0 0 0 .6-8 6 6 0 0 0-11.6 1.6A3.4 3.4 0 0 0 7 18.5z"/><path d="M4 4l16 16"/>',
   sincro:'<path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3M18 3v4h-4M6 21v-4h4"/>'
 };
 // texto sin tildes ni mayúsculas y con la MISMA longitud (para buscar y luego señalar lo encontrado en el texto original)

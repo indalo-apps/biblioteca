@@ -232,7 +232,8 @@ function lnPintaBarra(id){
 // distintivo de la portada: en tu nube (se baja al tocarlo) o en ningún sitio que la app conozca
 function lnBadge(m){
   if(!m.sinArchivo)return "";
-  return lnEnNube(m.id)?`<span class="nube-b nb-nube" aria-hidden="true" title="En tu nube">☁︎<small>↓</small></span>`:`<span class="nube-b" aria-hidden="true" title="No está en este dispositivo">☁︎</span>`;
+  // 3.16.1: círculo claro con icono de línea; se distinguen por la forma (flecha o tachado), no por el color
+  return lnEnNube(m.id)?`<span class="nube-b nb-nube" aria-hidden="true" title="En tu nube: se baja al tocarlo">${icono("nubebaja")}</span>`:`<span class="nube-b" aria-hidden="true" title="No está en este dispositivo">${icono("nubeno")}</span>`;
 }
 const lnClase=m=>m.sinArchivo?(lnEnNube(m.id)?" sin-arch en-nube":" sin-arch"):"";
 // una línea con dónde está el archivo, con texto (no solo color)

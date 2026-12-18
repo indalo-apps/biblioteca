@@ -120,14 +120,14 @@
 /* 2.9 · Libros sin archivo en este dispositivo: portada en gris con una nube */
 .lib-p{position:relative}
 .lib-p.sin-arch img{filter:grayscale(1);opacity:.5}
-.nube-b{position:absolute;right:6px;bottom:6px;min-width:28px;height:28px;padding:0 6px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--fg);border:1.5px solid var(--fg);font-size:15px;line-height:1;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.nube-b{position:absolute;right:6px;bottom:6px;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--fg);border:1.5px solid var(--fg);box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.nube-b svg.ic{width:19px;height:19px;stroke-width:2}
 #aviso-arch .aviso label.btn{flex:none}
-#estante.lista .nube-b{min-width:20px;height:20px;font-size:11px;right:1px;bottom:1px;padding:0 3px;border-width:1px}
+#estante.lista .nube-b{width:20px;height:20px;right:1px;bottom:1px;border-width:1px}
+#estante.lista .nube-b svg.ic{width:14px;height:14px}
 .lib-p.sin-arch:not(.en-nube) .falsa{filter:none;opacity:1;background:#5c5c5c!important}
 /* 3.15 · En tu nube: portada casi normal y nube con flecha (se baja al tocarlo); barrita mientras se baja */
 .lib-p.sin-arch.en-nube img{filter:none;opacity:.88}
-.nube-b.nb-nube{background:var(--ac);color:var(--acf);border-color:var(--ac);gap:1px}
-.nube-b.nb-nube small{font-size:.8em;font-weight:700}
 .ln-bar{position:absolute;left:6px;right:6px;bottom:40px;height:22px;border-radius:11px;background:var(--bg);border:1.5px solid var(--fg);overflow:hidden;display:flex;align-items:center;justify-content:center}
 .ln-bar i{position:absolute;left:0;top:0;bottom:0;background:var(--ac2);transition:width .2s}
 .ln-bar b{position:relative;font-size:11px;color:var(--fg)}
