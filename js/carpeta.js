@@ -27,10 +27,16 @@ async function carpLeeH(){const d=await carpAbreDB();return new Promise((ok,no)=
 async function carpPermiso(pedir){
   const h=CARP.h;if(!h)return false;
   if(typeof h.queryPermission!=="function"){CARP.permiso="granted";return true}
-  const o={mode:"readwrite"};
+  const o={mode:"readwrite"},antes=CARP.permiso;
   try{CARP.permiso=await h.queryPermission(o);if(CARP.permiso!=="granted"&&pedir)CARP.permiso=await h.requestPermission(o)}catch(e){CARP.permiso="denied"}
+  // 3.15.1: se ha recuperado el permiso (por el botón, por «Ver los libros de la carpeta» o porque el navegador lo ha dado solo):
+  // se vuelve a repasar la carpeta, para unir los libros que faltan y subirlos a tu nube
+  if(antes&&antes!=="granted"&&CARP.permiso==="granted")setTimeout(()=>{if(!CARP.repasando)carpRepasar(false)},0);
   return CARP.permiso==="granted";
 }
+// 3.15.1: al volver a la app se mira si el navegador ya deja usar la carpeta (sin pedir nada)
+function carpMiraPermiso(){if(CARP.h&&CARP.permiso&&CARP.permiso!=="granted"&&document.visibilityState==="visible")carpPermiso(false).then(si=>{if(si&&typeof avisoSinArchivo==="function")avisoSinArchivo()})}
+document.addEventListener("visibilitychange",carpMiraPermiso);window.addEventListener("focus",carpMiraPermiso);
 
 /* ---- recorrer la carpeta ---- */
 // Lista los EPUB y PDF (con su subcarpeta, nombre, tamaño y fecha) sin leer su contenido. Salta «_subrayados», «_escaneados originales» y lo oculto.
@@ -143,13 +149,21 @@ function carpCambio(){if(!CARP.h)return;clearTimeout(CARP.t);CARP.t=setTimeout((
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&CARP.h&&CARP.permiso==="granted"){clearTimeout(CARP.t);carpEscribir()}});
 
 /* ---- al abrir la app, al conectar y al volver a dar permiso ---- */
-async function carpRepasar(conAviso){
+// 3.15.1: un solo repaso a la vez (si se pide otro mientras tanto, se espera al que está en marcha)
+function carpRepasar(conAviso){
+  if(CARP.repasando)return CARP.repasando;
+  CARP.repasando=carpRepasa(conAviso).finally(()=>{CARP.repasando=null});
+  return CARP.repasando;
+}
+async function carpRepasa(conAviso){
   if(!CARP.h||!(await carpPermiso(false))){if(typeof avisoSinArchivo==="function")avisoSinArchivo();return}
   try{
     await carpListar();
     const n=await carpUnirFichas();
     try{await carpApuntaUbic()}catch(e){}
     if(n){await renderBiblio()}else if(typeof avisoSinArchivo==="function")avisoSinArchivo();
+    // 3.15.1: los libros recién unidos suben a tu nube en seguida (si ya está subiendo, en una tanda más al terminar)
+    if(n&&typeof lnSubirTodo==="function"&&typeof lnSubirSolo==="function"&&lnSubirSolo())lnSubirTodo();
     const e=await carpEscribir();
     if(conAviso||n)toast([n?n+(n===1?" libro unido a su archivo de la carpeta":" libros unidos a sus archivos de la carpeta"):"",conAviso?"Carpeta lista"+(e?": "+e+(e===1?" resumen guardado":" resúmenes guardados")+" en «"+CARP_SUB+"»":""):""].filter(Boolean).join(". "));
   }catch(e){if(conAviso)toast("No se ha podido leer la carpeta: "+(e.message||e.name||"error"))}
