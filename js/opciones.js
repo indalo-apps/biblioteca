@@ -192,7 +192,7 @@ async function datosCopia(){
   return {app:"biblioteca",version:5,fecha:new Date().toISOString(),libros,marcas:await DB.todos("marcas"),borradas:store.get("bib.borradas",{}),quitados:store.get("bib.quitados",{}),fuera:store.get("bib.fuera",{}),
     colecciones:store.get("bib.colecciones",[]),colFuera:store.get("bib.col-fuera",{}),colAlta:store.get("bib.col-alta",{}),colOrden:store.get("bib.col-orden",null),vistas:vistasTodas(),lectura:store.get("bib.lectura",{}),objetivo:store.get("bib.objetivo",null),ritmo:store.get("bib.ritmo",null),subrayado:PREF.lector.sub,
     vocab:store.get("bib.vocab",[]),vocabBorr:store.get("bib.vocab-borr",{}),wiki:store.get("bib.wiki",[]),wikiBorr:store.get("bib.wiki-borr",{}),cita:store.get("bib.cita",null),letra:typeof letraParaCopia==="function"?letraParaCopia():null,copiaCarp:store.get("bib.copia-carp",0),
-    disps:store.get("bib.disps",{}),dispsBorr:store.get("bib.disps-borr",{}),cuad:store.get("bib.cuad",[]),cuadBorr:store.get("bib.cuad-borr",{})};
+    disps:store.get("bib.disps",{}),dispsBorr:store.get("bib.disps-borr",{}),cuad:store.get("bib.cuad",[]),cuadBorr:store.get("bib.cuad-borr",{}),rep:store.get("bib.rep",{}),ngVistas:store.get("bib.ng-vistas",[])};   // 3.17: repaso y vistas de Notas
 }
 async function exportarCopia(completa){
   const j=await datosCopia(),f=new Date().toISOString().slice(0,10);let ok=false;
@@ -268,6 +268,8 @@ async function fusionarDatos(j){
   if(typeof wkFusiona==="function")wkFusiona(j.wiki,j.wikiBorr);   // 3.9: consultas de Wikipedia
   if(typeof dispsFusiona==="function")dispsFusiona(j.disps,j.dispsBorr);   // 3.11: dispositivos conectados
   if(typeof cdFusiona==="function")cdFusiona(j.cuad,j.cuadBorr);   // 3.11: cuadernos
+  if(typeof repFusiona==="function")repFusiona(j.rep);   // 3.17: lo repasado (gana el mayor)
+  if(typeof ngVistasFusiona==="function")ngVistasFusiona(j.ngVistas);   // 3.17: vistas guardadas de Notas
   if(+j.copiaCarp>store.get("bib.copia-carp",0))store.set("bib.copia-carp",+j.copiaCarp);   // 2.26: «_subrayados» puesta al día en otro dispositivo
   if(j.quitados&&typeof j.quitados==="object")store.set("bib.quitados",Object.assign({},j.quitados,store.get("bib.quitados",{})));
   /* Libros de la copia que no están aquí (2.9): entran en la biblioteca como libros sin archivo, con su página, marcadores,

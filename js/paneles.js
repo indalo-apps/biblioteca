@@ -73,8 +73,8 @@ async function clicMarcadores(e,c){
 const todasMarcas=()=>{const t=[];MARC.forEach(l=>l.forEach(m=>t.push(m)));return t};
 const buscaMarca=id=>todasMarcas().find(m=>m.id===id)||null;
 function notasVisibles(){
-  const q=plano(NT.q.trim()).replace(/\s+/g," ");
-  const l=todasMarcas().filter(m=>(!NT.color||m.color===NT.color)&&(!NT.conNota||(m.nota||"").trim())&&(!NT.etiq||tieneEtq(m,NT.etiq))&&(!q||plano(m.texto+" "+(m.nota||"")+" "+(m.etiq||[]).join(" ")).replace(/\s+/g," ").includes(q)));
+  const bq=bqPartes(NT.q);
+  const l=todasMarcas().filter(m=>(!NT.color||m.color===NT.color)&&(!NT.conNota||(m.nota||"").trim())&&(!NT.etiq||tieneEtq(m,NT.etiq))&&(bq.vacia||bqCumple(bq,plano(m.texto+" "+(m.nota||"")+" "+(m.etiq||[]).join(" ")).replace(/\s+/g," "))));   // 3.17: palabras en cualquier orden, "frase" y -palabra
   return NT.orden==="fecha"?l.sort((a,b)=>(b.fecha||0)-(a.fecha||0)):NT.orden==="manual"?l.sort(porOrden):l.sort((a,b)=>a.cap-b.cap||a.ini-b.ini);
 }
 const etqSug=()=>etqUnicas([...todasMarcas().flatMap(m=>m.etiq||[]),...NT.sugG]);
@@ -111,7 +111,7 @@ function pintaNotas(c){
   const l=notasVisibles(),usados=COLORES.filter(k=>todas.some(m=>m.color===k.id)),nNota=todas.filter(m=>(m.nota||"").trim()).length,sel=NT.sel;
   let grupos="",prev=null;
   const fij=l.filter(m=>m.fija),res=l.filter(m=>!m.fija);
-  if(fij.length){grupos+=`<li class="nt-g"><h3>${icono("chincheta")}Fijadas</h3></li>`;fij.forEach(m=>{grupos+=itemNota(m)});if(NT.orden!=="pag"&&res.length)grupos+=`<li class="nt-g"><h3>Las demás</h3></li>`}
+  if(fij.length){grupos+=`<li class="nt-g"><h3>${icono("esencial")}Esenciales</h3></li>`;fij.forEach(m=>{grupos+=itemNota(m)});if(NT.orden!=="pag"&&res.length)grupos+=`<li class="nt-g"><h3>Las demás</h3></li>`}
   res.forEach(m=>{if(NT.orden==="pag"){const g=etiquetaPos(m.cap,m.ini);if(g!==prev){grupos+=`<li class="nt-g"><h3>${esc(g)}</h3></li>`;prev=g}}grupos+=itemNota(m)});
   const verAcc=NT.mas||!!sel||NT.mapa;
   c.innerHTML=`<div class="nt-cab">
@@ -128,6 +128,8 @@ function pintaNotas(c){
         ${NT.mapa?"":`<button class="btn" data-ntsel aria-pressed="${!!sel}">${sel?"Hecho":"Elegir"}</button>`}
         <button class="btn" data-ntexp aria-label="Exportar a Word, Markdown o PDF"><span data-i="compartir"></span>Exportar</button>
         <button class="btn" data-ntcua><span data-i="notas"></span>Notas del libro</button>
+        <button class="btn" data-ntleer>${icono("leer")}Leer lo subrayado</button>
+        <button class="btn" data-ntrep>${icono("repaso")}Repasar este libro</button>
       </div>
     </div>
     <p class="hint nt-cuenta" role="status">${l.length===todas.length?`${todas.length} subrayado${todas.length===1?"":"s"}${nNota?` · ${nNota} con nota`:""}`:`${l.length} de ${todas.length} resaltados`}</p>
@@ -197,6 +199,8 @@ async function clicNotas(e,c,h){
   const mg=t.closest("[data-mpg]");if(mg){const x=(NT.mapaG||[])[+mg.dataset.mpg],m=x&&x.ms[0];if(m)await saltaA(m.cap,m.ini,[m.ini,m.fin]);return true}
   if(t.closest("[data-ntsel]")){NT.sel=NT.sel?null:new Set();NT.abierto=null;pintaNotas(c);return true}
   if(t.closest("[data-ntexp]")){cerrarHoja(true);location.hash="#resumen/"+L.id;return true}
+  if(t.closest("[data-ntleer]")){if(typeof leerSubrayado==="function")leerSubrayado(L.id,notasVisibles());return true}   // 3.17
+  if(t.closest("[data-ntrep]")){if(typeof repasar==="function")repasar(repOrdena(notasVisibles(),true),{titulo:"Repasar «"+corto(L.titulo,40)+"»"});return true}
   if(t.closest("[data-ntcua]")){const id=L.id;guardarPos(true);cerrarHoja(true);abrirCuaderno(id);return true}
   const mm=t.closest("[data-ntm]");if(mm){NT.abierto=NT.abierto===mm.dataset.ntm?null:mm.dataset.ntm;pintaNotas(c);const ta=c.querySelector("#nt-nota");if(ta){autosize(ta);ta.closest(".nt").scrollIntoView({block:"nearest"})}return true}
   const ir=t.closest("[data-m],[data-ntir]");

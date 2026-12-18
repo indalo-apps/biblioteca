@@ -73,12 +73,11 @@ function pintaInicio(){
 async function inicioExtras(el){
   let ms=[],cs=[];try{const ids=new Set(LIBROS.map(l=>l.id)),todas=(await DB.todos("marcas")).filter(m=>ids.has(m.libro));
     ms=todas.slice().sort((a,b)=>(b.fecha||0)-(a.fecha||0)).slice(0,3);
-    {const ult=new Set(ms.map(m=>m.id));cs=citasDeHoy(todas.filter(m=>!ult.has(m.id)),3)}}catch(e){}
+    {const ult=new Set(ms.map(m=>m.id)),resto=todas.filter(m=>!ult.has(m.id));cs=typeof repDeHoy==="function"?repDeHoy(resto.length>=5?resto:todas,5):citasDeHoy(resto,3)}}catch(e){}   // 3.17: Repaso de hoy
   INI_M=ms;INI_C=cs;const ex=el.querySelector("#ini-extra");if(!ex||FILTRO.vista!=="inicio")return;
   const pend=typeof vocPend==="function"&&typeof vocTodas==="function"?vocPend(vocTodas()).length:0;
   const lb=id=>LIBROS.find(l=>l.id===id);
-  const citas=cs.length?`<section class="ini-sec" aria-labelledby="h-cit"><div class="ini-h"><h2 id="h-cit">Citas para hoy</h2><button class="btn" data-ini="citas">Otras tres</button></div><ul class="lista-m ini-cit">${cs.map(m=>{const b=lb(m.libro),c=colorInfo(m.color);
-      return `<li><button class="fila-m ini-cita" style="--c:${c.css}" data-ini-ir="${esc(m.id)}"><span class="cita-x">${esc(corto(m.texto,320))}</span><small>${esc(b.titulo)}${b.autor?" · "+esc(b.autor):""} · ${esc(fechaCorta(m.fecha))}</small></button></li>`}).join("")}</ul></section>`:"";
+  const citas=typeof repInicioHTML==="function"?repInicioHTML(cs,lb):"";   // 3.17: sustituye a «Citas para hoy»
   ex.innerHTML=citas+(pend?`<section class="ini-sec"><div class="ini-h"><h2>Vocabulario</h2></div><button class="btn block" data-ini="repasar"><span data-i="notas"></span>Repasar ${pend} palabra${pend===1?"":"s"} de hoy</button></section>`:"")+
     (ms.length?`<section class="ini-sec" aria-labelledby="h-ult"><div class="ini-h"><h2 id="h-ult">Últimos subrayados</h2><button class="btn" data-ini="notas">Ver todos</button></div><ul class="lista-m nt-l ini-ult">${ms.map(m=>{const b=lb(m.libro),c=colorInfo(m.color);
       return `<li class="nt"><button class="fila-m nt-b" data-ini-ir="${esc(m.id)}"><span class="nt-t"><span class="nt-tx"><span class="nt-x${m.color==="linea"?" linea":""}" style="--c:${c.css}">${esc(corto(m.texto,160))}</span></span><small>${esc(b.titulo)} · ${esc(fechaCorta(m.fecha))}</small></span></button></li>`}).join("")}</ul></section>`:"");

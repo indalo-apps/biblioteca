@@ -83,12 +83,13 @@ async function abrirEstadisticas(){
   ES.anio=new Date().getFullYear();
   const pinta=()=>{const c=h.querySelector("#est");const d=estDatos(ES.anio,ES.marcas);c.innerHTML=estHTML(d,estAnios(ES.marcas));iconos(c);
     h.querySelector("[data-est=tarjeta]").textContent=`Tu año leyendo ${ES.anio}`};
-  const h=abrirHoja("Estadísticas",`<div id="est"></div>`,`<div class="fila"><button class="btn primario" data-est="tarjeta">Tu año leyendo</button></div>`,()=>{ES.marcas=null},{clase:"hoja-est"});
+  const h=abrirHoja("Estadísticas",`<div id="est"></div>`,`<div class="fila"><button class="btn primario" data-est="tarjeta">Tu año leyendo</button><button class="btn" data-est="cifras">Tus subrayados en cifras</button></div>`,()=>{ES.marcas=null},{clase:"hoja-est"});
   pinta();
   h.addEventListener("click",async e=>{
     const a=e.target.closest("[data-est-a]");if(a&&!a.disabled){const l=estAnios(ES.marcas),i=l.indexOf(ES.anio)+ +a.dataset.estA;if(l[i]){ES.anio=l[i];pinta();h.querySelector(`[data-est-a="${a.dataset.estA}"]`)?.focus()}return}
     const ab=e.target.closest("[data-est-abrir]");if(ab){cerrarHoja();abrirLibro(ab.dataset.estAbrir);return}
     if(e.target.closest("[data-est=tarjeta]"))return abrirAnioLeyendo(ES.anio);
+    if(e.target.closest("[data-est=cifras]")&&typeof abrirCifras==="function")return abrirCifras();   // 3.17
   });
 }
 /* ---------- «Tu año leyendo»: una imagen para guardar o compartir ---------- */
