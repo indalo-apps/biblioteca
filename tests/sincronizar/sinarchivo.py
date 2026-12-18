@@ -47,7 +47,7 @@ with sync_playwright() as p:
     for pg, n in ((A, "A"), (B, "B")):
         pg.on("pageerror", lambda e, n=n: ok(False, f"error de página en {n}: {e}"))
         pg.goto(URL); pg.wait_for_timeout(800)
-        pg.evaluate("()=>store.set('bib.inst-oculto',1)")
+        pg.evaluate("()=>{store.set('bib.inst-oculto',1);store.set('bib.ln-subir',0)}")   # 3.15: sin subir los libros a la nube, para probar los libros sin archivo
 
     print("  -- A tiene el libro; B no --")
     A.set_input_files("#f-libro", EPUB); A.wait_for_function("()=>DB.todos('libros').then(l=>l.length>0)", timeout=20000); A.wait_for_timeout(500)

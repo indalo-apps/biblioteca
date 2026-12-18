@@ -206,9 +206,10 @@ async function nubeVuelta(manual){
       pend=false;if(!NUBE.sucio)store.set("bib.nube-sucio",0);NUBE.fallos=0;nubeFallo(null);
       conf.v=v;nubeGuarda();store.set("bib.nube-ultima",Date.now());
       nubeAviso(nubeTextoEstado());
+      if(typeof lnTrasSincro==="function")setTimeout(lnTrasSincro,cambioAqui?1500:200);   // 3.15: libros en tu nube
       if(cambioAqui){await renderBiblio();if(typeof carpCambio==="function")carpCambio()}
       const pl=(n,s,p)=>n+" "+(n===1?s:p),partes=[];
-      if(cuenta.fichas)partes.push(pl(cuenta.fichas,"libro de otro dispositivo (elige su archivo para leerlo)","libros de otros dispositivos (elige sus archivos para leerlos)"));
+      if(cuenta.fichas)partes.push(pl(cuenta.fichas,"libro de otro dispositivo","libros de otros dispositivos"));
       if(cuenta.nuevas)partes.push(pl(cuenta.nuevas,"subrayado nuevo","subrayados nuevos"));
       if(cuenta.cambiadas)partes.push(pl(cuenta.cambiadas,"nota puesta al día","notas puestas al día"));
       if(cuenta.quitar)partes.push(pl(cuenta.quitar,"subrayado borrado","subrayados borrados"));
@@ -221,7 +222,7 @@ async function nubeVuelta(manual){
   }catch(e){
     const t=e.codigo==="clave"?"La clave no es correcta: vuelve a conectar este dispositivo en Ajustes.":e.codigo==="demasiados"||e.codigo==="actualiza"?e.message:e.name==="AbortError"?"El servidor no responde. Se reintentará más tarde.":(e.message||"No se ha podido sincronizar.");
     nubeAviso(t);if(manual)toast(t);
-    if(e.codigo==="clave"){NUBE.conf=null;nubeGuarda()}
+    if(e.codigo==="clave"){NUBE.conf=null;nubeGuarda();if(typeof LN!=="undefined")LN.parar=true}   // 3.15: la llave se queda (al volver a conectar con la clave nueva pasa a «de antes»)
     if(pend){NUBE.sucio=true;store.set("bib.nube-sucio",1)}
     NUBE.sucio=NUBE.sucio||!!store.get("bib.nube-sucio",0);
     NUBE.fallos=Math.min(NUBE.fallos+1,6);nubeFallo(e.codigo==="clave"?"clave":e.codigo==="grande"?"grande":"red",t);
@@ -346,7 +347,7 @@ async function nubeAjustesAccion(x,h,b){
   if(x==="n-clave-cambia"){await nubeCambiaClave(h);return}
   if(x==="n-ya"){await nubeSincronizar(true);est(NUBE.estado||nubeTextoEstado());return}
   if(x==="n-salir"){
-    NUBE.conf=null;nubeGuarda();store.set("bib.nube-ultima",0);NUBE.estado="";nubeFallo(null);await NPC.vacia();
+    NUBE.conf=null;nubeGuarda();store.set("bib.nube-ultima",0);NUBE.estado="";nubeFallo(null);await NPC.vacia();if(typeof lnOlvidaLlave==="function")await lnOlvidaLlave();
     cerrarHoja(true);abrirAjustes();toast("Desconectado. Lo que hay en este dispositivo se queda aquí.");return}
   if(x==="n-conectar"||x==="n-nueva"){
     const clave=h.querySelector("#n-clave").value,url=h.querySelector("#n-url").value.trim();
@@ -363,7 +364,7 @@ async function nubeAjustesAccion(x,h,b){
           if(clave.length<CLAVE_MIN){est(`Es el primer dispositivo que conectas, así que esta clave será la de tu biblioteca. Usa una de ${CLAVE_MIN} caracteres o más: por ejemplo, cuatro palabras que recuerdes.`);h.querySelector("#n-clave").focus();return}
           est("Es el primer dispositivo que conectas: esta clave quedará como la de tu biblioteca. Si es la que quieres, pulsa el botón otra vez.");b.dataset.x="n-nueva";b.textContent="Sí, usar esta clave para mi biblioteca";return}
         throw e}
-      store.set("bib.nube-url",url);NUBE.conf=conf;nubeGuarda();NUBE.sucio=true;NUBE.fallos=0;nubeFallo(null);await NPC.vacia();
+      store.set("bib.nube-url",url);NUBE.conf=conf;nubeGuarda();if(typeof lnLlaveDeClave==="function")await lnLlaveDeClave(clave);NUBE.sucio=true;NUBE.fallos=0;nubeFallo(null);await NPC.vacia();
       cerrarHoja(true);abrirAjustes();await nubeSincronizar(true);
       const e2=document.getElementById("n-est");if(e2)e2.textContent=NUBE.estado;
     }catch(e){est(e.codigo==="clave"?"Esa clave no es la de tu biblioteca. Usa la misma que pusiste en tu primer dispositivo.":e.codigo==="demasiados"?e.message:e.name==="AbortError"||e instanceof TypeError?"No se llega al servidor. Comprueba la conexión y la dirección.":e.message)}
@@ -400,7 +401,7 @@ async function nubeCambiaClave(h){
     if(nuevo===NUBE.conf.token){est("Es la misma clave que ya tienes.");return}
     const r=await nubePide("/clave",{metodo:"PUT",cuerpo:JSON.stringify({nuevo}),cabeceras:{"Content-Type":"application/json"}});
     if(!r.ok)throw await nubeError(r);
-    NUBE.conf.token=nuevo;NUBE.conf.lc=1;nubeGuarda();
+    NUBE.conf.token=nuevo;NUBE.conf.lc=1;nubeGuarda();if(typeof lnLlaveDeClave==="function")await lnLlaveDeClave(c1);
     cerrarHoja(true);abrirAjustes();toast("Clave cambiada. Vuelve a conectar tus otros dispositivos con la clave nueva.");
   }catch(e){est(e.codigo==="clave"?"La clave de este dispositivo ya no vale: vuelve a conectarlo antes de cambiarla.":e.name==="AbortError"||e instanceof TypeError?"No se llega al servidor. Comprueba la conexión.":e.message)}
   finally{b.disabled=false}

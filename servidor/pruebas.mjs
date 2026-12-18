@@ -92,4 +92,31 @@ r=await fetch(B+"/info",{method:"OPTIONS",headers:{Origin:"https://indalo-apps.g
  ok(bien,"cada versión que se conserva se rehace entera y como era (también los paquetes que no cambiaban)");
  r=await fetch(B+"/partes?desde=50",{headers:H(tk)});x=await lee(r);ok(x.cab.completo,"desde una versión que ya no se conserva: completo");
  r=await fetch(B+"/partes?desde=0",{headers:H(tk)});x=await lee(r);ok(x.cab.v===82&&x.m.base==='{"a":139}'&&x.m["d:01"]==='{"n":35}'&&x.m["d:00"]==='{"libros":{}}',"el estado de ahora sigue entero");}
+// 3.15: libros cifrados en R2 (aquí el servidor solo ve bytes: el cifrado lo hace la app)
+{const id="aabbccddeeff00112233aabb",ll="0123456789abcdef",ll2="fedcba9876543210";
+ const t0=new Uint8Array(1000).map((_,i)=>i%7),t1=new Uint8Array(500).map((_,i)=>i%5);
+ r=await fetch(B+"/nube",{headers:{Origin:"http://localhost:8123"}});ok(r.status===401,"libros en la nube: sin clave, 401");
+ r=await fetch(B+"/nube",{headers:H(tk)});j=await r.json();ok(r.status===200&&j.libros.length===0&&j.total===0,"al empezar no hay libros en la nube");
+ r=await fetch(B+"/nube/"+id+"/0?partes=2&ll="+ll,{method:"PUT",headers:H(tk),body:t0});ok(r.status===200,"sube el trozo 0");
+ r=await fetch(B+"/nube/"+id+"?partes=2&tam=1400&ll="+ll,{method:"PUT",headers:H(tk)});ok(r.status===409,"«listo» con un trozo que falta: 409");
+ r=await fetch(B+"/nube",{headers:H(tk)});j=await r.json();ok(j.libros.length===0,"a medias no sale en la lista");
+ r=await fetch(B+"/nube/"+id+"/1?partes=2&ll="+ll,{method:"PUT",headers:H(tk),body:t1});ok(r.status===200,"sube el trozo 1");
+ r=await fetch(B+"/nube/"+id+"?partes=2&tam=1400&ll="+ll,{method:"PUT",headers:H(tk)});j=await r.json();ok(r.status===200&&j.cif===1500,"«listo»: entero (1.500 bytes cifrados)");
+ r=await fetch(B+"/nube",{headers:H(tk)});j=await r.json();ok(j.libros.length===1&&j.libros[0].id===id&&j.libros[0].tam===1400&&j.libros[0].ll===ll&&j.total===1500,"sale en la lista con su tamaño y su llave");
+ r=await fetch(B+"/nube/"+id+"/1",{headers:H(tk)});let u=new Uint8Array(await r.arrayBuffer());ok(r.status===200&&u.length===500&&u[7]===t1[7]&&r.headers.get("x-partes")==="2","baja el trozo 1 tal cual");
+ r=await fetch(B+"/nube/"+id+"/2",{headers:H(tk)});ok(r.status===404,"un trozo que no existe: 404");
+ r=await fetch(B+"/nube/"+id+"/0",{headers:H(mala)});ok(r.status===401,"bajar pide la clave");
+ r=await fetch(B+"/nube/zz/0?partes=1&ll="+ll,{method:"PUT",headers:H(tk),body:t0});ok(r.status===400,"id raro: 400");
+ r=await fetch(B+"/nube/"+id+"/0?partes=1&ll=xx",{method:"PUT",headers:H(tk),body:t0});ok(r.status===400,"sin huella de llave: 400");
+ r=await fetch(B+"/nube/"+id+"/0?partes=1&ll="+ll,{method:"PUT",headers:H(tk),body:new Uint8Array(8*1024*1024+100)});ok(r.status===413,"un trozo de más de 8 MiB: 413");
+ // otra llave (clave cambiada): se sube de nuevo, en un trozo; al darlo por listo se borran los de antes
+ r=await fetch(B+"/nube/"+id+"/0?partes=1&ll="+ll2,{method:"PUT",headers:H(tk),body:t1});
+ r=await fetch(B+"/nube/"+id+"/0",{headers:H(tk)});u=new Uint8Array(await r.arrayBuffer());ok(u.length===1000,"mientras se sube con otra llave, se sigue bajando el de antes");
+ r=await fetch(B+"/nube/"+id+"?partes=1&tam=1400&ll="+ll2,{method:"PUT",headers:H(tk)});j=await r.json();ok(r.status===200&&j.ll===ll2&&j.partes===1,"listo con la llave nueva");
+ r=await fetch(B+"/nube/"+id+"/0",{headers:H(tk)});u=new Uint8Array(await r.arrayBuffer());ok(u.length===500&&r.headers.get("x-llave")===ll2,"ya se baja el de la llave nueva");
+ r=await fetch(B+"/nube/"+id,{headers:H(tk)});j=await r.json();ok(j.partes===1&&j.ll===ll2,"GET /nube/:id da sus datos");
+ r=await fetch(B+"/nube/"+id,{method:"DELETE",headers:H(tk)});ok(r.status===200,"borra el libro");
+ r=await fetch(B+"/nube/"+id,{headers:H(tk)});ok(r.status===404,"ya no está");
+ r=await fetch(B+"/nube",{headers:H(tk)});j=await r.json();ok(j.libros.length===0&&j.total===0,"la lista queda vacía");
+ r=await fetch(B+"/nube",{method:"OPTIONS",headers:{Origin:"http://localhost:8123","Access-Control-Request-Method":"DELETE"}});ok(/DELETE/.test(r.headers.get("access-control-allow-methods")),"preflight de DELETE");}
 console.log(f?`FALLAN ${f} de ${n}`:`Todo bien (${n})`);process.exit(f?1:0);

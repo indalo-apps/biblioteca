@@ -19,15 +19,15 @@ function dondeVas(m){
 }
 function tarjetaSeguir(m){
   const r=restoLibro(m),d=dondeVas(m),pr=Math.min(100,m.prog||0),id=esc(m.id);
-  return `<div class="ini-sl"><button class="lib-p${m.sinArchivo?" sin-arch":""}" data-abrir="${id}" aria-label="${esc(etiquetaLibro(m))}" tabindex="-1">${portadaHtml(m)}</button>
+  return `<div class="ini-sl"><button class="lib-p${lnClase(m)}" data-abrir="${id}" aria-label="${esc(etiquetaLibro(m))}" tabindex="-1">${portadaHtml(m)}</button>
     <div class="ini-sl-t"><div class="ini-m"><div><b>${esc(m.titulo)}</b><small>${esc(m.autor||"")}</small></div><button class="btn mas" data-mas="${id}" aria-label="Más opciones de «${esc(m.titulo)}»">···</button></div>
       ${d?`<p class="ini-sl-d"><span class="sr">Vas por: </span>${esc(corto(d,70))}</p>`:""}
       <div class="ini-sl-p"><div class="barra-p" role="progressbar" aria-label="Leído" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pr}"><i style="width:${pr}%"></i></div><small>${pr} %${r?" · quedan "+duracion(r):""}</small></div>
-      <button class="btn primario ini-sl-b" data-abrir="${id}"><span data-i="libros"></span>${m.sinArchivo?"Elegir el archivo":"Seguir"}<span class="sr"> «${esc(m.titulo)}»</span></button></div></div>`;
+      <button class="btn primario ini-sl-b" data-abrir="${id}"><span data-i="libros"></span>${m.sinArchivo?(lnPuedeBajar(m.id)?"Bajar y seguir":"Elegir el archivo"):"Seguir"}<span class="sr"> «${esc(m.titulo)}»</span></button></div></div>`;
 }
 function tarjeta(m,grande){
   if(grande)return tarjetaSeguir(m);
-  return `<div class="ini-c${grande?" g":""}"><button class="lib-p${m.sinArchivo?" sin-arch":""}" data-abrir="${esc(m.id)}" aria-label="${esc(etiquetaLibro(m))}">${portadaHtml(m)}</button>
+  return `<div class="ini-c${grande?" g":""}"><button class="lib-p${lnClase(m)}" data-abrir="${esc(m.id)}" aria-label="${esc(etiquetaLibro(m))}">${portadaHtml(m)}</button>
     <div class="ini-m"><div><b>${esc(m.titulo)}</b><small>${esc(m.autor||"")}</small></div></div>
     <div class="ini-p">${estadoHtml(m)}<button class="btn mas" data-mas="${esc(m.id)}" aria-label="Más opciones de «${esc(m.titulo)}»">···</button></div></div>`;   // 3.10: el título a todo el ancho
 }

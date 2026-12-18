@@ -142,8 +142,8 @@ function revisaPortadasPDF(){
     store.set("bib.por-txt",PORTXT);portxtCola=null;
     if(cambia){try{if(!$("#estante").hidden)pintaEstante()}catch(e){}try{if(!$("#inicio").hidden)pintaInicio()}catch(e){}}})();
 }
-function portadaHtml(m,dif){if(pdfDeTexto(m))return portadaFalsa(m)+`<span class="lib-pdf" aria-hidden="true" data-f="PDF"></span>`+(m.sinArchivo?`<span class="nube-b" aria-hidden="true">☁︎</span>`:"");if(dif&&!portadaPropia(m)&&m.portada&&!portadas.has(m.id))return `<img alt="" decoding="async" data-por="${esc(m.id)}" data-dif="${esc(m.id)}">`+(ETQ_FMT[fmtDe(m)]?`<span class="lib-pdf" aria-hidden="true" data-f="${ETQ_FMT[fmtDe(m)]}"></span>`:"")+(m.sinArchivo?`<span class="nube-b" aria-hidden="true">☁︎</span>`:"");
-  const u=urlPortada(m);return (u?`<img src="${u}" alt="" decoding="async" data-por="${esc(m.id)}">`:portadaFalsa(m))+(ETQ_FMT[fmtDe(m)]?`<span class="lib-pdf" aria-hidden="true" data-f="${ETQ_FMT[fmtDe(m)]}"></span>`:"")+(m.sinArchivo?`<span class="nube-b" aria-hidden="true">☁︎</span>`:"")}
+function portadaHtml(m,dif){if(pdfDeTexto(m))return portadaFalsa(m)+`<span class="lib-pdf" aria-hidden="true" data-f="PDF"></span>`+lnBadge(m);if(dif&&!portadaPropia(m)&&m.portada&&!portadas.has(m.id))return `<img alt="" decoding="async" data-por="${esc(m.id)}" data-dif="${esc(m.id)}">`+(ETQ_FMT[fmtDe(m)]?`<span class="lib-pdf" aria-hidden="true" data-f="${ETQ_FMT[fmtDe(m)]}"></span>`:"")+lnBadge(m);
+  const u=urlPortada(m);return (u?`<img src="${u}" alt="" decoding="async" data-por="${esc(m.id)}">`:portadaFalsa(m))+(ETQ_FMT[fmtDe(m)]?`<span class="lib-pdf" aria-hidden="true" data-f="${ETQ_FMT[fmtDe(m)]}"></span>`:"")+lnBadge(m)}
 /* Si una portada no se puede pintar, se pone la portada de título y autor y se intenta rehacer desde el propio EPUB */
 document.addEventListener("error",e=>{const i=e.target;if(!(i instanceof HTMLImageElement)||!i.dataset.por)return;
   const id=i.dataset.por,m=LIBROS.find(x=>x.id===id);if(m)i.outerHTML=portadaFalsa(m);rehacerPortada(id)},true);
@@ -198,7 +198,7 @@ async function migrarPortadas(){
   for(const id of await PORT.ids())if(!vivos.has(id))await PORT.quitar(id);
   if(n)await renderBiblio();
 }
-function etiquetaLibro(m,dt){const n=NMARC.get(m.id)||0;return `${m.sinArchivo?"Elegir el archivo de":"Abrir"} «${m.titulo}»${m.autor?", de "+m.autor:""}. ${ETQ_FMT[fmtDe(m)]?(fmtDe(m)==="cbz"?"Cómic. ":ETQ_FMT[fmtDe(m)]+". "):""}${m.sinArchivo?"No está en este dispositivo. ":""}${textoProgreso(m)}${n?`. ${n} subrayado${n===1?"":"s"}`:""}${dt?". "+dt:""}`}
+function etiquetaLibro(m,dt){const n=NMARC.get(m.id)||0;return `${m.sinArchivo?(lnEnNube(m.id)?"Bajar de tu nube y abrir":"Elegir el archivo de"):"Abrir"} «${m.titulo}»${m.autor?", de "+m.autor:""}. ${ETQ_FMT[fmtDe(m)]?(fmtDe(m)==="cbz"?"Cómic. ":ETQ_FMT[fmtDe(m)]+". "):""}${m.sinArchivo?(lnEnNube(m.id)?"Está en tu nube. ":"No está en este dispositivo. "):""}${textoProgreso(m)}${n?`. ${n} subrayado${n===1?"":"s"}`:""}${dt?". "+dt:""}`}
 function estadoHtml(m){
   if(m.terminado)return `<span class="lib-e">✓ Terminado</span>`;
   if(esNuevo(m))return `<span class="nuevo">Nuevo</span>`;
@@ -242,8 +242,8 @@ function pintaEstante(){
 }
 const datoLibro=(ord,m)=>[ORDEN.dato(ord,m),FILTRO.orden2?ORDEN.dato(FILTRO.orden2,m):""].filter(Boolean).join(" · ");
 function fichaLibro(m,dt){const n=NMARC.get(m.id)||0,el=SEL.on&&SEL.ids.has(m.id);
-    const boton=SEL.on?`<button class="lib-p${m.sinArchivo?" sin-arch":""}" data-abrir="${esc(m.id)}" aria-pressed="${el}" aria-label="${esc("Elegir «"+m.titulo+"»"+(m.autor?", de "+m.autor:""))}">${portadaHtml(m,fichaN++>=PORT_YA)}<span class="chk" aria-hidden="true">✓</span></button>`
-      :`<button class="lib-p${m.sinArchivo?" sin-arch":""}" data-abrir="${esc(m.id)}" aria-label="${esc(etiquetaLibro(m,dt))}">${portadaHtml(m,fichaN++>=PORT_YA)}</button>`;
+    const boton=SEL.on?`<button class="lib-p${lnClase(m)}" data-abrir="${esc(m.id)}" aria-pressed="${el}" aria-label="${esc("Elegir «"+m.titulo+"»"+(m.autor?", de "+m.autor:""))}">${portadaHtml(m,fichaN++>=PORT_YA)}<span class="chk" aria-hidden="true">✓</span></button>`
+      :`<button class="lib-p${lnClase(m)}" data-abrir="${esc(m.id)}" aria-label="${esc(etiquetaLibro(m,dt))}">${portadaHtml(m,fichaN++>=PORT_YA)}</button>`;
     return `<div class="lib${el?" elegido":""}" data-id="${esc(m.id)}">${boton}
       <div class="lib-t"><b>${esc(m.titulo)}</b><small>${esc(m.autor||"")}</small>${dt?`<small class="lib-o">${esc(dt)}</small>`:""}</div>
       <div class="lib-i">${estadoHtml(m)}${n?`<span class="sr">, ${n} subrayado${n===1?"":"s"}</span>`:""}<span class="n-sub" aria-hidden="true"${n?` title="${n} subrayado${n===1?"":"s"}"`:""}>${n?icono("subrayador")+n:""}</span><button class="btn mas" data-mas="${esc(m.id)}" aria-label="Más opciones de «${esc(m.titulo)}»"${SEL.on?" hidden":""}>···</button></div>${dt?`<div class="lib-od" aria-hidden="true">${esc(dt)}</div>`:""}</div>`;
@@ -377,7 +377,7 @@ function avisoCopia(n,ant){
   c.innerHTML=`<div class="aviso" role="note"><div><b>${icono("disco")}${!u?"Aún no has guardado ninguna copia de tus subrayados.":uc>um?`Tu carpeta «_subrayados» no se pone al día desde hace ${Math.floor((ahora-u)/D)} días.`:`Tu última copia de seguridad es de hace ${Math.floor((ahora-u)/D)} días.`}</b><br>${nubeConectada()?"Están en este dispositivo y en tu servidor de sincronización, pero no en un archivo tuyo.":"Ahora solo están en este dispositivo."}${uc>um?" Abre Biblioteca en el ordenador con la carpeta conectada, o haz una copia aquí.":""}</div><button class="btn" data-x="copia">Hacer copia</button><button class="x" data-x="luego" aria-label="Recordármelo más adelante">×</button></div>`;
 }
 function avisoSinArchivo(){
-  const c=$("#aviso-arch");if(!c)return;const s=LIBROS.filter(m=>m.sinArchivo).length;
+  const c=$("#aviso-arch");if(!c)return;const s=LIBROS.filter(m=>m.sinArchivo&&!lnPuedeBajar(m.id)).length;   // 3.15: los que se bajan solos de tu nube no cuentan
   // carpeta conectada (2.10) a la que el navegador quiere volver a dar permiso
   if(typeof CARP!=="undefined"&&CARP.h&&CARP.permiso&&CARP.permiso!=="granted"){c.innerHTML=`<div class="aviso" role="note"><div><b>${icono("carpeta")}Biblioteca necesita permiso para usar tu carpeta «${esc(CARP.nombre)}».</b><br>Con él une sola los libros que te faltan y pone al día tus subrayados en «_subrayados».</div><button class="btn" data-carp="permiso">Dar permiso</button></div>`;return}
   c.innerHTML=s>store.get("bib.aviso-arch-oculto",0)?`<div class="aviso" role="note"><div><b>${icono("carpeta")}${s===1?"Un libro de tu biblioteca no tiene":s+" libros de tu biblioteca no tienen"} el archivo en este dispositivo.</b><br>Aparecen en gris. Elige sus archivos (puedes elegir varios a la vez) y cada uno se une solo a su libro, con sus subrayados.</div>
@@ -389,7 +389,7 @@ async function unirVarios(fs){
   const antes=new Set(LIBROS.filter(m=>m.sinArchivo).map(m=>m.id));let unidos=0,otros=0;
   for(const f of fs){const id=await anadirLibro(f,{silencio:true});if(id&&antes.has(id))unidos++;else if(id)otros++}
   await renderBiblio();toast(unidos||otros?`${unidos?unidos+(unidos===1?" libro unido a su ficha":" libros unidos a sus fichas"):""}${unidos&&otros?" y ":""}${otros?otros+(otros===1?" libro nuevo":" libros nuevos"):""}`:"No se ha añadido ningún libro")}
-$("#aviso-arch").addEventListener("click",e=>{const b=e.target.closest("[data-x=ocultar]");if(!b)return;store.set("bib.aviso-arch-oculto",LIBROS.filter(m=>m.sinArchivo).length);avisoSinArchivo()});
+$("#aviso-arch").addEventListener("click",e=>{const b=e.target.closest("[data-x=ocultar]");if(!b)return;store.set("bib.aviso-arch-oculto",LIBROS.filter(m=>m.sinArchivo&&!lnPuedeBajar(m.id)).length);avisoSinArchivo()});
 $("#aviso-copia").addEventListener("click",async e=>{const b=e.target.closest("[data-x]");if(!b)return;
   if(b.dataset.x==="copia")await exportarCopia(false);else store.set("bib.copia-pospuesta",Date.now()+7*864e5);
   renderBiblio()});
@@ -401,8 +401,8 @@ async function opcionesLibro(id,btn){
   const m=await DB.get("libros",id);if(!m)return;
   const n=(await DB.marcasDe(id)).length;
   const h=abrirHoja(esc(m.titulo),`<p class="hint">${esc(m.autor||"")}${m.autor?" · ":""}${esc(textoProgreso(m))}${!m.terminado&&!esNuevo(m)&&restoLibro(m)?" · quedan "+duracion(restoLibro(m)):""}</p>
-    ${ubicHtml(m,true)}
-    <div class="lista-b"><button class="btn block primario" data-x="leer">${m.sinArchivo?"Elegir el archivo para leerlo":esNuevo(m)?"Empezar a leer":"Seguir leyendo"}</button>
+    ${ubicHtml(m,true)}${lnDondeHtml(m)}
+    <div class="lista-b"><button class="btn block primario" data-x="leer">${m.sinArchivo?(lnPuedeBajar(m.id)?"Bajar de tu nube y leer":"Elegir el archivo para leerlo"):esNuevo(m)?"Empezar a leer":"Seguir leyendo"}</button>
     <div class="acc4" role="group" aria-label="Acciones del libro">
     <button class="btn" data-x="resumen" aria-label="Resumen de subrayados (${n})"><span data-i="resumen"></span>Resumen${n?` <small>${n}</small>`:""}</button>
     ${m.terminado?"":`<button class="btn" data-x="paraleer" aria-pressed="${!!m.paraLeer}" aria-label="${m.paraLeer?"Para leer: quitar de «Para leer»":"Para leer: añadir a «Para leer»"}"><span data-i="paraleer"></span>Para leer</button>`}
@@ -440,11 +440,11 @@ async function quitarLibroYa(m,todo){const id=m.id,q=store.get("bib.quitados",{}
   if(todo)delete q[id];else q[id]={titulo:m.titulo,pos:m.pos,prog:m.prog,resumen:m.resumen,marcadores:m.marcadores||[],colecciones:m.colecciones||[],paraLeer:!!m.paraLeer,terminado:m.terminado||0,estT:m.estT||0,cua:m.cua||null,fecha:Date.now(),quitado:1};
   store.set("bib.quitados",q);ponFuera(id);
   await DB.borrarLibro(id,todo);portadas.delete(id);if(todo&&PREF.lector.fsLibro[id]){delete PREF.lector.fsLibro[id];guardaPref()}}
-function abrirLibro(id){const m=LIBROS.find(x=>x.id===id);if(m&&m.sinArchivo)return hojaSinArchivo(id);location.hash=(m&&m.tipo==="pdf"?"#pdf/":"#leer/")+id}
+function abrirLibro(id){const m=LIBROS.find(x=>x.id===id);if(m&&m.sinArchivo&&lnPuedeBajar(id))return lnAbrir(id);if(m&&m.sinArchivo)return hojaSinArchivo(id);location.hash=(m&&m.tipo==="pdf"?"#pdf/":"#leer/")+id}
 async function quitarDeAqui(m){
   const b=await DB.get("archivos",m.id),mb=b&&b.size?Math.max(1,Math.round(b.size/1048576)):0;
   const h=abrirHoja("¿Quitar solo de este dispositivo?",`<p>Se borra de aquí el archivo de <b>«${esc(m.titulo)}»</b>${mb?` (${mb} MB)`:""} para liberar sitio.</p>
-    <p>El libro <b>sigue en tu biblioteca</b>, con sus subrayados, notas, marcadores y la página por la que vas${nubeConectada()?", y en tus otros dispositivos no cambia nada":""}. Aparecerá en gris; para leerlo otra vez aquí, tócalo y elige su archivo.</p>`,
+    <p>El libro <b>sigue en tu biblioteca</b>, con sus subrayados, notas, marcadores y la página por la que vas${nubeConectada()?", y en tus otros dispositivos no cambia nada":""}. ${lnEnNube(m.id)?"Está en tu nube: para leerlo otra vez aquí, tócalo y se baja solo.":"Aparecerá en gris; para leerlo otra vez aquí, tócalo y elige su archivo."}</p>`,
     `<button class="btn block primario" data-x="si">Quitar de este dispositivo</button><button class="btn block" data-cerrar="1" style="margin-top:8px">Cancelar</button>`);
   h.querySelector("[data-x=si]").addEventListener("click",async()=>{await quitarArchivo(m.id);portadas.delete(m.id);cerrarHoja(true);await renderBiblio();toast("Quitado de este dispositivo; sigue en tu biblioteca")});
 }
@@ -455,7 +455,8 @@ async function hojaSinArchivo(id){
   const n=(await DB.marcasDe(id)).length;
   const h=abrirHoja(esc(m.titulo),`<p class="hint">${esc(m.autor||"")}${m.autor?" · ":""}${esc(textoProgreso(m))}</p>
     <p>Este libro está en tu biblioteca, pero <b>su archivo no está en este dispositivo</b>. ${n?`Sus ${n} subrayado${n===1?"":"s"}, las notas y la página por la que vas están guardados`:"La página por la que vas está guardada"}: al elegir el archivo, sigues donde lo dejaste.</p>
-    ${ubicHtml(m,true)}
+    ${ubicHtml(m,true)}${lnDondeHtml(m)}
+    ${lnPuedeBajar(id)?`<button class="btn block primario" data-x="ln-bajar">${icono("nube")}Bajarlo de tu nube</button>`:""}
     <p class="hint">Búscalo ahí al tocar «Elegir el archivo» (en el selector también puedes escribir su nombre en la lupa). Tiene que ser el mismo archivo: otra edición del libro no vale.</p>
     <div class="lista-b"><label class="btn block primario">Elegir el archivo<input type="file" accept="${ACEPTA}" id="f-este" hidden></label>
     <div id="sa-srv"></div>
@@ -470,6 +471,7 @@ async function hojaSinArchivo(id){
   h.querySelector("#f-este").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(f)await unirArchivo(m,f)});
   h.addEventListener("click",async e=>{const x=e.target.closest("[data-x]");if(!x)return;
     if(x.dataset.x==="resumen"){cerrarHoja(true);location.hash="#resumen/"+id}
+    else if(x.dataset.x==="ln-bajar"){cerrarHoja(true);lnAbrir(id)}
     else if(x.dataset.x==="opciones"){cerrarHoja(true);opcionesLibro(id,x)}
     else if(x.dataset.x==="srv"){x.disabled=true;x.textContent="Bajando…";
       try{const r=await nubePide("/libro/"+id,{espera:900000});if(!r.ok)throw await nubeError(r);

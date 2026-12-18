@@ -123,7 +123,17 @@
 .nube-b{position:absolute;right:6px;bottom:6px;min-width:28px;height:28px;padding:0 6px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--fg);border:1.5px solid var(--fg);font-size:15px;line-height:1;box-shadow:0 1px 4px rgba(0,0,0,.25)}
 #aviso-arch .aviso label.btn{flex:none}
 #estante.lista .nube-b{min-width:20px;height:20px;font-size:11px;right:1px;bottom:1px;padding:0 3px;border-width:1px}
-.lib-p.sin-arch .falsa{filter:none;opacity:1;background:#5c5c5c!important}
+.lib-p.sin-arch:not(.en-nube) .falsa{filter:none;opacity:1;background:#5c5c5c!important}
+/* 3.15 · En tu nube: portada casi normal y nube con flecha (se baja al tocarlo); barrita mientras se baja */
+.lib-p.sin-arch.en-nube img{filter:none;opacity:.88}
+.nube-b.nb-nube{background:var(--ac);color:var(--acf);border-color:var(--ac);gap:1px}
+.nube-b.nb-nube small{font-size:.8em;font-weight:700}
+.ln-bar{position:absolute;left:6px;right:6px;bottom:40px;height:22px;border-radius:11px;background:var(--bg);border:1.5px solid var(--fg);overflow:hidden;display:flex;align-items:center;justify-content:center}
+.ln-bar i{position:absolute;left:0;top:0;bottom:0;background:var(--ac2);transition:width .2s}
+.ln-bar b{position:relative;font-size:11px;color:var(--fg)}
+@media (prefers-reduced-motion:reduce){.ln-bar i{transition:none}}
+.ln-donde{margin:.3rem 0}
+.aj-sw{display:flex;gap:.5rem;align-items:center;min-height:44px}
 
 /* 2.18 · organizar: colecciones dentro de colecciones, carpeta Libros, filtros, vistas y elegir varios */
 .lat-i{padding-left:calc(.75rem + var(--niv,0)*1.1rem)}
@@ -239,3 +249,4 @@
 #estante.lista .bt-g{grid-template-columns:1fr;gap:0}
 .bt-mas{margin-top:.6rem}
 @media (prefers-reduced-motion:reduce){.bt-d>summary::before{transition:none}}
+.ln-resumen .ic,#ln-resumen .nube-est .ic{margin-right:.35em;vertical-align:-3px}
