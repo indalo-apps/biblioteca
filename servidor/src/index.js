@@ -12,6 +12,8 @@
 //   · 3.15: los libros, CIFRADOS en el dispositivo con una llave que sale de la clave (Cloudflare no puede leerlos), en R2
 //     (enlace «ARCHIVOS»). Cada libro va en trozos de 8 MiB: «<id>/<ll>/<n>» (ll: huella de la llave con que se cifró).
 //     La tabla «nube» dice qué libros están enteros (listo = 1). Sin R2 activado, esas rutas responden 503 «sin-r2».
+//   · 3.16: las portadas de los libros, en miniatura (unos 10 KB) y CIFRADAS igual que los libros, en la tabla «portadas» de D1
+//     (no hace falta R2). Así un dispositivo enseña la portada de un libro que no tiene, sin guardar el libro.
 // La fusión la hace la app (la misma de «Recuperar o fusionar una copia»); el servidor solo guarda.
 //
 // Partes (2.24): el estado de un solo documento tenía un tope (1,9 MB comprimido, el máximo de una fila de D1) y se subía entero
@@ -49,6 +51,8 @@ const ID_NUBE = /^[0-9a-f]{24}$/, LLAVE = /^[0-9a-f]{16}$/;
 const MAX_TROZO = 8 * 1024 * 1024 + 64;           // 8 MiB de libro + el IV y la etiqueta del cifrado
 const MAX_TROZOS = 128;                            // hasta 1 GiB por libro
 const MAX_NUBE = 9 * 1024 * 1024 * 1024;           // tope de todo lo guardado: por debajo de los 10 GB gratis de R2
+// 3.16: portadas cifradas en D1
+const MAX_PORTADA = 64 * 1024, MAX_PORTADAS = 20000, LOTE_PORTADAS = 60;
 
 const TABLAS = [
   "CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT NOT NULL)",
@@ -59,6 +63,7 @@ const TABLAS = [
   "CREATE TABLE IF NOT EXISTS versiones (v INTEGER PRIMARY KEY, fecha INTEGER NOT NULL, t TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS partes (k TEXT NOT NULL, pv INTEGER NOT NULL, datos BLOB, PRIMARY KEY (k, pv))",
   "CREATE TABLE IF NOT EXISTS nube (id TEXT PRIMARY KEY, tam INTEGER NOT NULL, cif INTEGER NOT NULL, partes INTEGER NOT NULL, ll TEXT NOT NULL, fecha INTEGER NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS portadas (id TEXT PRIMARY KEY, ll TEXT NOT NULL, datos BLOB NOT NULL, fecha INTEGER NOT NULL)",
 ];
 let preparado = false;
 async function prepara(env) {
@@ -310,6 +315,8 @@ async function atiende(req, env) {
 
   // 3.15: libros cifrados en R2
   if (ruta === "/nube" || ruta.startsWith("/nube/")) return libroNube(req, env, ruta, url);
+  // 3.16: portadas cifradas
+  if (ruta === "/portadas" || ruta.startsWith("/portadas/")) return portadaNube(req, env, ruta, url);
 
   const m = ruta.match(/^\/libro\/([^/]+)$/);
   if (m) {
@@ -394,6 +401,47 @@ async function libroNube(req, env, ruta, url) {
   const sobran = objects.map(o => o.key).filter(k => { const [, l, i] = k.split("/"); return l !== ll || Number(i) >= partes; });
   if (sobran.length) await env.ARCHIVOS.delete(sobran);
   return json({ ok: true, id, tam, cif, partes, ll });
+}
+// ── Portadas cifradas (3.16) ───────────────────────────────────────────────────────────────────────
+// GET    /portadas                 lista: {portadas: [{id, ll, tam, fecha}]}
+// GET    /portadas/lote?ids=a,b    hasta 60 a la vez: 4 bytes (largo de la cabecera) + cabecera JSON [{id, ll, n}] + los datos seguidos
+// PUT    /portadas/:id?ll=         una portada (cifrada en el dispositivo; hasta 64 KB)
+// DELETE /portadas/:id             la borra
+async function portadaNube(req, env, ruta, url) {
+  if (ruta === "/portadas" && req.method === "GET") {
+    const { results } = await env.DB.prepare("SELECT id, ll, length(datos) AS tam, fecha FROM portadas").all();
+    return json({ portadas: results });
+  }
+  if (ruta === "/portadas/lote" && req.method === "GET") {
+    const ids = [...new Set((url.searchParams.get("ids") || "").split(",").filter(x => ID_NUBE.test(x)))].slice(0, LOTE_PORTADAS);
+    if (!ids.length) return error(400, "ids", "Faltan los libros.");
+    const { results } = await env.DB.prepare(`SELECT id, ll, datos FROM portadas WHERE id IN (${ids.map(() => "?").join(",")})`).bind(...ids).all();
+    const trozos = results.map(r => r.datos instanceof ArrayBuffer ? new Uint8Array(r.datos) : new Uint8Array(r.datos));
+    const cab = new TextEncoder().encode(JSON.stringify(results.map((r, i) => ({ id: r.id, ll: r.ll, n: trozos[i].length }))));
+    const total = 4 + cab.length + trozos.reduce((a, t) => a + t.length, 0), out = new Uint8Array(total);
+    new DataView(out.buffer).setUint32(0, cab.length);
+    out.set(cab, 4);
+    let o = 4 + cab.length;
+    for (const t of trozos) { out.set(t, o); o += t.length; }
+    return new Response(out, { headers: { "Content-Type": "application/octet-stream", "Cache-Control": "no-store" } });
+  }
+  const m = ruta.match(/^\/portadas\/([^/]+)$/);
+  if (!m || !ID_NUBE.test(m[1])) return error(400, "id", "Libro no válido.");
+  const id = m[1];
+  if (req.method === "DELETE") {
+    await env.DB.prepare("DELETE FROM portadas WHERE id = ?").bind(id).run();
+    return json({ ok: true });
+  }
+  if (req.method !== "PUT") return error(404, "ruta", "No existe.");
+  const ll = url.searchParams.get("ll") || "";
+  if (!LLAVE.test(ll)) return error(400, "llave", "Falta la huella de la llave.");
+  const datos = await req.arrayBuffer();
+  if (!datos.byteLength) return error(411, "vacio", "No llega nada.");
+  if (datos.byteLength > MAX_PORTADA) return error(413, "grande", "Esa portada es demasiado grande.");
+  const ya = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM portadas) AS n, (SELECT 1 FROM portadas WHERE id = ?) AS esta").bind(id).first();
+  if (!ya.esta && ya.n >= MAX_PORTADAS) return error(507, "lleno", "Tu servidor ya guarda demasiadas portadas.");
+  await env.DB.prepare("INSERT OR REPLACE INTO portadas (id, ll, datos, fecha) VALUES (?, ?, ?, ?)").bind(id, ll, datos, Date.now()).run();
+  return json({ ok: true, id, ll, tam: datos.byteLength });
 }
 async function borraPrefijo(env, prefijo) {
   for (let i = 0; i < 20; i++) {

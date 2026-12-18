@@ -10,7 +10,7 @@ set -u
 cd "$(dirname "$0")/.."
 export AXE="${AXE:-node_modules/axe-core/axe.min.js}"
 SIN="prueba v3151 v314 v313 v312 v311 v3111 rendimiento v219 v220 v221 v2211 v222 v223 organizar fusion orden recuperar v214 v215 subrayado continuo estilo safari paginas tamano ubicacion portadas margen guiones alineacion carpeta v226 v227 v228 v229 v230 v2301 v231 v232 v233 v234 v236 v237 v238 v300 v310 v320 v330 v340 v350 v380 v390 v3100"
-CON="nube seguridad sinarchivo limpieza v224 librosnube"
+CON="nube seguridad sinarchivo limpieza v224 librosnube v316"
 elige(){ local f="" t; for t in $1; do [[ "$PEDIDAS" == *" $t "* ]] && f="$f $t"; done; echo "$f"; }
 if [ $# -gt 0 ]; then PEDIDAS=" $* "; SIN=$(elige "$SIN"); CON=$(elige "$CON"); fi
 # v222 (letras con varias caras) necesita archivos de letra que no van en el repositorio: solo se pasa con LETRAS=carpeta
