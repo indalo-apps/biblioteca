@@ -15,7 +15,7 @@
    Lo que no es de un libro (subrayados, notas…) sigue igual: va por la sincronización de siempre (nube.js). */
 "use strict";
 const LN_TROZO=8*1024*1024,LN_ITER=310000,LN_SAL="biblioteca·libros·v1",LN_FUERA_DIAS=30;
-const LN={viejas:new Map(),lista:store.get("bib.ln-lista",null),llave:null,fp:"",listaT:0,sube:null,estSube:null,baja:new Map(),sinR2:false,parar:false,ultLibera:0};
+const LN={viejas:new Map(),lista:store.get("bib.ln-lista",null),llave:null,fp:"",listaT:0,sube:null,estSube:null,baja:new Map(),sinR2:false,parar:false,ultLibera:0,otra:false};
 const lnHex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
 const lnPl=(n,s,p)=>n.toLocaleString("es-ES")+" "+(n===1?s:p);
 
@@ -135,7 +135,7 @@ async function lnPendientes(){
   return out.sort((a,b)=>(b.ultimo||0)-(a.ultimo||0));
 }
 function lnSubirTodo(manual){
-  if(LN.sube)return LN.sube;
+  if(LN.sube){LN.otra=true;return LN.sube}   // 3.15.1: lo que se pide mientras sube (libros recién unidos) va en otra tanda al terminar
   if(!nubeConectada()||!LN.llave||LN.sinR2)return Promise.resolve(0);
   LN.parar=false;
   LN.sube=(async()=>{
@@ -156,7 +156,8 @@ function lnSubirTodo(manual){
         LN.estSube.hecho++;lnPintaEstado();
       }
     }catch(e){fallo=e}
-    finally{LN.estSube=null;LN.sube=null;lnPintaEstado();if(hechos)lnRepintaLibros()}
+    finally{LN.estSube=null;LN.sube=null;lnPintaEstado();if(hechos)lnRepintaLibros();
+      if(LN.otra){LN.otra=false;if(!fallo&&!LN.parar)setTimeout(()=>lnSubirTodo(),0)}}
     store.set("bib.ln-fallo",fallo?String(fallo.message||fallo).slice(0,200):"");
     if(manual)toast(fallo?(hechos?lnPl(hechos,"libro subido","libros subidos")+". ":"")+(fallo.message||"No se ha podido subir"):hechos?lnPl(hechos,"libro subido","libros subidos")+" a tu nube":"✓ Todos tus libros de este dispositivo ya están en tu nube");
     return hechos;
