@@ -12,10 +12,14 @@
      fijados con «Tener siempre en este dispositivo». Solo se quita de aquí el archivo de un libro que tu servidor confirma,
      en ese mismo momento, que tiene entero y con tu llave. Nunca se borran subrayados, notas ni marcadores (van aparte).
    · Libros quitados de la biblioteca: se borran de tu nube 30 días después (por si los vuelves a añadir).
+   · Portadas (3.16): cada dispositivo sube, cifrada igual, una miniatura pequeña (como mucho 200 × 300, JPEG: unos 10 KB) de la
+     portada de los libros que tiene; los demás dispositivos bajan, por tandas de 60, solo las de los libros que NO tienen, y la
+     guardan como su miniatura (PORT). Al bajar el libro, su portada buena sale del archivo y sustituye a la pequeña.
    Lo que no es de un libro (subrayados, notas…) sigue igual: va por la sincronización de siempre (nube.js). */
 "use strict";
 const LN_TROZO=8*1024*1024,LN_ITER=310000,LN_SAL="biblioteca·libros·v1",LN_FUERA_DIAS=30;
-const LN={viejas:new Map(),lista:store.get("bib.ln-lista",null),llave:null,fp:"",listaT:0,sube:null,estSube:null,baja:new Map(),sinR2:false,parar:false,ultLibera:0,otra:false};
+const LP_ANCHO=200,LP_ALTO=300,LP_CAL=.72,LP_LOTE=60;
+const LN={port:store.get("bib.lp-lista",null),portT:0,portSube:null,portBaja:null,sinPort:false,viejas:new Map(),lista:store.get("bib.ln-lista",null),llave:null,fp:"",listaT:0,sube:null,estSube:null,baja:new Map(),sinR2:false,parar:false,ultLibera:0,otra:false};
 const lnHex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
 const lnPl=(n,s,p)=>n.toLocaleString("es-ES")+" "+(n===1?s:p);
 
@@ -170,6 +174,7 @@ async function lnLimpiaQuitados(){
   for(const id of Object.keys(lnLista())){const t=fuera[id];if(!t||loc.has(id)||Date.now()-t<LN_FUERA_DIAS*864e5)continue;
     const r=await nubePide("/nube/"+id,{metodo:"DELETE"});if(r.ok){delete LN.lista.l[id];n++}}
   if(n)store.set("bib.ln-lista",LN.lista);
+  try{if(LN.port&&!LN.sinPort)n+=await lpLimpia(fuera,loc)}catch(e){}   // 3.16: y su portada
   return n;
 }
 // caché: quita de este dispositivo los archivos que sobran (nunca los fijados, el abierto ni los que no estén enteros en tu nube)
@@ -202,6 +207,7 @@ async function lnTrasSincro(){
   if(!LN.llave)await lnCargaLlave();
   try{
     if(Date.now()-LN.listaT>5*60000)await lnRefresca();
+    if(LN.llave)await lpTrasSincro();   // 3.16: portadas (en D1: no dependen de R2)
     if(LN.sinR2){lnPintaEstado();return}
     lnRepintaLibros();
     if(!LN.llave)return;
@@ -267,7 +273,7 @@ function lnResumenHTML(){
   const aqui=(typeof LIBROS!=="undefined"?LIBROS:[]),con=aqui.filter(m=>!m.sinArchivo).length,soloNube=aqui.filter(m=>m.sinArchivo&&lnEnNube(m.id)).length;
   const s=LN.estSube,f=store.get("bib.ln-fallo","");
   return `<p class="nube-est">${icono("nube")}<b>${lnPl(mios.length,"libro","libros")} en tu nube</b> · ${lnMB(total)} de 9 GB</p>
-    <p class="hint">En este dispositivo: ${lnPl(con,"libro","libros")}${soloNube?" · "+lnPl(soloNube,"más se baja","más se bajan")+" al tocarlos":""}.</p>
+    <p class="hint">En este dispositivo: ${lnPl(con,"libro","libros")}${soloNube?" · "+lnPl(soloNube,"más se baja","más se bajan")+" al tocarlos":""}.${LN.port&&!LN.sinPort?" Portadas en tu nube: "+Object.values(lpLista()).filter(x=>x.ll===LN.fp).length.toLocaleString("es-ES")+".":""}</p>
     ${s?`<p class="nube-est" aria-live="polite">↑ Subiendo ${s.hecho+1} de ${s.total}${s.titulo?": «"+esc(s.titulo)+"»":""}${s.trozo&&s.trozo<1?" ("+Math.round(s.trozo*100)+" %)":""}</p><div class="barra-p" style="height:6px"><i style="width:${Math.round(100*(s.hecho+(s.trozo||0))/s.total)}%"></i></div>`:f?`<p class="hint">⚠ La última subida no terminó: ${esc(f)}. Se reintentará sola.</p>`:""}`;
 }
 function lnEstadoCorto(){
@@ -285,7 +291,7 @@ async function lnAjustesAccion(x,h,b){
     if(!(await lnLlaveDeClave(clave))){est("Este navegador no ha podido preparar la llave.");b.disabled=false;return}
     try{await lnRefresca()}catch(e){}
     cerrarHoja(true);abrirAjustesLn();toast("Libros en tu nube: activado en este dispositivo");lnRepintaLibros();lnTrasSincro();return}
-  if(x==="ln-subir"){if(LN.sube){toast("Ya se están subiendo");return}lnPintaEstado();await lnSubirTodo(true);lnPintaEstado();return}
+  if(x==="ln-subir"){if(LN.sube){toast("Ya se están subiendo");return}lnPintaEstado();lpSubir();await lnSubirTodo(true);lnPintaEstado();return}
   if(x==="ln-auto"){store.set("bib.ln-subir",b.querySelector?(b.querySelector("input")||b).checked?1:0:1);return}
   if(x==="ln-liberar"){b.disabled=true;const n=await lnLibera({forzar:true});b.disabled=false;toast(n?lnPl(n,"libro quitado","libros quitados")+" de este dispositivo; siguen en tu nube":"No hay nada que quitar: los que sobran aún no están enteros en tu nube");lnPintaEstado();return}
 }
@@ -298,6 +304,107 @@ function abrirAjustesLn(){
   abrirAjustes();
   const d=[...document.querySelectorAll("#sheet details.aj-d")].find(x=>(x.querySelector(".aj-t")||{}).textContent==="Libros en tu nube");
   if(d){d.open=true;setTimeout(()=>d.scrollIntoView({block:"start",behavior:"instant"}),60)}
+}
+
+/* ---------- Portadas en tu nube (3.16) ---------- */
+const lpLista=()=>(LN.port&&LN.port.l)||{};
+const lpAad=id=>new TextEncoder().encode("portada:"+id);
+const lpLlaveDe=ll=>ll===LN.fp?LN.llave:LN.viejas.get(ll)||null;
+async function lpRefresca(){
+  const r=await nubePide("/portadas");
+  if(r.status===404||r.status===503){LN.sinPort=true;return false}   // servidor aún sin la 3.16
+  if(!r.ok)throw await nubeError(r);
+  const j=await r.json(),l={};for(const x of j.portadas||[])l[x.id]={ll:x.ll,tam:+x.tam||0};
+  LN.sinPort=false;LN.port={l,t:Date.now()};LN.portT=Date.now();store.set("bib.lp-lista",LN.port);return true;
+}
+// miniatura pequeña (JPEG) de una portada: la que se sube
+async function lpPequena(blob){
+  let bm;try{bm=await createImageBitmap(blob)}catch(e){return null}
+  try{const k=Math.min(1,LP_ANCHO/bm.width,LP_ALTO/bm.height),w=Math.max(1,Math.round(bm.width*k)),h=Math.max(1,Math.round(bm.height*k));
+    const c=document.createElement("canvas");c.width=w;c.height=h;const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,w,h);g.drawImage(bm,0,0,w,h);
+    const j=await new Promise(ok=>c.toBlob(ok,"image/jpeg",LP_CAL));return j&&j.size?j:null}
+  finally{bm.close&&bm.close()}
+}
+// libros de este dispositivo cuya portada aún no está en tu nube (con tu llave)
+async function lpPendientes(){
+  await PORT.listo();const l=lpLista(),txt=store.get("bib.por-txt",{}),out=[];
+  for(const m of await DB.crudo("libros")){
+    if(m.sinArchivo||!/^[0-9a-f]{24}$/.test(m.id))continue;
+    if(m.ed&&typeof m.ed.p==="string")continue;   // la elegida a mano ya viaja con la sincronización
+    if(txt[m.id]===1||!PORT.mapa.has(m.id))continue;
+    if(l[m.id]&&l[m.id].ll===LN.fp)continue;
+    out.push(m.id);
+  }
+  return out;
+}
+function lpSubir(){
+  if(LN.portSube)return LN.portSube;
+  if(!nubeConectada()||!LN.llave||LN.sinPort)return Promise.resolve(0);
+  LN.portSube=(async()=>{let n=0;
+    try{
+      if(Date.now()-LN.portT>60000)await lpRefresca();
+      if(LN.sinPort)return 0;
+      for(const id of await lpPendientes()){
+        if(LN.parar||!navigator.onLine)break;
+        const b=PORT.mapa.get(id);if(!b)continue;
+        const peq=await lpPequena(b);if(!peq)continue;
+        const iv=crypto.getRandomValues(new Uint8Array(12)),fp=LN.fp;
+        const c=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:lpAad(id)},LN.llave,await peq.arrayBuffer())),cuerpo=new Uint8Array(12+c.length);cuerpo.set(iv);cuerpo.set(c,12);
+        if(cuerpo.length>64*1024)continue;
+        const r=await nubePide(`/portadas/${id}?ll=${fp}`,{metodo:"PUT",cuerpo,cabeceras:{"Content-Type":"application/octet-stream"}});
+        if(!r.ok){if(r.status===401||r.status===429||r.status===507)break;continue}
+        const L0=LN.port||{l:{}};L0.l[id]={ll:fp,tam:cuerpo.length};LN.port=L0;n++;
+        if(n%25===0)store.set("bib.lp-lista",LN.port);
+      }
+    }catch(e){}
+    finally{if(n)store.set("bib.lp-lista",LN.port);LN.portSube=null}
+    return n})();
+  return LN.portSube;
+}
+// libros que no están aquí, sin portada en este dispositivo y con portada en tu nube
+async function lpFaltan(){
+  await PORT.listo();const l=lpLista(),out=[];
+  for(const m of await DB.crudo("libros")){
+    if(!m.sinArchivo||PORT.mapa.has(m.id)||(m.ed&&typeof m.ed.p==="string"))continue;
+    const x=l[m.id];if(x&&lpLlaveDe(x.ll))out.push(m.id);
+  }
+  return out;
+}
+function lpBajar(){
+  if(LN.portBaja)return LN.portBaja;
+  if(!nubeConectada()||!LN.llave||LN.sinPort)return Promise.resolve(0);
+  LN.portBaja=(async()=>{let n=0;
+    try{
+      const ids=await lpFaltan();
+      for(let i=0;i<ids.length;i+=LP_LOTE){
+        if(LN.parar||!navigator.onLine)break;
+        const r=await nubePide("/portadas/lote?ids="+ids.slice(i,i+LP_LOTE).join(","),{espera:60000});if(!r.ok)break;
+        const u=new Uint8Array(await r.arrayBuffer()),lc=new DataView(u.buffer,u.byteOffset).getUint32(0),cab=JSON.parse(new TextDecoder().decode(u.subarray(4,4+lc)));
+        let o=4+lc,tanda=0;
+        for(const c of cab){const d=u.subarray(o,o+c.n);o+=c.n;const llave=lpLlaveDe(c.ll);if(!llave)continue;
+          let plano;try{plano=await crypto.subtle.decrypt({name:"AES-GCM",iv:d.subarray(0,12),additionalData:lpAad(c.id)},llave,d.subarray(12))}catch(e){continue}
+          // si entretanto ha llegado el libro (o su portada), no se pisa la buena
+          const m=await DB.crudo1(c.id);if(!m||!m.sinArchivo||PORT.mapa.has(c.id))continue;
+          if(await PORT.poner(c.id,new Blob([plano],{type:"image/jpeg"}))){n++;tanda++}
+        }
+        if(tanda)lnRepintaLibros();
+      }
+    }catch(e){}
+    finally{LN.portBaja=null}
+    return n})();
+  return LN.portBaja;
+}
+async function lpLimpia(fuera,loc){
+  let n=0;for(const id of Object.keys(lpLista())){const t=fuera[id];if(!t||loc.has(id)||Date.now()-t<LN_FUERA_DIAS*864e5)continue;
+    const r=await nubePide("/portadas/"+id,{metodo:"DELETE"});if(r.ok){delete LN.port.l[id];n++}}
+  if(n)store.set("bib.lp-lista",LN.port);return n;
+}
+async function lpTrasSincro(){
+  if(!LN.llave)return;
+  try{if(Date.now()-LN.portT>5*60000||!LN.port)await lpRefresca();if(LN.sinPort)return;
+    await lpBajar();
+    if(lnSubirSolo())await lpSubir();
+  }catch(e){}
 }
 
 /* ---------- Arranque ---------- */

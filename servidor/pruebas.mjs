@@ -119,4 +119,21 @@ r=await fetch(B+"/info",{method:"OPTIONS",headers:{Origin:"https://indalo-apps.g
  r=await fetch(B+"/nube/"+id,{headers:H(tk)});ok(r.status===404,"ya no está");
  r=await fetch(B+"/nube",{headers:H(tk)});j=await r.json();ok(j.libros.length===0&&j.total===0,"la lista queda vacía");
  r=await fetch(B+"/nube",{method:"OPTIONS",headers:{Origin:"http://localhost:8123","Access-Control-Request-Method":"DELETE"}});ok(/DELETE/.test(r.headers.get("access-control-allow-methods")),"preflight de DELETE");}
+// 3.16: portadas cifradas en D1
+{const a="aabbccddeeff00112233aab1",b="aabbccddeeff00112233aab2",ll="0123456789abcdef";
+ const pa=new Uint8Array(3000).map((_,i)=>i%11),pb=new Uint8Array(1200).map((_,i)=>i%3);
+ r=await fetch(B+"/portadas",{headers:{Origin:"http://localhost:8123"}});ok(r.status===401,"portadas: sin clave, 401");
+ r=await fetch(B+"/portadas",{headers:H(tk)});j=await r.json();ok(r.status===200&&j.portadas.length===0,"al empezar no hay portadas");
+ r=await fetch(B+"/portadas/"+a+"?ll="+ll,{method:"PUT",headers:H(tk),body:pa});ok(r.status===200,"sube una portada");
+ r=await fetch(B+"/portadas/"+b+"?ll="+ll,{method:"PUT",headers:H(tk),body:pb});ok(r.status===200,"sube otra");
+ r=await fetch(B+"/portadas/"+a+"?ll=xx",{method:"PUT",headers:H(tk),body:pa});ok(r.status===400,"portada sin huella de llave: 400");
+ r=await fetch(B+"/portadas/zz?ll="+ll,{method:"PUT",headers:H(tk),body:pa});ok(r.status===400,"portada con id raro: 400");
+ r=await fetch(B+"/portadas/"+a+"?ll="+ll,{method:"PUT",headers:H(tk),body:new Uint8Array(70000)});ok(r.status===413,"portada de más de 64 KB: 413");
+ r=await fetch(B+"/portadas",{headers:H(tk)});j=await r.json();ok(j.portadas.length===2&&j.portadas.find(x=>x.id===a).tam===3000&&j.portadas.every(x=>x.ll===ll),"lista con tamaño y llave");
+ r=await fetch(B+"/portadas/lote?ids="+a+","+b+",aabbccddeeff00112233aab9",{headers:H(tk)});const u=new Uint8Array(await r.arrayBuffer());
+ const lc=new DataView(u.buffer).getUint32(0),cab=JSON.parse(new TextDecoder().decode(u.subarray(4,4+lc)));let o=4+lc;const got={};for(const c of cab){got[c.id]=u.subarray(o,o+c.n);o+=c.n}
+ ok(cab.length===2&&got[a].length===3000&&got[a][5]===pa[5]&&got[b].length===1200&&got[b][7]===pb[7],"baja las dos en una tanda, tal cual (la que no existe no sale)");
+ r=await fetch(B+"/portadas/lote?ids="+a,{headers:H(mala)});ok(r.status===401,"bajar portadas pide la clave");
+ r=await fetch(B+"/portadas/"+a,{method:"DELETE",headers:H(tk)});ok(r.status===200,"borra una portada");
+ r=await fetch(B+"/portadas",{headers:H(tk)});j=await r.json();ok(j.portadas.length===1&&j.portadas[0].id===b,"queda la otra");}
 console.log(f?`FALLAN ${f} de ${n}`:`Todo bien (${n})`);process.exit(f?1:0);
