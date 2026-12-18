@@ -94,14 +94,14 @@ async function repasar(ms,o){
   const tanda=o.tanda==null?20:o.tanda;
   RS.todo=ms;RS.l=tanda?ms.slice(0,tanda):ms.slice();RS.i=0;RS.o={...o,tanda};RS.vistos=new Set();RS.esen=0;RS.ed=null;RS.tot=null;
   const h=abrirHoja(esc(o.titulo||"Repasar"),`<div id="rs" class="rs"></div>`,null,()=>{if(repT)repGuarda();RS.todo=[];RS.l=[];repTrasCambio()},{clase:"h-rs"});
-  h.addEventListener("click",repClic);h.addEventListener("input",repInput);h.addEventListener("keydown",repTecla);
+  h.addEventListener("click",rsClic);h.addEventListener("input",rsInput);h.addEventListener("keydown",rsTecla);
   repTodas().then(t=>{RS.tot={n:t.length,r:t.filter(m=>repVeces(m.id)).length};const p=$("#rs-tot");if(p)p.textContent=repTotTexto()});
-  repPinta(true);
+  rsPinta(true);
 }
 const repTotTexto=()=>RS.tot?`Llevas ${Math.min(RS.tot.n,RS.tot.r).toLocaleString("es-ES")} de ${RS.tot.n.toLocaleString("es-ES")} subrayados repasados alguna vez.`:"";
-function repPinta(foco){
+function rsPinta(foco){
   const c=$("#rs");if(!c)return;
-  if(RS.i>=RS.l.length)return repFin(c);
+  if(RS.i>=RS.l.length)return rsFin(c);
   const m=RS.l[RS.i],b=ngLibro(m.libro)||{titulo:"Libro",autor:""},col=colorInfo(m.color),n=RS.l.length;
   if(!RS.vistos.has(m.id)){RS.vistos.add(m.id);if(!repVeces(m.id)&&RS.tot)RS.tot.r++;repVisto(m.id)}
   let pag="";try{pag=pagDeMeta(b,m.cap,m.ini)}catch(e){}
@@ -136,7 +136,7 @@ function repPinta(foco){
   const ta=c.querySelector("#rs-nota");if(ta)autosize(ta);
   if(foco){const f=ed==="etq"?c.querySelector("#rs-et"):ed==="nota"?ta:ed==="cua"?c.querySelector("#rs-cdn"):c.querySelector("#rs-q");if(f)f.focus({preventScroll:!ed})}
 }
-function repFin(c){
+function rsFin(c){
   const quedan=RS.todo.length-(RS.todo.indexOf(RS.l[RS.l.length-1])+1),sig=Math.min(quedan,RS.o.tanda||20);
   c.innerHTML=`<div class="rep-fin rs-fin"><div class="grande" aria-hidden="true">${icono("terminado")}</div>
     <p><b>Repaso terminado.</b> Has repasado ${RS.vistos.size} subrayado${RS.vistos.size===1?"":"s"}${RS.esen?` y has marcado ${RS.esen} como esencial${RS.esen===1?"":"es"}`:""}.</p>
@@ -145,43 +145,43 @@ function repFin(c){
       <button class="btn" data-rs="formas">Otras formas de repasar</button><button class="btn" data-cerrar="1">Cerrar</button></div></div>`;
   iconos(c);const b=c.querySelector(".rs-fin-b .btn");if(b)b.focus();
 }
-async function repCambia(fn){
+async function rsCambia(fn){
   const m=RS.l[RS.i];if(!m)return null;
   const r=await cambiaMarcasDonde([m.id],fn),n=r.get(m.id);
   if(n){RS.l[RS.i]=n;const k=RS.todo.findIndex(x=>x.id===m.id);if(k>=0)RS.todo[k]=n}
   return n;
 }
-async function repEtq(v,quitar){
+async function rsEtq(v,quitar){
   v=etqNorm(v);if(!v)return;
-  await repCambia(x=>({...x,etiq:quitar?(x.etiq||[]).filter(y=>plano(y)!==plano(v)):tieneEtq(x,v)?x.etiq:[...(x.etiq||[]),v]}));
-  repPinta(true);if(!quitar)toast("Etiqueta «"+v+"» puesta");
+  await rsCambia(x=>({...x,etiq:quitar?(x.etiq||[]).filter(y=>plano(y)!==plano(v)):tieneEtq(x,v)?x.etiq:[...(x.etiq||[]),v]}));
+  rsPinta(true);if(!quitar)toast("Etiqueta «"+v+"» puesta");
 }
-async function repClic(e){
+async function rsClic(e){
   const t=e.target;
-  const ex=t.closest("[data-rsetx]");if(ex)return repEtq(ex.dataset.rsetx,true);
-  const sg=t.closest("[data-rsetsug]");if(sg)return repEtq(sg.dataset.rsetsug);
-  const cd=t.closest("[data-rscd]");if(cd){const m=RS.l[RS.i],c=cdDe(cd.dataset.rscd);if(m&&c){cdCambia(c.id,z=>{if(z.it.some(y=>y.k==="m"&&y.m===m.id))return false;z.it.push(fragDe(m))});RS.ed=null;repPinta(true);toast(`Añadido a «${corto(c.t,40)}»`)}return}
+  const ex=t.closest("[data-rsetx]");if(ex)return rsEtq(ex.dataset.rsetx,true);
+  const sg=t.closest("[data-rsetsug]");if(sg)return rsEtq(sg.dataset.rsetsug);
+  const cd=t.closest("[data-rscd]");if(cd){const m=RS.l[RS.i],c=cdDe(cd.dataset.rscd);if(m&&c){cdCambia(c.id,z=>{if(z.it.some(y=>y.k==="m"&&y.m===m.id))return false;z.it.push(fragDe(m))});RS.ed=null;rsPinta(true);toast(`Añadido a «${corto(c.t,40)}»`)}return}
   const b=t.closest("[data-rs]");if(!b)return;const a=b.dataset.rs,m=RS.l[RS.i];
-  if(a==="sig"){RS.i++;RS.ed=null;repPinta(true);return}
-  if(a==="ant"){if(RS.i>0){RS.i--;RS.ed=null;repPinta(true)}return}
-  if(a==="seguir"){const k=RS.todo.indexOf(RS.l[RS.l.length-1])+1;RS.l=RS.todo.slice(k,k+(RS.o.tanda||20));RS.i=0;repPinta(true);return}
+  if(a==="sig"){RS.i++;RS.ed=null;rsPinta(true);return}
+  if(a==="ant"){if(RS.i>0){RS.i--;RS.ed=null;rsPinta(true)}return}
+  if(a==="seguir"){const k=RS.todo.indexOf(RS.l[RS.l.length-1])+1;RS.l=RS.todo.slice(k,k+(RS.o.tanda||20));RS.i=0;rsPinta(true);return}
   if(a==="mas"){cerrarHoja(true);RS.o.mas();return}
   if(a==="formas"){cerrarHoja(true);repOpciones();return}
   if(!m)return;
-  if(a==="esen"){const f=!m.fija;await repCambia(x=>({...x,fija:f}));RS.esen+=f?1:-1;if(RS.esen<0)RS.esen=0;repPinta();const bb=$("#rs [data-rs=esen]");if(bb)bb.focus();toast(f?"Marcado como esencial":"Quitado de esenciales");return}
-  if(a==="etq"||a==="nota"||a==="cua"){RS.ed=RS.ed===a?null:a;repPinta(true);if(!RS.ed){const bb=$(`#rs [data-rs=${a}]`);if(bb)bb.focus()}return}
-  if(a==="etadd"){const i=$("#rs-et");return repEtq(i?i.value:"")}
-  if(a==="cdnuevo"){const i=$("#rs-cdn");if(!i||!i.value.trim()){if(i)i.focus();toast("Escribe el tema del cuaderno");return}const c=cdNuevo(i.value);cdCambia(c.id,z=>{z.it.push(fragDe(m))});RS.ed=null;repPinta(true);toast(`Cuaderno «${corto(c.t,40)}» creado con este subrayado`);return}
+  if(a==="esen"){const f=!m.fija;await rsCambia(x=>({...x,fija:f}));RS.esen+=f?1:-1;if(RS.esen<0)RS.esen=0;rsPinta();const bb=$("#rs [data-rs=esen]");if(bb)bb.focus();toast(f?"Marcado como esencial":"Quitado de esenciales");return}
+  if(a==="etq"||a==="nota"||a==="cua"){RS.ed=RS.ed===a?null:a;rsPinta(true);if(!RS.ed){const bb=$(`#rs [data-rs=${a}]`);if(bb)bb.focus()}return}
+  if(a==="etadd"){const i=$("#rs-et");return rsEtq(i?i.value:"")}
+  if(a==="cdnuevo"){const i=$("#rs-cdn");if(!i||!i.value.trim()){if(i)i.focus();toast("Escribe el tema del cuaderno");return}const c=cdNuevo(i.value);cdCambia(c.id,z=>{z.it.push(fragDe(m))});RS.ed=null;rsPinta(true);toast(`Cuaderno «${corto(c.t,40)}» creado con este subrayado`);return}
   if(a==="par"){const p=$("#rs-par");if(!p)return;if(!p.hidden){p.hidden=true;b.setAttribute("aria-expanded","false");return}
     p.hidden=false;b.setAttribute("aria-expanded","true");p.innerHTML=`<p class="hint">Buscando el párrafo…</p>`;p.innerHTML=await parrafoHTML(m);return}
   if(a==="ir"){cerrarHoja(true);if(typeof L!=="undefined"&&L&&L.id===m.libro&&!$("#lector").hidden&&typeof saltaA==="function")saltaA(m.cap,m.ini,[m.ini,m.fin]);else ngIr(m);return}
 }
-function repInput(e){
+function rsInput(e){
   if(e.target.id!=="rs-nota")return;autosize(e.target);const v=e.target.value;clearTimeout(e.target._g);
-  e.target._g=setTimeout(()=>repCambia(x=>({...x,nota:v.trim()})),450);
+  e.target._g=setTimeout(()=>rsCambia(x=>({...x,nota:v.trim()})),450);
 }
-function repTecla(e){
-  if(e.target.id==="rs-et"&&e.key==="Enter"){e.preventDefault();repEtq(e.target.value);return}
+function rsTecla(e){
+  if(e.target.id==="rs-et"&&e.key==="Enter"){e.preventDefault();rsEtq(e.target.value);return}
   if(e.target.id==="rs-cdn"&&e.key==="Enter"){e.preventDefault();const b=$("#rs [data-rs=cdnuevo]");if(b)b.click();return}
   if(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;
   if(e.key==="ArrowRight"){e.preventDefault();const b=$("#rs [data-rs=sig]");if(b)b.click()}
