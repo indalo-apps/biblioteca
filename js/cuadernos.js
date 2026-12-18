@@ -77,7 +77,8 @@ function fragDonde(v){
 }
 function cdCuenta(c){
   const ms=c.it.filter(x=>x.k==="m"),lib=new Set(ms.map(x=>x.l)).size,ns=c.it.filter(x=>x.k==="n").length;
-  return [ms.length?`${ms.length} fragmento${ms.length===1?"":"s"} de ${lib} libro${lib===1?"":"s"}`:"Sin fragmentos todavía",ns?`${ns} nota${ns===1?"":"s"} propia${ns===1?"":"s"}`:"","cambiado "+fechaCorta(c.mod)].filter(Boolean).join(" · ");
+  const vv=c.vv&&c.vv.f?(typeof cdVivos==="function"&&CD.mm?cdVivos(c).length:null):null;
+  return [ms.length?`${ms.length} fragmento${ms.length===1?"":"s"} de ${lib} libro${lib===1?"":"s"}`:"Sin fragmentos todavía",ns?`${ns} nota${ns===1?"":"s"} propia${ns===1?"":"s"}`:"",c.vv&&c.vv.f?(vv!=null?`se rellena solo (${vv})`:"se rellena solo"):"","cambiado "+fechaCorta(c.mod)].filter(Boolean).join(" · ");
 }
 // buscar en los cuadernos (para «Buscar»): título, de qué trata, apartados, notas, comentarios y textos
 function cdBusca(q){
@@ -111,13 +112,14 @@ function cdDetalle(c){
     <label class="lab" for="cd-d">De qué trata (sale al principio al exportarlo)</label><textarea id="cd-d" rows="2" placeholder="La idea que une estos fragmentos, qué buscas en ellos…">${esc(c.d||"")}</textarea>
     <p class="sr" role="status" id="cd-an"></p><p class="hint" id="cd-cuenta">${esc(cdCuenta(c))}</p>
   </div>
-  ${n?`<ol class="cd-its">${items}</ol>`:`<p class="hint cd-vacio">Este cuaderno está vacío. Empieza por «Añadir subrayados»: puedes buscar en todos tus libros a la vez y elegir varios.</p>`}
+  ${n?`<ol class="cd-its">${items}</ol>`:c.vv&&c.vv.f?"":`<p class="hint cd-vacio">Este cuaderno está vacío. Empieza por «Añadir subrayados»: puedes buscar en todos tus libros a la vez y elegir varios.</p>`}
   <div class="cd-anadir" role="group" aria-label="Añadir al final">
     <button class="btn primario" data-cdadd="m">${icono("mas")}Añadir subrayados</button>
     <button class="btn" data-cdadd="h">${icono("mas")}Apartado</button>
     <button class="btn" data-cdadd="n">${icono("lapiz")}Nota propia</button>
   </div>
-  ${c.it.some(x=>x.k==="m"||x.k==="n")?`<h2 class="cd-exp-h">Exportar</h2><div class="exportar" role="group" aria-label="Exportar el cuaderno"><button class="btn" data-cdexp="docx"><span data-i="resumen"></span><span>Word</span></button><button class="btn" data-cdexp="md"><span data-i="md"></span><span>Markdown</span></button><button class="btn" data-cdexp="copiar"><span data-i="copiar"></span><span>Copiar texto</span></button><button class="btn" data-cdexp="imprimir"><span data-i="imprimir"></span><span>Imprimir o PDF</span></button></div>`:""}
+  ${c.vv&&c.vv.f?cdVivosHTML(c):""}
+  ${c.it.some(x=>x.k==="m"||x.k==="n")||(c.vv&&c.vv.f&&cdVivos(c).length)?`<h2 class="cd-exp-h">Exportar</h2><div class="exportar" role="group" aria-label="Exportar el cuaderno"><button class="btn" data-cdexp="docx"><span data-i="resumen"></span><span>Word</span></button><button class="btn" data-cdexp="md"><span data-i="md"></span><span>Markdown</span></button><button class="btn" data-cdexp="copiar"><span data-i="copiar"></span><span>Copiar texto</span></button><button class="btn" data-cdexp="imprimir"><span data-i="imprimir"></span><span>Imprimir o PDF</span></button></div>`:""}
   <button class="btn peligro cd-borra" data-cdborra>${icono("papelera")}Borrar el cuaderno</button>`;
 }
 function cdItem(x,i,n){
@@ -153,6 +155,27 @@ function cdAbrirDesde(id){
 }
 const cdAbrir=cdAbrirDesde;
 
+/* ---------- cuadernos que se rellenan solos (3.17) ----------
+   c.vv = {f: filtro de Notas, d: cómo se dice}: cada subrayado que cumple el filtro sale en el cuaderno (y al exportarlo),
+   sin copiarlo; «Pasar al cuaderno» lo copia como un fragmento normal, para comentarlo y moverlo. */
+function cdVivos(c){
+  if(!(c.vv&&c.vv.f)||!CD.mm)return [];
+  const ids=new Set(LIBROS.map(l=>l.id)),ya=new Set(c.it.filter(x=>x.k==="m").map(x=>x.m));
+  const l=filtraMarcas([...CD.mm.values()].filter(m=>ids.has(m.libro)&&!ya.has(m.id)),c.vv.f);
+  const col=new Intl.Collator("es"),tit=m=>(ngLibro(m.libro)||{titulo:""}).titulo;
+  return l.sort((a,b)=>(a.libro===b.libro?0:col.compare(tit(a),tit(b)))||a.cap-b.cap||a.ini-b.ini);
+}
+function cdVivosHTML(c){
+  const l=cdVivos(c),MAX=200;
+  return `<section class="cd-vivo" aria-labelledby="cdv-h"><h2 id="cdv-h">${icono("vista")}Se añaden solos</h2>
+    <p class="hint">Entra solo cada subrayado con: <b>${esc(c.vv.d||filtroTexto(c.vv.f))}</b>. ${l.length?`Ahora son ${l.length}.`:"Ahora no hay ninguno."} Pásalo al cuaderno para comentarlo o moverlo.</p>
+    ${l.length?`<ol class="cd-its cd-vv">${l.slice(0,MAX).map(m=>{const d=fragDonde(m),col=colorInfo(m.color||"amarillo");
+      return `<li class="cd-i cd-m"><blockquote class="cd-q${m.color==="linea"?" linea":""}" style="--c:${col.css}">${esc(m.texto)}</blockquote>
+        <p class="cd-ref">${esc(d.titulo)}${d.autor?" · "+esc(d.autor):""}${d.pag?" · pág. "+esc(String(d.pag)):""}${col.sim?` · <span aria-hidden="true">${col.sim}</span> ${esc(col.nombre)}`:""}</p>
+        <div class="cd-pie"><button class="btn" data-cdvir="${esc(m.id)}">${icono("libros")}Abrir en el libro</button><button class="btn" data-cdvfija="${esc(m.id)}">${icono("mas")}Pasar al cuaderno</button></div></li>`}).join("")}</ol>${l.length>MAX?`<p class="hint">Y ${l.length-MAX} más (salen todos al exportar).</p>`:""}`:""}
+    <button class="btn" data-cdvquita>Dejar de rellenarlo solo</button></section>`;
+}
+
 /* ---------- exportar ---------- */
 function cdModelo(c){
   const secs=[];let s={cabeceras:[],items:[]};
@@ -163,6 +186,7 @@ function cdModelo(c){
     s.items.push({texto:v.texto,ubic:[d.titulo,d.autor,d.pag?"pág. "+d.pag:""].filter(Boolean).join(", "),etiqueta:"",nota:String(x.p||"").trim(),notaEt:"Comentario: "});
   }
   if(s.items.length||s.cabeceras.length)secs.push(s);
+  if(c.vv&&c.vv.f){const vs=cdVivos(c);if(vs.length)secs.push({cabeceras:[{texto:"Se añaden solos · "+(c.vv.d||filtroTexto(c.vv.f)),nivel:0}],items:vs.map(m=>{const d=fragDonde(m);return {texto:m.texto,ubic:[d.titulo,d.autor,d.pag?"pág. "+d.pag:""].filter(Boolean).join(", "),etiqueta:"",nota:String(m.nota||"").trim(),notaEt:"Nota: "}})})}   // 3.17
   return {titulo:c.t,autor:"",sub:"Cuaderno",fecha:new Date().toLocaleDateString("es-ES",{day:"numeric",month:"long",year:"numeric"}),intro:String(c.d||"").trim(),ficha:null,secciones:secs,glosario:[]};
 }
 function cdMd(c){
@@ -294,6 +318,10 @@ function relElegir(ctx,id){
       const an=document.getElementById("cd-an");if(an)an.textContent=d<0?"Subido":"Bajado";return}
     const qu=t.closest("[data-cdquita]");if(qu){quita(c,qu.dataset.cdquita);return}
     const ir=t.closest("[data-cdir]");if(ir){const x=c.it.find(y=>y.id===ir.dataset.cdir);if(x)cdIr(x);return}
+    // 3.17: cuadernos que se rellenan solos
+    const vi=t.closest("[data-cdvir]");if(vi){const m=CD.mm&&CD.mm.get(vi.dataset.cdvir);if(m)cdIr({m:m.id,x:m.texto,c:m.color,l:m.libro,cap:m.cap,ini:m.ini,fin:m.fin});return}
+    const vf=t.closest("[data-cdvfija]");if(vf){const m=CD.mm&&CD.mm.get(vf.dataset.cdvfija);if(m){const fr=fragDe(m);cdCambia(c.id,z=>{if(!z.it.some(y=>y.k==="m"&&y.m===m.id))z.it.push(fr)});CD.foco=`[data-iid="${CSS.escape(fr.id)}"] textarea`;cdPinta();toast("Fragmento pasado al cuaderno: ya puedes comentarlo y moverlo")}return}
+    if(t.closest("[data-cdvquita]")){const vv=c.vv;cdCambia(c.id,z=>{delete z.vv});cdPinta();toast("Ya no se rellena solo",{label:"Deshacer",fn:()=>{cdCambia(c.id,z=>{z.vv=vv});if(activo())cdPinta()}});return}
     const ex=t.closest("[data-cdexp]");if(ex){cdExporta(c,ex.dataset.cdexp,ex);return}
     if(t.closest("[data-cdborra]")){
       const h=abrirHoja("¿Borrar el cuaderno?",`<p>Se borrará «${esc(c.t)}» con su orden, sus apartados, tus comentarios y tus notas propias. <b>Los subrayados no se tocan</b>: siguen en sus libros y en Notas.</p>`,

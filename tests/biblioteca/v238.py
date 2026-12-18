@@ -73,7 +73,7 @@ with sync_playwright() as p:
       const et=document.querySelector('[data-ngt="tema1"] small').textContent;
       return [+e===c('verde'),+et===t.filter(m=>tieneEtq(m,'tema1')).length,document.querySelector('.nt-cuenta').textContent]}""")
     ok(r[0] and r[1], f"los recuentos por color y etiqueta son los de siempre ({r[2]})")
-    r = pg.evaluate("""()=>{const h=[...document.querySelectorAll('.nt-h')].filter(x=>x.querySelector('.n-g')).slice(0,4);return h.every(x=>{const t=x.firstChild.textContent.split(' · ')[0].trim(),b=LIBROS.find(l=>l.titulo===t);
+    r = pg.evaluate("""()=>{const h=[...document.querySelectorAll('.nt-h')].filter(x=>x.querySelector('.n-g')).slice(0,4);return h.every(x=>{const t=(x.querySelector('.nt-pl-t')||x.firstChild).textContent.split(' · ')[0].trim(),b=LIBROS.find(l=>l.titulo===t);
       return b&&+x.querySelector('.n-g').textContent.replace(/\\D/g,'')===NGD.filter(m=>m.libro===b.id).length})}""")
     ok(r, "cada libro dice cuántos subrayados tiene")
     pg.fill("#ng-q", "mariposa"); pg.wait_for_timeout(500)

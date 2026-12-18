@@ -363,6 +363,8 @@ $("#inicio").addEventListener("click",e=>{
   {const v=e.target.closest("[data-ini-ver]");if(v)return iniVerTodos(v.dataset.iniVer)}
   if(e.target.closest("[data-ini=notas]"))return irVista("notas");
   if(e.target.closest("[data-ini=repasar]"))return typeof vocRepasar==="function"&&vocRepasar();
+  if(e.target.closest("[data-ini=repaso]"))return typeof repasarHoy==="function"&&repasarHoy(INI_C.length&&INI_C.every(m=>repHechoHoy(m)));   // 3.17
+  if(e.target.closest("[data-ini=repaso-mas]"))return typeof repOpciones==="function"&&repOpciones();
   if(e.target.closest("[data-ini=citas]")){const d=store.get("bib.citas-dia",{}),k=hoyK();store.set("bib.citas-dia",{k,n:(d.k===k?(+d.n||0):0)+1});
     return inicioExtras($("#inicio")).then(()=>{const b=$("#inicio [data-ini=citas]");if(b)b.focus({preventScroll:true})})}
   const ir=e.target.closest("[data-ini-ir]");if(ir){const m=INI_M.find(x=>x.id===ir.dataset.iniIr)||(typeof INI_C!=="undefined"?INI_C.find(x=>x.id===ir.dataset.iniIr):null);if(m&&typeof ngIr==="function")ngIr(m);return}
