@@ -14,6 +14,7 @@ function ajustesEstados(){
     "Instalar la app":isStandalone()?"Ya instalada":"Cómo instalarla",
     "Sincronizar entre dispositivos":nubeConectada()?((typeof nubeResumen==="function"&&nubeResumen())||{t:"Conectado"}).t:"Sin conectar",
     "Carpeta de tus libros":carp,
+    "Libros en tu nube":typeof lnEstadoCorto==="function"?lnEstadoCorto():"",
     "Importar de Libros de Apple":(()=>{const n=Object.keys(store.get("bib.apple-hecho",{})).length;return n?n+" importado"+(n===1?"":"s"):""})(),
     "Limpiar la biblioteca":typeof limpEstado==="function"?limpEstado():"",
     "Copia de seguridad":u?"Última: "+new Date(u).toLocaleDateString("es-ES",{day:"numeric",month:"short"}):"Aún sin copia",
@@ -25,7 +26,7 @@ function ajustesEstados(){
    «Importar de Libros de Apple», ya hecha la importación, pasa a Mantenimiento; antes, va con Tus libros. */
 const AJ_BLOQUES=[
   ["Lectura y aspecto",["Apariencia","Al abrir la app","Al copiar una cita"]],
-  ["Tus libros y tus dispositivos",["Carpeta de tus libros","Sincronizar entre dispositivos","Copia de seguridad","Importar de Libros de Apple"]],
+  ["Tus libros y tus dispositivos",["Carpeta de tus libros","Sincronizar entre dispositivos","Libros en tu nube","Copia de seguridad","Importar de Libros de Apple"]],
   ["Mantenimiento",["Limpiar la biblioteca","Papelera","Importar de Libros de Apple","Registro de parones"]],
   ["Acerca de",["Instalar la app","Acerca de y versión"]]
 ];

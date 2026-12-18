@@ -1,5 +1,6 @@
 # Servidor de sincronización de Biblioteca. Se despliega solo desde GitHub (Workers Builds, carpeta «servidor»).
 # La base de datos D1 y el espacio KV los crea Cloudflare en el primer despliegue.
+# 3.15: el almacén R2 de los libros cifrados también (hay que tener R2 activado en la cuenta de Cloudflare).
 name = "biblioteca-nube"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
@@ -11,3 +12,7 @@ database_name = "biblioteca-nube"
 
 [[kv_namespaces]]
 binding = "LIBROS"
+
+[[r2_buckets]]
+binding = "ARCHIVOS"
+bucket_name = "biblioteca-libros"

@@ -8,7 +8,7 @@ Lector de libros EPUB, PDF, texto (TXT y Markdown) y cómics CBZ para el iPhone,
 
 Desde la 2.0 se parece a la app Libros del iPhone y del Mac: **Inicio** con «Seguir leyendo» y objetivos de lectura; biblioteca con **Todo, Para leer, Terminados** y colecciones (barra lateral en pantallas anchas, pestañas abajo en el móvil), portadas en cuadrícula o en lista; en el lector, **Contenido, Marcadores y Subrayados y notas** con número de página, temas **Original, Silencio, Papel, Negrita, Calma y Enfocado** (claro u oscuro), tipos de letra del sistema y **dos páginas** en horizontal.
 
-- Importa EPUB sin DRM, PDF, texto (TXT y Markdown) y cómics CBZ; los libros se quedan en cada dispositivo (cada uno usa su propio archivo, por ejemplo de iCloud Drive) y, solo si activas la sincronización, los subrayados, las notas y la página por la que vas pasan por tu propio servidor.
+- Importa EPUB sin DRM, PDF, texto (TXT y Markdown) y cómics CBZ; cada dispositivo usa su propio archivo (por ejemplo de iCloud Drive) y, si activas la sincronización, los subrayados, las notas y la página por la que vas pasan por tu propio servidor; desde la 3.15, con «Libros en tu nube», también los archivos de los libros, cifrados en el dispositivo con tu clave.
 - Páginas como en Libros: pasar con un toque a los lados o deslizando (la página sigue al dedo); recuerda dónde ibas.
 - Subrayar sin menús: **mantener el dedo sobre una palabra y arrastrar** (con el último color), o activar «Subrayar», elegir color (Importante, Idea, Duda, Dato, Línea) y arrastrar. Palabra a palabra, sin selección nativa. Se puede seguir de una página a otra y de un capítulo al siguiente. Goma para quitar; tocar un subrayado abre su nota y, si es una palabra, el botón de diccionario (RAE).
 - Subrayados y notas: buscar, filtrar por color o «con nota», ordenar por página o fecha, cambiar color y nota sin salir del panel, copiar o compartir la cita, y elegir varios para copiarlos, cambiarles el color o borrarlos (con Deshacer).
@@ -22,7 +22,7 @@ Desde la 2.0 se parece a la app Libros del iPhone y del Mac: **Inicio** con «Se
 - Tarjeta de cita, «PDF con tus subrayados» y estadísticas con «Tu año leyendo».
 - PDF como los EPUB: subrayar, marcadores, dos páginas, desplazamiento continuo, recortar márgenes, «Leer como texto» y PDF escaneados (con OCR en el ordenador).
 - Espacio entre letras y entre palabras; X-Ray (personajes, lugares y términos del libro); pistas de palabras encima de las palabras poco corrientes en los libros en inglés; artículos de la web guardados como libros.
-- Buscar en todo (libros, subrayados, notas y texto de dentro), importar de Libros de Apple y sincronizar subrayados, notas y página entre dispositivos con tu propio servidor (los libros no se suben).
+- Buscar en todo (libros, subrayados, notas y texto de dentro), importar de Libros de Apple y sincronizar subrayados, notas y página entre dispositivos con tu propio servidor; los libros, cifrados, si activas «Libros en tu nube» (3.15).
 
 El detalle de cada versión, con los archivos y nombres del código, está en [`NOVEDADES.md`](NOVEDADES.md).
 
@@ -48,7 +48,7 @@ Usa la API de resaltado CSS (iOS 17.2 o más); en navegadores sin ella, los subr
 
 ## Servidor de sincronización
 
-Carpeta `servidor/` (Cloudflare Worker `biblioteca-nube`, en https://biblioteca-nube.carlos-bd9.workers.dev). Se despliega solo desde GitHub con Workers Builds al subir cambios a `main` (carpeta raíz `servidor`); la base de datos D1 y el espacio KV los creó Cloudflare en el primer despliegue y las tablas se crean solas. Desde la 3.14 trae también artículos de la web (`GET /articulo?u=…`, con la clave; solo páginas http/https públicas, hasta 6 MB) porque la app no puede pedir páginas de otras webs. Desde la 3.3 el servidor no sube ni baja libros: solo los lista (`/info`) y borra los que quedaron en KV (`DELETE /libro/:id`); `PUT /libro` solo funciona en el servidor local de las pruebas (`--var PERMITIR_SUBIR:1`). Pruebas: `cd servidor && npm ci && npx wrangler dev --port 8787` y `node pruebas.mjs`; y las de la app con dos dispositivos: `python3 tests/sincronizar/nube.py` (servidor local vacío, ver cabecera del archivo).
+Carpeta `servidor/` (Cloudflare Worker `biblioteca-nube`, en https://biblioteca-nube.carlos-bd9.workers.dev). Se despliega solo desde GitHub con Workers Builds al subir cambios a `main` (carpeta raíz `servidor`); la base de datos D1 y el espacio KV los creó Cloudflare en el primer despliegue y las tablas se crean solas. Desde la 3.14 trae también artículos de la web (`GET /articulo?u=…`, con la clave; solo páginas http/https públicas, hasta 6 MB) porque la app no puede pedir páginas de otras webs. Desde la 3.15 guarda los libros cifrados en R2 (`/nube`, ver NOVEDADES.md; hay que tener R2 activado en la cuenta de Cloudflare). Los de KV de antes no se suben ni bajan: solo se listan (`/info`) y se borran (`DELETE /libro/:id`); `PUT /libro` solo funciona en el servidor local de las pruebas (`--var PERMITIR_SUBIR:1`). Pruebas: `cd servidor && npm ci && npx wrangler dev --port 8787` y `node pruebas.mjs`; y las de la app con dos dispositivos: `python3 tests/sincronizar/nube.py` (servidor local vacío, ver cabecera del archivo).
 
 ## Autores
 

@@ -9,6 +9,9 @@
 //     30 últimas y la última de cada día durante 60 días, para poder recuperar lo que se haya perdido;
 //   · los libros (EPUB) que quedaron en Workers KV de cuando se subían (hasta la 2.8; los de más de 25 MiB, en partes:
 //     «id», «id#1», «id#2»…). 3.3: ya no se pueden subir ni bajar; solo se listan (/info) y se borran (DELETE /libro/:id).
+//   · 3.15: los libros, CIFRADOS en el dispositivo con una llave que sale de la clave (Cloudflare no puede leerlos), en R2
+//     (enlace «ARCHIVOS»). Cada libro va en trozos de 8 MiB: «<id>/<ll>/<n>» (ll: huella de la llave con que se cifró).
+//     La tabla «nube» dice qué libros están enteros (listo = 1). Sin R2 activado, esas rutas responden 503 «sin-r2».
 // La fusión la hace la app (la misma de «Recuperar o fusionar una copia»); el servidor solo guarda.
 //
 // Partes (2.24): el estado de un solo documento tenía un tope (1,9 MB comprimido, el máximo de una fila de D1) y se subía entero
@@ -41,6 +44,11 @@ const ID_LIBRO = /^([0-9a-f]{24}|f[0-9a-f]{2,30})$/;
 const MAX_FALLOS = 10, VENTANA = 15 * 60_000, BLOQUEO = 15 * 60_000;
 const MAX_PARTE = 1_900_000, MAX_PARTES = 32;      // cada paquete cabe en una fila de D1; como mucho 32 en una petición
 const CLAVE_PARTE = /^(base|vocab|[di]:[0-9a-f]{1,2})$/;
+// 3.15: libros cifrados en R2
+const ID_NUBE = /^[0-9a-f]{24}$/, LLAVE = /^[0-9a-f]{16}$/;
+const MAX_TROZO = 8 * 1024 * 1024 + 64;           // 8 MiB de libro + el IV y la etiqueta del cifrado
+const MAX_TROZOS = 128;                            // hasta 1 GiB por libro
+const MAX_NUBE = 9 * 1024 * 1024 * 1024;           // tope de todo lo guardado: por debajo de los 10 GB gratis de R2
 
 const TABLAS = [
   "CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT NOT NULL)",
@@ -50,6 +58,7 @@ const TABLAS = [
   "CREATE TABLE IF NOT EXISTS intentos (ip TEXT PRIMARY KEY, n INTEGER NOT NULL, desde INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS versiones (v INTEGER PRIMARY KEY, fecha INTEGER NOT NULL, t TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS partes (k TEXT NOT NULL, pv INTEGER NOT NULL, datos BLOB, PRIMARY KEY (k, pv))",
+  "CREATE TABLE IF NOT EXISTS nube (id TEXT PRIMARY KEY, tam INTEGER NOT NULL, cif INTEGER NOT NULL, partes INTEGER NOT NULL, ll TEXT NOT NULL, fecha INTEGER NOT NULL)",
 ];
 let preparado = false;
 async function prepara(env) {
@@ -66,7 +75,7 @@ function cabecerasCors(req) {
     "Access-Control-Allow-Origin": o,
     "Access-Control-Allow-Methods": "GET, PUT, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Nueva",
-    "Access-Control-Expose-Headers": "X-Version, X-Formato, X-Url, X-Tipo",
+    "Access-Control-Expose-Headers": "X-Version, X-Formato, X-Url, X-Tipo, X-Partes, X-Llave",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin",
   };
@@ -299,6 +308,9 @@ async function atiende(req, env) {
     });
   }
 
+  // 3.15: libros cifrados en R2
+  if (ruta === "/nube" || ruta.startsWith("/nube/")) return libroNube(req, env, ruta, url);
+
   const m = ruta.match(/^\/libro\/([^/]+)$/);
   if (m) {
     const id = m[1];
@@ -322,6 +334,73 @@ async function atiende(req, env) {
     }
   }
   return error(404, "ruta", "No existe.");
+}
+
+// ── Libros cifrados (3.15) ─────────────────────────────────────────────────────────────────────────
+// GET    /nube                      lista de libros enteros: {libros: [{id, tam, cif, partes, ll, fecha}], total}
+// PUT    /nube/:id/:n?partes=&ll=    un trozo (cifrado en el dispositivo)
+// PUT    /nube/:id?partes=&tam=&ll=  «listo»: comprueba que están todos los trozos y lo da por entero (borra los de otra llave)
+// GET    /nube/:id                  sus datos; GET /nube/:id/:n, un trozo
+// DELETE /nube/:id                  lo borra entero
+async function libroNube(req, env, ruta, url) {
+  if (!env.ARCHIVOS) return error(503, "sin-r2", "Tu servidor aún no tiene sitio para los libros: falta activar R2 en Cloudflare.");
+  if (ruta === "/nube" && req.method === "GET") {
+    const { results } = await env.DB.prepare("SELECT id, tam, cif, partes, ll, fecha FROM nube ORDER BY fecha").all();
+    return json({ libros: results, total: results.reduce((a, x) => a + x.cif, 0), max: MAX_NUBE });
+  }
+  const m = ruta.match(/^\/nube\/([^/]+)(?:\/(\d+))?$/);
+  if (!m || !ID_NUBE.test(m[1])) return error(400, "id", "Libro no válido.");
+  const id = m[1], n = m[2] === undefined ? null : Number(m[2]);
+  const fila = await env.DB.prepare("SELECT id, tam, cif, partes, ll, fecha FROM nube WHERE id = ?").bind(id).first();
+  if (req.method === "GET" && n === null) return fila ? json(fila) : error(404, "no-esta", "Ese libro no está en tu servidor.");
+  if (req.method === "GET") {
+    if (!fila || n >= fila.partes) return error(404, "no-esta", "Ese libro no está en tu servidor.");
+    const o = await env.ARCHIVOS.get(`${id}/${fila.ll}/${n}`);
+    if (!o) return error(404, "no-esta", "Falta un trozo de ese libro en tu servidor.");
+    return new Response(o.body, { headers: { "Content-Type": "application/octet-stream", "Content-Length": String(o.size), "X-Partes": String(fila.partes), "X-Llave": fila.ll, "Cache-Control": "no-store" } });
+  }
+  if (req.method === "DELETE" && n === null) {
+    await borraPrefijo(env, id + "/");
+    await env.DB.prepare("DELETE FROM nube WHERE id = ?").bind(id).run();
+    return json({ ok: true });
+  }
+  if (req.method !== "PUT") return error(404, "ruta", "No existe.");
+  const partes = Number(url.searchParams.get("partes")), ll = url.searchParams.get("ll") || "";
+  if (!Number.isInteger(partes) || partes < 1 || partes > MAX_TROZOS) return error(400, "partes", "Número de trozos no válido.");
+  if (!LLAVE.test(ll)) return error(400, "llave", "Falta la huella de la llave.");
+  if (n !== null) {
+    if (n >= partes) return error(400, "trozo", "Trozo no válido.");
+    const largo = Number(req.headers.get("Content-Length"));
+    if (!largo) return error(411, "vacio", "No llega nada.");
+    if (largo > MAX_TROZO) return error(413, "grande", "Ese trozo es demasiado grande.");
+    const usado = (await env.DB.prepare("SELECT COALESCE(SUM(cif), 0) AS t FROM nube").first()).t;
+    if (usado + largo > MAX_NUBE) return error(507, "lleno", "Tu servidor ya guarda 9 GB de libros: no caben más sin pagar a Cloudflare.");
+    // el cuerpo va directo a R2, sin copiarlo (poco tiempo de cálculo en el plan gratuito)
+    const o = await env.ARCHIVOS.put(`${id}/${ll}/${n}`, req.body, { customMetadata: { partes: String(partes) } });
+    return json({ ok: true, n, tam: o ? o.size : largo });
+  }
+  // «listo»: todos los trozos de esa llave tienen que estar
+  const tam = Number(url.searchParams.get("tam"));
+  if (!Number.isInteger(tam) || tam < 1) return error(400, "tam", "Falta el tamaño del libro.");
+  let cif = 0;
+  for (let i = 0; i < partes; i++) {
+    const h = await env.ARCHIVOS.head(`${id}/${ll}/${i}`);
+    if (!h || (h.customMetadata && h.customMetadata.partes !== String(partes))) return error(409, "incompleto", "Faltan trozos de ese libro: vuelve a subirlo.");
+    cif += h.size;
+  }
+  await env.DB.prepare("INSERT OR REPLACE INTO nube (id, tam, cif, partes, ll, fecha) VALUES (?, ?, ?, ?, ?, ?)").bind(id, tam, cif, partes, ll, Date.now()).run();
+  // fuera lo que quedara de este libro con otra llave o con más trozos
+  const { objects } = await env.ARCHIVOS.list({ prefix: id + "/" });
+  const sobran = objects.map(o => o.key).filter(k => { const [, l, i] = k.split("/"); return l !== ll || Number(i) >= partes; });
+  if (sobran.length) await env.ARCHIVOS.delete(sobran);
+  return json({ ok: true, id, tam, cif, partes, ll });
+}
+async function borraPrefijo(env, prefijo) {
+  for (let i = 0; i < 20; i++) {
+    const { objects, truncated } = await env.ARCHIVOS.list({ prefix: prefijo });
+    if (objects.length) await env.ARCHIVOS.delete(objects.map(o => o.key));
+    if (!truncated) break;
+  }
 }
 
 // ── Traer un artículo (3.14) ─────────────────────────────────────────────────────────────────────────

@@ -28,7 +28,7 @@ with sync_playwright() as p:
         pg = b.new_context(bypass_csp=True, viewport=vp, color_scheme=tema).new_page()
         pg.on("pageerror", lambda e: ok(False, f"error de página: {e}"))
         pg.goto(URL); pg.wait_for_timeout(800)
-        pg.evaluate("()=>store.set('bib.inst-oculto',1)")
+        pg.evaluate("()=>{store.set('bib.inst-oculto',1);store.set('bib.ln-subir',0)}")   # 3.15: sin subir los libros a la nube, para probar los libros sin archivo
         pg.set_input_files("#f-libro", EPUB); pg.wait_for_function("()=>DB.todos('libros').then(l=>l.length>0)", timeout=20000); pg.wait_for_timeout(500)
         lib = pg.evaluate("()=>DB.todos('libros').then(l=>l[0].id)")
         # conectar con una clave nueva
