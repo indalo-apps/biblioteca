@@ -40,7 +40,7 @@ with sync_playwright() as p:
         ok(all(w >= 44 and h >= 44 for w, h in t), "cada cuadradito tiene 44 pt para el dedo")
         r = pg.evaluate("()=>{const r=document.querySelector('#toast').getBoundingClientRect();return [r.left,r.right,innerWidth]}")
         ok(r[0] >= 0 and r[1] <= r[2], f"el aviso cabe en la pantalla ({r})")
-        ok(pg.evaluate("()=>[...document.querySelectorAll('#toast .toast-col')].filter(b=>b.dataset.tc!=='linea').every(b=>b.textContent.trim().length===1)"), "cada cuadradito lleva su forma, no solo el color")
+        ok(pg.evaluate("()=>[...document.querySelectorAll('#toast .toast-col')].filter(b=>b.dataset.tc!=='linea').every(b=>b.textContent.trim().length===0)"), "3.18: los cuadraditos van sin forma (solo el color; nombre en aria-label)")
         axe(pg, nombre)
         # tocar «Idea» (verde): cambia el recién hecho y no el azul recortado
         pg.locator("#toast .toast-col[data-tc=verde]").tap(); pg.wait_for_timeout(350)

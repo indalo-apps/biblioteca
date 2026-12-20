@@ -329,7 +329,33 @@ function avisoSub(msg,partes){
     toast.dura(5000);   // sigue a la vista por si se quiere probar otro color
     caja.querySelectorAll("[data-tc]").forEach(x=>x.setAttribute("aria-checked",x===b));
     try{await colorRecien(obj,b.dataset.tc);anuncia(`Subrayado como «${colorInfo(b.dataset.tc).nombre}»`)}catch(_){toast("No se ha podido cambiar el color")}});
-  toast(msg,des,caja);
+  const m=(MARC.get(obj[0].cap)||[]).find(x=>x.id===obj[0].id);
+  const ex=document.createElement("div");ex.className="toast-ext";ex.append(caja);
+  const cons=m?consultasSub(m.texto,L&&L.idioma,{abrir:()=>editarMarca({cap:obj[0].cap,id:obj[0].id}),vocab:w=>{if(typeof vocAnadir==="function")vocAnadir(w,m)}}):null;
+  if(cons)ex.append(cons);
+  toast(msg,des,ex);
+}
+/* 3.18: en el aviso «Subrayado guardado» también Wikipedia, el diccionario de la RAE y uno de inglés (Oxford Learner's).
+   Wikipedia abre la hoja del subrayado y busca allí el artículo (así se guarda en Notas › Wikipedia, como siempre);
+   si el subrayado es largo para buscarlo, abre la búsqueda en la web. RAE e inglés abren su web con la palabra
+   (o con lo subrayado, si son varias) y, si es una palabra, la guardan en Vocabulario como en la hoja. */
+const urlRAE=t=>`https://dle.rae.es/${encodeURIComponent(t.toLowerCase())}`;
+const urlIngles=t=>`https://www.oxfordlearnersdictionaries.com/search/english/?q=${encodeURIComponent(t.toLowerCase())}`;
+function consultasSub(texto,idioma,o){
+  const t=wikiTermino(texto);if(!t)return null;o=o||{};
+  const pal=t.split(" ").map(w=>w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu,"")).filter(Boolean),una=pal.length===1?pal[0]:"",q=una||corto(t,80);
+  const caja=document.createElement("div");caja.className="toast-cons";caja.setAttribute("role","group");caja.setAttribute("aria-label","Consultar lo subrayado");
+  caja.innerHTML=`<button class="toast-con" data-tq="wiki" aria-label="W: Wikipedia" title="Wikipedia"><i aria-hidden="true">W</i></button>`+
+    `<a class="toast-con" data-tq="rae" href="${urlRAE(q)}" target="_blank" rel="noopener" aria-label="RAE: diccionario de la lengua" title="Diccionario de la RAE"><i aria-hidden="true">RAE</i></a>`+
+    `<a class="toast-con" data-tq="en" href="${urlIngles(q)}" target="_blank" rel="noopener" aria-label="EN: diccionario de inglés (Oxford)" title="Diccionario de inglés (Oxford)"><i aria-hidden="true">EN</i></a>`;
+  caja.addEventListener("click",e=>{const b=e.target.closest("[data-tq]");if(!b)return;
+    $("#toast").classList.remove("on");
+    if(b.dataset.tq==="wiki"){e.preventDefault();
+      if(!wikiCorto(texto)||!o.abrir){window.open(`https://es.wikipedia.org/w/index.php?search=${encodeURIComponent(corto(t,120))}`,"_blank","noopener");return}
+      o.abrir();const w=$("#sheet [data-wiki]");if(w&&!$("#sheet .wiki[data-wk-ya]"))w.click();else{const r=$("#sheet .wiki");if(r)r.scrollIntoView({block:"nearest"})}
+      return}
+    if(una&&o.vocab)o.vocab(una)});
+  return caja;
 }
 async function restaurar(partes){
   for(const p of [...partes].reverse()){await fijarMarcas(p.cap,p.vieja);if(lector&&lector.cap===p.cap)lector.setMarcas(p.vieja)}
