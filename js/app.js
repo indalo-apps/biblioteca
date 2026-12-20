@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["3.21.1",["🅰️ En Aa › Personalizar texto, cada botón de tipo de letra se ve ya con su propia letra (New York, Literata, Georgia, Palatino…), y «La del tema» con la del tema elegido, para ver cómo es antes de elegirla. Lo mismo en el «Aa» de cada tema y en «Tus letras».","👆 Los avisos que salen abajo sin botones ya no tapan lo que hay debajo: por ejemplo, «Siguiente» en el repaso se puede tocar aunque esté el aviso."]],
   ["3.21",["🔎 Lo que consultas desde un subrayado (Buscar en Google, Imágenes, Mapa, los diccionarios o el traductor) se queda guardado con él, como Wikipedia. Al tocar el subrayado lo ves en «Consultado», con la fecha, y lo vuelves a abrir con un toque; en Subrayados y en Notas sale una señal con lo consultado.","La hoja del subrayado tiene ahora siempre «Buscar en Google»."]],
   ["3.20",["🔘 Tú eliges los botones del aviso que sale al subrayar (Aa › «Consultas al subrayar»): hasta cinco y en el orden que quieras. Además de Wikipedia, la RAE y el Traductor de Google, ahora hay Buscar en tu biblioteca, Escuchar (lo lee en voz alta, sin internet), el Diccionario jurídico de la RAE, Dudas (DPD), Sinónimos, Mapa, Imágenes y Buscar en Google. La elección viaja a tus otros dispositivos."]],
   ["3.19.1",["🌐 En el aviso que sale al subrayar, el botón del diccionario de inglés pasa a ser el Traductor de Google: traduce lo subrayado al castellano (o al inglés, si el libro está en castellano)."]],
