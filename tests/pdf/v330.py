@@ -92,7 +92,7 @@ with sync_playwright() as p:
     chrome(pg, False); l = linea(pg, 2, 3)
     pg.mouse.click((l["x0"] + l["x1"]) / 2, l["y"]); pg.wait_for_timeout(500)
     ok(pg.is_visible("#sheet") and "Subrayado" in pg.inner_text("#sheet"), "tocar el subrayado abre su hoja (también con el recorte)")
-    pg.fill("#vp-nota", "Nota de prueba con ñ"); pg.evaluate("()=>cerrarHoja()"); pg.wait_for_timeout(600)
+    pg.evaluate("()=>document.querySelector('#sheet details.hs-nota').open=true"); pg.fill("#vp-nota", "Nota de prueba con ñ"); pg.evaluate("()=>cerrarHoja()"); pg.wait_for_timeout(600)
 
     print("  -- recorte en continuo --")
     pg.evaluate("()=>{const p=vpPref();p.cont=true;vpGuardaPref(p);vpRepinta()}"); pg.wait_for_timeout(1500)
@@ -164,7 +164,7 @@ with sync_playwright() as p:
     ok(any(m["texto"] == "Línea 14 de la página" for m in ms), "mantener el dedo y arrastrar subraya también en el texto")
     m14 = palabra(pg, 2, "Línea", 13)
     pg.mouse.click(m14["x"], m14["y"]); pg.wait_for_timeout(500)
-    ok(pg.is_visible("#sheet") and "Línea 14 de la página" in pg.inner_text("#sheet .vp-cita"), "tocar un subrayado en el texto abre su hoja")
+    ok(pg.is_visible("#sheet") and "Línea 14 de la página" in pg.inner_text("#sheet .hs-cita"), "tocar un subrayado en el texto abre su hoja")
     pg.keyboard.press("Escape"); pg.wait_for_timeout(400)
     # la vista de página tiene los mismos
     pa = pg.evaluate("()=>VP.pag")

@@ -68,11 +68,11 @@ async function wikiBusca(l,t,n){
     return ps.filter(p=>p&&p.title&&p.extract).sort((a,b)=>(a.index||0)-(b.index||0)).map(p=>({l,t:p.title,x:String(p.extract).trim(),u:p.fullurl||`https://${l}.wikipedia.org/wiki/${encodeURIComponent(p.title)}`,img:p.thumbnail&&p.thumbnail.source||""}))}
   finally{clearTimeout(to)}
 }
-function wikiHTML(texto,ref){
+function wikiHTML(texto,ref,o){
   const w=ref&&ref.mid?wkDeMarca(ref.mid):null;
   if(!w&&!wikiCorto(texto))return "";
   const t=wikiTermino(texto);
-  return `<div class="wiki"${w?' data-wk-ya="1"':""}>${w?"":`<div class="fila"><button class="btn" data-wiki="1"><span data-i="wiki"></span>Wikipedia: «${esc(corto(t,40))}»</button></div>`}<div class="wiki-r" role="status" aria-live="polite">${w?wkFichaHTML(w,true):""}</div></div>`;
+  return `<div class="wiki"${w?' data-wk-ya="1"':""}>${w?"":o&&o.fila?`<div class="fila hs-lista"><button class="hs-fila" data-wiki="1"><span data-i="web"></span><span class="hs-ft"><b>Wikipedia</b><small>«${esc(corto(t,40))}» · se guarda en Notas › Wikipedia</small></span><span data-i="adelante" class="hs-flecha"></span></button></div>`:`<div class="fila"><button class="btn" data-wiki="1"><span data-i="wiki"></span>Wikipedia: «${esc(corto(t,40))}»</button></div>`}<div class="wiki-r" role="status" aria-live="polite">${w?wkFichaHTML(w,true):""}</div></div>`;
 }
 // la ficha de un artículo (en la hoja del subrayado, con sus botones)
 function wkFichaHTML(w,conAcc){

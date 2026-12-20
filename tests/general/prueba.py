@@ -494,7 +494,7 @@ with sync_playwright() as p:
         idx = pg.evaluate("(o)=>lector.fichas().findIndex(f=>lector.tok.s[f.i]>=o)", marca["_i"])
         r = ft[idx]["r"][0]; touch(cdp, [((r[0] + r[2]) / 2, (r[1] + r[3]) / 2)]); pg.wait_for_timeout(400)
         ok(pg.locator("#nota-m").count() == 1, "tocar un subrayado abre su hoja con nota")
-        pg.fill("#nota-m", "Nota de prueba\nsegunda línea"); pg.wait_for_timeout(700); axe(pg, "hoja de subrayado")
+        pg.evaluate("()=>{const d=document.querySelector('#sheet details.hs-nota');if(d)d.open=true}"); pg.fill("#nota-m", "Nota de prueba\nsegunda línea"); pg.wait_for_timeout(700); axe(pg, "hoja de subrayado")
         (espera_hoja(pg), pg.click("#sheet .xbtn"))
         # recargar: persiste todo
         n_antes = pg.evaluate("()=>(MARC.get(lector.cap)||[]).length"); cap = pg.evaluate("()=>lector.cap")

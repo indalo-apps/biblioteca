@@ -55,12 +55,12 @@ with sync_playwright() as p:
 
     print("  -- PDF: hoja del subrayado como la del EPUB --")
     pg.wait_for_timeout(500)
-    pg.mouse.click((l5["x0"] + l5["x1"]) / 2, l5["y"]); pg.wait_for_selector("#vp-nota", timeout=5000)
+    pg.mouse.click((l5["x0"] + l5["x1"]) / 2, l5["y"]); pg.wait_for_selector("#vp-nota", state="attached", timeout=5000)
     t = pg.inner_text(".sheet")
-    for x in ["Copiar cita", "Borrar subrayado", "Tarjeta", "A un cuaderno", "Listo"]:
+    for x in ["Copiar cita", "Borrar subrayado", "Tarjeta", "Cuaderno"]:
         ok(x in t, f"la hoja del PDF tiene «{x}»")
-    pg.wait_for_timeout(500); pg.click(".sheet [data-cerrar='1'].primario"); pg.wait_for_timeout(500)
-    ok(pg.locator("#vp-nota").count() == 0, "«Listo» cierra la hoja")
+    pg.wait_for_timeout(500); pg.click(".sheet .xbtn"); pg.wait_for_timeout(500)
+    ok(pg.locator("#vp-nota").count() == 0, "el aspa cierra la hoja")
 
     print("  -- Ir al último libro, sin su archivo --")
     pg.evaluate("()=>{location.hash=''}"); pg.wait_for_timeout(600)
