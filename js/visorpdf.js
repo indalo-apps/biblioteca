@@ -786,19 +786,18 @@ function vpFrase(i,ini,fin){const r=VP.txt.get(i);if(!r)return null;const t=r.t;
   const f=t.slice(x,y).replace(/\s+/g," ").trim();return f?{frase:f.length>400?corto(f,400):f,fi:x,ff:y}:null}
 function vpHojaMarca(m,btn){
   const i=m.cap,meta=VP.m;
-  const trozos=m.texto.split(/\s+/).filter(Boolean),pal=[...new Set(trozos.map(w=>w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu,"")).filter(w=>w.length>1))];
-  const dic=trozos.length<=3&&pal.length?`<div class="dic fila">${pal.map(w=>`<a class="btn" href="${urlDic(w,meta.idioma)}" target="_blank" rel="noopener" data-w="${esc(w)}">${icono("dic")}«${esc(w)}» en el diccionario</a>`).join("")}</div><p class="hint">La palabra se guarda en Notas › Vocabulario para repasarla.</p>`:"";
   const extra=()=>{const x=vpTodas().find(y=>y.id===m.id)||m,todas=vpTodas();
     const rels=(x.rel||[]).map(id=>{const y=todas.find(z=>z.id===id);if(y)return {id:y.id,texto:y.texto,pag:y.cap+1};const o=typeof REL!=="undefined"&&REL.m.get(id);return o?relRef(o):null}).filter(Boolean);   // 3.11: también de otros libros
     if(typeof relCarga==="function"){const f=(x.rel||[]).filter(id=>!todas.some(z=>z.id===id)&&!REL.m.has(id));if(f.length)relCarga(f).then(c=>{if(c){const e=document.querySelector("#sheet .nt-ed");if(e)e.innerHTML=extra()}})}
     const otras=todas.filter(y=>y.id!==x.id&&!(x.rel||[]).includes(y.id)).sort((a,b)=>a.cap-b.cap||a.ini-b.ini).slice(0,300).map(y=>({id:y.id,texto:y.texto,pag:y.cap+1}));
-    return editorExtra(x,{sug:etqDe(todas),rels,otras})};
-  const h=abrirHoja("Subrayado",`<blockquote class="vp-cita"><span class="nt-x${m.color==="linea"?" linea":""}" style="--c:${colorInfo(m.color).css}">${esc(corto(m.texto,600))}</span><small>Pág. ${i+1}</small></blockquote>
-    <div class="colores mini" role="radiogroup" aria-label="Color del subrayado">${COLORES.map(k=>`<button class="col" role="radio" aria-checked="${k.id===m.color}" data-vmc="${k.id}">${muestraCol(k)}${k.nombre}</button>`).join("")}</div>
-    <label class="lab" for="vp-nota">Nota</label><textarea id="vp-nota" rows="3" placeholder="Escribe aquí lo que quieras recordar…">${esc(m.nota||"")}</textarea>${dic}${traduceHTML(m.texto,meta&&meta.idioma)}${wikiHTML(m.texto,{libro:meta.id,mid:m.id})}
-    <div class="nt-ed" data-id="${esc(m.id)}">${extra()}</div>
-    <div class="fila"><button class="btn" data-vm="copiar"><span data-i="copiar"></span>Copiar cita</button><button class="btn peligro" data-vm="borrar">${icono("papelera")}Borrar subrayado</button><button class="btn primario" data-cerrar="1" style="margin-left:auto">Listo</button></div>`,null,async()=>{
+    return editorExtra(x,{sug:etqDe(todas),rels,otras,sinAcc:true})};
+  // 3.19: la misma hoja ligera que en los EPUB; esencial, etiquetas y enlaces, plegados debajo
+  const h=abrirHoja(`Subrayado · pág. ${i+1}`,`${hsCita(m.texto,m.color)}${hsColores(m.color,"data-vmc")}${hsNota("vp-nota",m.nota)}
+    ${hsConsultas(hsDic(m.texto,meta&&meta.idioma)+traduceHTML(m.texto,meta&&meta.idioma,true)+wikiHTML(m.texto,{libro:meta.id,mid:m.id},{fila:true}))}
+    <details class="hs-mas-d"><summary>${icono("esencial")}<span>Esencial, etiquetas y enlaces</span></summary><div class="nt-ed" data-id="${esc(m.id)}">${extra()}</div></details>`,
+    hsPie([{a:'data-vm="copiar"',i:"copiar",t:"Copiar cita"},{a:'data-vm="tarjeta"',i:"imagen",t:"Tarjeta"},{a:'data-vm="cuaderno"',i:"cuaderno",t:"Cuaderno",al:"Cuaderno: añadir a un cuaderno"}],'data-vm="borrar"'),async()=>{
       const t=(h.querySelector("#vp-nota")||{}).value;if(t!==undefined&&t!==(m.nota||"")){const l=(VP.marcas.get(i)||[]).map(x=>x.id===m.id?{...x,nota:t}:{...x});await vpGuardaPagina(i,l);vpPintaSubs(i)}},{ancla:btn,clase:"h-sub"});
+  hsNotaViva(h);
   iconos(h);
   // etiquetas, fijar, enlazar y tarjeta (notas.js), con las marcas de este PDF
   const ctx={marca:id=>vpTodas().find(x=>x.id===id),
@@ -813,9 +812,11 @@ function vpHojaMarca(m,btn){
     const dw=e.target.closest(".dic a[data-w]");if(dw&&typeof vocAnadir==="function"){vocAnadir(dw.dataset.w,m,{meta,frase:vpFrase(i,m.ini,m.fin)});return}
     const c=e.target.closest("[data-vmc]");
     if(c){const l=(VP.marcas.get(i)||[]).map(x=>x.id===m.id?{...x,color:c.dataset.vmc}:{...x});m.color=c.dataset.vmc;await vpGuardaPagina(i,l);vpPintaSubs(i);
-      h.querySelectorAll("[data-vmc]").forEach(x=>x.setAttribute("aria-checked",String(x===c)));return}
+      h.querySelectorAll("[data-vmc]").forEach(x=>x.setAttribute("aria-checked",String(x===c)));hsPintaCita(h,m.color);return}
     const b=e.target.closest("[data-vm]");if(!b)return;
     if(b.dataset.vm==="copiar"){const md=await DB.get("libros",VP.id);toast(await copiarTexto(citaMeta({...m,nota:h.querySelector("#vp-nota").value},md))?"Cita copiada":"No se ha podido copiar")}
+    else if(b.dataset.vm==="tarjeta"){const x=vpTodas().find(y=>y.id===m.id)||m;abrirTarjeta(datosTarjeta(x,VP.m))}
+    else if(b.dataset.vm==="cuaderno"){const x=vpTodas().find(y=>y.id===m.id)||m;if(typeof cdAnadirMarca==="function")cdAnadirMarca(x)}
     else if(b.dataset.vm==="borrar"){const antes=(VP.marcas.get(i)||[]).map(x=>({...x}));await vpGuardaPagina(i,antes.filter(x=>x.id!==m.id),antes);h.querySelector("#vp-nota").value=m.nota||"";cerrarHoja(true);vpPintaSubs(i);
       toast("Subrayado borrado",{label:"Deshacer",fn:async()=>{await vpGuardaPagina(i,antes,VP.marcas.get(i)||[]);vpPintaSubs(i)}})}
   });

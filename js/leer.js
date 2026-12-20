@@ -361,15 +361,44 @@ async function restaurar(partes){
   for(const p of [...partes].reverse()){await fijarMarcas(p.cap,p.vieja);if(lector&&lector.cap===p.cap)lector.setMarcas(p.vieja)}
 }
 function urlDic(w,idioma){const l=String(idioma||L&&L.idioma||"es").slice(0,2).toLowerCase();w=encodeURIComponent(w.toLowerCase());return l==="es"||!/^[a-z]{2}$/.test(l)?`https://dle.rae.es/${w}`:`https://${l}.wiktionary.org/wiki/${w}`}
+/* 3.19: la hoja del subrayado, más ligera (la misma en los EPUB y en los PDF). La palabra o la frase subrayada arriba,
+   grande y con su color; los colores en círculos; la nota plegada si está vacía; diccionario, traducir y Wikipedia como
+   filas de una lista; Copiar cita, Tarjeta y Cuaderno en una fila y «Borrar subrayado» aparte, discreto. */
+function hsCita(texto,color){
+  const n=String(texto||"").length,tam=n<=24?"g":n<=110?"m":"p";
+  return `<p class="hs-cita hs-${tam}${color==="linea"?" linea":""}" style="--c:${colorInfo(color).css}"><span>«${esc(corto(texto,600))}»</span></p>`;
+}
+function hsPintaCita(h,color){const c=h.querySelector(".hs-cita");if(!c)return;c.style.setProperty("--c",colorInfo(color).css);c.classList.toggle("linea",color==="linea")}
+const hsColores=(sel,attr)=>`<div class="colores hs-cols" role="radiogroup" aria-label="Color del subrayado">${COLORES.map(c=>`<button class="col" role="radio" aria-checked="${c.id===sel}" ${attr}="${c.id}" style="--k:${c.css}">${muestraCol(c)}<span>${c.nombre}</span></button>`).join("")}</div>`;
+function hsNota(id,nota){
+  const hay=!!String(nota||"").trim();
+  return `<details class="hs-nota"${hay?" open":""}><summary>${icono("lapiz")}<span>${hay?"Nota":"Añadir nota"}</span><i class="hs-mas" aria-hidden="true"></i></summary><label class="sr" for="${id}">Nota</label><textarea id="${id}" rows="3" placeholder="Escribe aquí lo que quieras recordar…">${esc(nota||"")}</textarea></details>`;
+}
+// la nota se despliega sola si alguien escribe en ella (por ejemplo «Añadir a la nota» de Wikipedia o de traducir)
+function hsNotaViva(h){const d=h.querySelector(".hs-nota"),ta=d&&d.querySelector("textarea");if(!d)return;
+  d.addEventListener("toggle",()=>{if(d.open&&!ta.value.trim())ta.focus({preventScroll:false})});
+  ta.addEventListener("input",()=>{if(!d.open)d.open=true;d.querySelector("summary span").textContent=ta.value.trim()?"Nota":"Añadir nota"})}
+function hsDic(texto,idioma){
+  const trozos=String(texto||"").split(/\s+/).filter(Boolean),pal=[...new Set(trozos.map(w=>w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu,"")).filter(w=>w.length>1))];
+  if(!(trozos.length<=3&&pal.length))return "";
+  return `<div class="dic hs-lista">${pal.map(w=>`<a class="hs-fila" href="${urlDic(w,idioma)}" target="_blank" rel="noopener" data-w="${esc(w)}">${icono("dic")}<span class="hs-ft"><b>Diccionario${pal.length>1?` · «${esc(w)}»`:""}</b><small>Se guarda en Notas › Vocabulario</small></span>${icono("externo")}</a>`).join("")}</div>`;
+}
+const hsConsultas=html=>html.trim()?`<div class="hs-cons">${html}</div>`:"";
+function hsPie(btns,borrar){
+  return `<div class="hs-acc">${btns.map(b=>`<button class="hs-a" ${b.a}${b.al?` aria-label="${b.al}"`:""}>${icono(b.i)}<span>${b.t}</span></button>`).join("")}</div>`+
+    `<button class="hs-borrar" ${borrar}>${icono("papelera")}Borrar subrayado</button>`;
+}
 /* 3.6: traducir la frase de un subrayado en libros en otro idioma. «Traducir» pide la traducción al servicio gratuito de
    MyMemory (sin clave; solo se envía el texto del subrayado) y la enseña con «Añadir a la nota»; si no responde, queda el
    enlace al Traductor de Google, que también está siempre. */
 const idioma2=x=>String(x||"").slice(0,2).toLowerCase();
 const pideTraduccion=idioma=>{const l=idioma2(idioma);return /^[a-z]{2}$/.test(l)&&l!=="es"};
-function traduceHTML(texto,idioma){
+function traduceHTML(texto,idioma,fila){
   if(!pideTraduccion(idioma)||!String(texto||"").trim())return "";
   const q=encodeURIComponent(corto(texto,1500));
-  return `<div class="trad"><div class="fila"><button class="btn" data-trad="1">${icono("traducir")}Traducir</button><a class="btn" href="https://translate.google.com/?sl=${idioma2(idioma)}&tl=es&op=translate&text=${q}" target="_blank" rel="noopener">Traductor de Google</a></div><div class="trad-r" role="status" aria-live="polite"></div></div>`;
+  const g=`https://translate.google.com/?sl=${idioma2(idioma)}&tl=es&op=translate&text=${q}`;
+  if(fila)return `<div class="trad"><div class="fila hs-lista"><button class="hs-fila" data-trad="1">${icono("traducir")}<span class="hs-ft"><b>Traducir</b><small>La frase, al castellano</small></span></button><a class="hs-fila" href="${g}" target="_blank" rel="noopener">${icono("web")}<span class="hs-ft"><b>Traductor de Google</b></span>${icono("externo")}</a></div><div class="trad-r" role="status" aria-live="polite"></div></div>`;   // 3.19
+  return `<div class="trad"><div class="fila"><button class="btn" data-trad="1">${icono("traducir")}Traducir</button><a class="btn" href="${g}" target="_blank" rel="noopener">Traductor de Google</a></div><div class="trad-r" role="status" aria-live="polite"></div></div>`;
 }
 /* 3.8 y 3.9: Wikipedia en la hoja del subrayado → wiki.js */
 async function traduceClic(e,h,texto,idioma,ta){
@@ -389,13 +418,10 @@ async function traduceClic(e,h,texto,idioma,ta){
 function editarMarca(m){
   const cap=m.cap!=null?m.cap:lector.cap;
   const real=(MARC.get(cap)||[]).find(x=>x.id===m.id);if(!real)return;
-  const trozos=real.texto.split(/\s+/).filter(Boolean),pal=[...new Set(trozos.map(w=>w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu,"")).filter(w=>w.length>1))];
-  const dic=trozos.length<=3&&pal.length?`<div class="dic fila">${pal.map(w=>`<a class="btn" href="${urlDic(w)}" target="_blank" rel="noopener" data-w="${esc(w)}">${icono("dic")}«${esc(w)}» en el diccionario</a>`).join("")}</div><p class="hint">La palabra se guarda en Notas › Vocabulario para repasarla.</p>`:"";
-  const cols=COLORES.map(c=>`<button class="col" role="radio" aria-checked="${c.id===real.color}" data-c="${c.id}">${muestraCol(c)}${c.nombre}</button>`).join("");
-  const h=abrirHoja("Subrayado",`<p class="cita-t" style="--c:${colorInfo(real.color).css};font-family:inherit">«${esc(real.texto)}»</p>
-    <div class="colores" role="radiogroup" aria-label="Color del subrayado" style="margin:.6rem 0">${cols}</div>
-    <label class="lab" for="nota-m">Nota (opcional)</label><textarea id="nota-m" rows="3" placeholder="Escribe aquí lo que quieras recordar…">${esc(real.nota||"")}</textarea>${dic}${traduceHTML(real.texto,L&&L.idioma)}${wikiHTML(real.texto,{libro:L.id,mid:real.id})}`,
-    `<div class="fila"><button class="btn" data-x="copiar">${icono("copiar")}Copiar cita</button><button class="btn" data-x="tarjeta">${icono("imagen")}Tarjeta</button><button class="btn" data-x="cuaderno">${icono("cuaderno")}A un cuaderno</button><button class="btn peligro" data-x="borrar">${icono("papelera")}Borrar subrayado</button><button class="btn primario" data-cerrar="1" style="margin-left:auto">Listo</button></div>`,null,{clase:"h-sub"});   // 3.10: hoja ordenada
+  const h=abrirHoja("Subrayado",`${hsCita(real.texto,real.color)}${hsColores(real.color,"data-c")}${hsNota("nota-m",real.nota)}
+    ${hsConsultas(hsDic(real.texto)+traduceHTML(real.texto,L&&L.idioma,true)+wikiHTML(real.texto,{libro:L.id,mid:real.id},{fila:true}))}`,
+    hsPie([{a:'data-x="copiar"',i:"copiar",t:"Copiar cita"},{a:'data-x="tarjeta"',i:"imagen",t:"Tarjeta"},{a:'data-x="cuaderno"',i:"cuaderno",t:"Cuaderno",al:"Cuaderno: añadir a un cuaderno"}],'data-x="borrar"'),null,{clase:"h-sub"});   // 3.19: hoja ligera
+  hsNotaViva(h);
   const ta=h.querySelector("#nota-m");
   const guarda=async()=>{const lista=(MARC.get(cap)||[]).map(x=>({...x}));const x=lista.find(y=>y.id===real.id);if(!x)return;x.nota=ta.value.trim();await fijarMarcas(cap,lista);if(lector.cap===cap)lector.setMarcas(lista)};
   let t=null;ta.addEventListener("input",()=>{clearTimeout(t);t=setTimeout(guarda,500)});
@@ -406,7 +432,7 @@ function editarMarca(m){
     const dw=e.target.closest(".dic a[data-w]");if(dw&&typeof vocAnadir==="function"){vocAnadir(dw.dataset.w,real);return}   // 2.21
     const c=e.target.closest("[data-c]");
     if(c){const lista=(MARC.get(cap)||[]).map(x=>({...x}));const x=lista.find(y=>y.id===real.id);x.color=c.dataset.c;await fijarMarcas(cap,lista);if(lector.cap===cap)lector.setMarcas(lista);
-      h.querySelectorAll("[data-c]").forEach(b=>b.setAttribute("aria-checked",b===c));h.querySelector(".cita-t").style.setProperty("--c",colorInfo(x.color).css);return}
+      h.querySelectorAll("[data-c]").forEach(b=>b.setAttribute("aria-checked",b===c));hsPintaCita(h,x.color);return}
     const x=e.target.closest("[data-x]");if(!x)return;
     if(x.dataset.x==="copiar"){copiarTexto(citaDe(real)).then(ok=>toast(ok?"Cita copiada":"No se ha podido copiar"))}   // 2.28: con su referencia
     if(x.dataset.x==="tarjeta")abrirTarjeta(datosTarjeta(real,L));

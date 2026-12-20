@@ -63,7 +63,7 @@ with sync_playwright() as p:
     m = pg.evaluate(marcas)
     ok(len(m) == 2 and m[1]["color"] == "verde" and " " not in m[1]["texto"][:1], f"con otro color, y la palabra entera ({m[1]['texto']!r})")
     pg.wait_for_timeout(300)
-    pg.click("#toast button")  # Deshacer
+    pg.click("#toast button:has-text('Deshacer')")  # Deshacer
     pg.wait_for_timeout(600)
     ok(len(pg.evaluate(marcas)) == 1, "Deshacer quita el último")
     pg.click("#vp-colores [data-vcol=borrar]")
@@ -82,10 +82,10 @@ with sync_playwright() as p:
 
     print("  -- tocar un subrayado --")
     pg.wait_for_timeout(500)
-    pg.mouse.click((l7["x0"] + l7["x1"]) / 2, l7["y"]); pg.wait_for_selector("#vp-nota", timeout=5000)
-    ok("Línea 7" in pg.inner_text(".vp-cita"), "tocarlo abre su hoja con la cita")
+    pg.mouse.click((l7["x0"] + l7["x1"]) / 2, l7["y"]); pg.wait_for_selector("#vp-nota", state="attached", timeout=5000)
+    ok("Línea 7" in pg.inner_text(".hs-cita"), "tocarlo abre su hoja con la cita")
     axe(pg, ".sheet", "hoja de un subrayado del PDF")
-    pg.click("[data-vmc=rosa]"); pg.fill("#vp-nota", "una nota"); pg.wait_for_timeout(500); pg.click(".sheet .xbtn"); pg.wait_for_timeout(600)
+    pg.click("[data-vmc=rosa]"); pg.evaluate("()=>document.querySelector('#sheet details.hs-nota').open=true"); pg.fill("#vp-nota", "una nota"); pg.wait_for_timeout(500); pg.click(".sheet .xbtn"); pg.wait_for_timeout(600)
     x = [y for y in pg.evaluate(marcas) if y["texto"].startswith("Línea 7")][0]
     ok(x["color"] == "rosa" and x["nota"] == "una nota", f"cambia el color y guarda la nota ({x['color']}, {x['nota']!r})")
 
