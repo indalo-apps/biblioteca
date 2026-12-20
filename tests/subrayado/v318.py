@@ -31,6 +31,11 @@ with sync_playwright() as p:
         if not pg.evaluate("()=>compActiva()"):
             pg.mouse.click(vp["width"] / 2, vp["height"] / 2); pg.wait_for_timeout(600)
         ok(pg.evaluate("()=>compActiva()"), "con «Leer a pantalla completa», el libro se lee a pantalla completa")
+        pg.evaluate("()=>document.querySelector('#lector').classList.remove('chrome')"); pg.wait_for_timeout(300)
+        ok(pg.evaluate("()=>document.querySelector('#lector').classList.contains('completa')&&getComputedStyle(document.querySelector('#lt-run-top')).opacity==='0'&&getComputedStyle(document.querySelector('#lt-run-bot')).opacity==='0'"), "3.18.1: sin el capítulo de arriba ni la página de abajo")
+        pg.evaluate("()=>document.querySelector('#lector').classList.add('chrome')"); pg.wait_for_timeout(300)
+        ok(pg.evaluate("()=>getComputedStyle(document.querySelector('#lt-run-top')).opacity!=='0'"), "con las barras a la vista vuelven")
+        pg.evaluate("()=>document.querySelector('#lector').classList.remove('chrome')")
         pg.evaluate("()=>{PREF.lector.hora=true;pintaPantalla()}")
         ok(pg.evaluate("()=>document.querySelector('#lt-hora').hidden"), "a pantalla completa no sale la hora de la app")
         pg.evaluate("()=>{PREF.lector.hora=false;pintaPantalla()}")
