@@ -191,7 +191,7 @@ async function datosCopia(){
     pos:m.pos,prog:m.prog,resumen:m.resumen,ultimo:m.ultimo,...(m.alta?{alta:m.alta}:{}),marcadores:m.marcadores||[],colecciones:m.colecciones||[],paraLeer:!!m.paraLeer,terminado:m.terminado||0,estT:m.estT||0,abierto:!!m.abierto,anadido:m.anadido||0,tiempo:m.tiempo||0,posD:m.posD||"",posN:m.posN||"",...ubicDe(m),ed:m.ed||null,cua:m.cua||null,...(m.xr&&m.xr.t?{xr:m.xr}:{}),...(m.tipo==="pdf"?{tipo:"pdf",nPag:m.nPag||0}:{}),...(m.fmt?{fmt:m.fmt}:{})}));
   return {app:"biblioteca",version:5,fecha:new Date().toISOString(),libros,marcas:await DB.todos("marcas"),borradas:store.get("bib.borradas",{}),quitados:store.get("bib.quitados",{}),fuera:store.get("bib.fuera",{}),
     colecciones:store.get("bib.colecciones",[]),colFuera:store.get("bib.col-fuera",{}),colAlta:store.get("bib.col-alta",{}),colOrden:store.get("bib.col-orden",null),vistas:vistasTodas(),lectura:store.get("bib.lectura",{}),objetivo:store.get("bib.objetivo",null),ritmo:store.get("bib.ritmo",null),subrayado:PREF.lector.sub,
-    vocab:store.get("bib.vocab",[]),vocabBorr:store.get("bib.vocab-borr",{}),wiki:store.get("bib.wiki",[]),wikiBorr:store.get("bib.wiki-borr",{}),cita:store.get("bib.cita",null),letra:typeof letraParaCopia==="function"?letraParaCopia():null,copiaCarp:store.get("bib.copia-carp",0),
+    vocab:store.get("bib.vocab",[]),vocabBorr:store.get("bib.vocab-borr",{}),wiki:store.get("bib.wiki",[]),wikiBorr:store.get("bib.wiki-borr",{}),cita:store.get("bib.cita",null),consultas:store.get("bib.consultas",null),letra:typeof letraParaCopia==="function"?letraParaCopia():null,copiaCarp:store.get("bib.copia-carp",0),
     disps:store.get("bib.disps",{}),dispsBorr:store.get("bib.disps-borr",{}),cuad:store.get("bib.cuad",[]),cuadBorr:store.get("bib.cuad-borr",{}),rep:store.get("bib.rep",{}),ngVistas:store.get("bib.ng-vistas",[])};   // 3.17: repaso y vistas de Notas
 }
 async function exportarCopia(completa){
@@ -263,6 +263,7 @@ async function fusionarDatos(j){
   // Ajustes del subrayado: gana el cambio más reciente
   if(j.subrayado&&typeof j.subrayado==="object"&&(+j.subrayado.t||0)>(PREF.lector.sub.t||0)){PREF.lector.sub=normSub(j.subrayado);guardaPref();subColores(PREF.lector.sub);if(lector)lector.setSub(PREF.lector.sub);if(typeof pintaColores==="function"&&lector)pintaColores()}
   citaFusiona(j.cita);   // 2.28: cómo se copia una cita
+  if(typeof consFusiona==="function")consFusiona(j.consultas);   // 3.20: botones del aviso al subrayar
   if(typeof letraFusiona==="function")letraFusiona(j.letra);   // 2.21: la letra elegida
   if(typeof vocFusiona==="function")vocFusiona(j.vocab,j.vocabBorr);   // 2.21: vocabulario
   if(typeof wkFusiona==="function")wkFusiona(j.wiki,j.wikiBorr);   // 3.9: consultas de Wikipedia
