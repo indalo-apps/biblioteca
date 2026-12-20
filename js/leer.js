@@ -179,7 +179,7 @@ async function seguirEnlace(a){
 // 2.12: el libro abierto puede tener su propio tamaño de letra; si no, el general
 const fsPropio=()=>{const m=PREF.lector.fsLibro;return L&&m&&+m[L.id]?+m[L.id]:0};
 const fsActual=()=>fsPropio()||PREF.lector.fs;
-function prefEfectiva(){const P=PREF.lector,t=temaDe(P.tema);return {guiones:P.guiones!==false,fs:fsActual(),fuente:P.fuente==="tema"?t.fuente:P.fuente,lh:P.lh,margen:P.margen,justificar:P.justificar,negrita:!!(P.negrita||t.negrita),dos:P.dos!==false,estilo:P.estilo==="app"?"app":"libro",ancho:[0,1,2].includes(P.ancho)?P.ancho:0,continuo:!!P.continuo,le:[0,1,2].includes(P.le)?P.le:0,pe:[0,1,2].includes(P.pe)?P.pe:0,pistas:typeof pistasNivel==="function"?pistasNivel():0}}
+function prefEfectiva(){const P=PREF.lector,t=temaDe(P.tema);return {completa:!!P.completa,guiones:P.guiones!==false,fs:fsActual(),fuente:P.fuente==="tema"?t.fuente:P.fuente,lh:P.lh,margen:P.margen,justificar:P.justificar,negrita:!!(P.negrita||t.negrita),dos:P.dos!==false,estilo:P.estilo==="app"?"app":"libro",ancho:[0,1,2].includes(P.ancho)?P.ancho:0,continuo:!!P.continuo,le:[0,1,2].includes(P.le)?P.le:0,pe:[0,1,2].includes(P.pe)?P.pe:0,pistas:typeof pistasNivel==="function"?pistasNivel():0}}
 function aplicaPrefLector(mantener){
   aplicaTema();
   lector.aplicarPref(prefEfectiva(),mantener);
