@@ -10,6 +10,7 @@
   if(!(+P.atenua>=0&&+P.atenua<=.8))P.atenua=0;     // más oscuro que el brillo mínimo (0 = nada)
   if(P.calido===undefined)P.calido=false;          // tono cálido en esa capa
   if(P.hora===undefined)P.hora=false;              // hora discreta con las barras escondidas
+  if(P.completa===undefined)P.completa=false;      // 3.18: leer a pantalla completa (sin la barra del sistema: hora, batería…)
   if(P.flechasCap===undefined)P.flechasCap=true;   // 2.29: flechas « » para saltar de capítulo, junto al número de página
   if(!PREF.alAbrir)PREF.alAbrir="biblioteca";      // al abrir la app: «biblioteca» o «libro» (el último)
 })();
@@ -43,16 +44,36 @@ function pintaPantalla(){
   // 3.2: lo mismo en el lector de EPUB (#lt-…) y en el de PDF (#vp-…)
   for(const [ia,ih,ic] of [["#lt-atenua","#lt-hora","#lector"],["#vp-atenua","#vp-hora","#visor-pdf"]]){const a=$(ia),h=$(ih);
     if(a){a.hidden=!(+P.atenua>0||P.calido);a.style.setProperty("--atenua",String(+P.atenua||0));a.classList.toggle("calido",!!P.calido)}
-    if(h){h.hidden=!P.hora;$(ic).classList.toggle("con-hora",!!P.hora)}}
+    if(h){const ver=!!P.hora&&!(P.completa&&compActiva());h.hidden=!ver;$(ic).classList.toggle("con-hora",ver)}}   // 3.18: a pantalla completa, sin hora
   ponHora();
 }
 function ponHora(){const t=new Date().toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"});
   for(const s of ["#lt-hora","#vp-hora"]){const h=$(s);if(h&&!h.hidden&&h.textContent!==t)h.textContent=t}}
 setInterval(()=>{if(leyendo()&&!document.hidden)ponHora()},15000);
 
+/* ---------- 3.18: pantalla completa (Fullscreen API) ----------
+   Al abrir un libro con «Leer a pantalla completa» se pide la pantalla completa: desaparece la barra del sistema (hora,
+   batería, cobertura) y la del navegador. Hace falta un toque, así que se pide al abrir el libro (el toque en la portada) y,
+   si no ha podido ser (por ejemplo, al abrirse solo el último libro), con el primer toque en la página. Al cerrar el libro
+   se sale. En el iPhone Safari no deja a ninguna web ponerse a pantalla completa (solo los vídeos). */
+const compPuede=()=>!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
+const compActiva=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+const COMP={pendiente:false};
+function compPide(){
+  if(!PREF.lector.completa||!compPuede()||compActiva())return;
+  const d=document.documentElement,f=d.requestFullscreen||d.webkitRequestFullscreen;
+  try{const r=f.call(d,{navigationUI:"hide"});COMP.pendiente=false;if(r&&r.catch)r.catch(()=>{COMP.pendiente=true})}catch(e){COMP.pendiente=true}
+}
+function compSal(){if(!compActiva())return;const f=document.exitFullscreen||document.webkitExitFullscreen;try{const r=f.call(document);if(r&&r.catch)r.catch(()=>{})}catch(e){}}
+const enLector=()=>/^#(leer|pdf)\//.test(location.hash);
+addEventListener("hashchange",()=>{if(enLector()){COMP.pendiente=!!PREF.lector.completa;compPide()}else compSal()});
+// si no se ha podido al abrir, con el primer toque en la página (una vez por libro: si sales tú, no se vuelve a pedir)
+addEventListener("pointerup",()=>{if(COMP.pendiente&&enLector()&&leyendo()){COMP.pendiente=false;compPide()}},true);
+["fullscreenchange","webkitfullscreenchange"].forEach(n=>document.addEventListener(n,()=>{pintaPantalla()}));
+
 /* ---------- al abrir y cerrar un libro (lo llama app.js) ---------- */
-function extrasAbrir(){pintaPantalla();despiertaToque();letraAvisoFalta()}
-function extrasCerrar(){despiertaSuelta();cierraOtro();cierraZoom()}
+function extrasAbrir(){pintaPantalla();despiertaToque();letraAvisoFalta();if(PREF.lector.completa&&!compActiva()){COMP.pendiente=true;compPide()}}
+function extrasCerrar(){despiertaSuelta();cierraOtro();cierraZoom();if(!enLector())compSal()}
 
 /* ---------- aviso de otro dispositivo ---------- */
 // La posición de cada libro lleva de qué dispositivo viene (posD, posN). Al fusionar, si llega una posición de otro
@@ -296,8 +317,10 @@ function pantallaAaHTML(){
     <div class="hint" id="aa-at">Más oscuro que el brillo mínimo</div>
     <div class="aa-int"><span class="hint" aria-hidden="true">Nada</span><input type="range" id="aa-aten" min="0" max="70" step="5" value="${v}" aria-labelledby="aa-at" aria-valuetext="${v?v+" % más oscuro":"Sin oscurecer"}"><span class="hint" aria-hidden="true">Mucho</span></div>
     <label class="cita-f aa-neg"><input type="checkbox" id="aa-cal" ${P.calido?"checked":""}> Tono cálido (menos luz azul)</label>
+    <label class="cita-f aa-neg"><input type="checkbox" id="aa-comp" ${P.completa?"checked":""} ${compPuede()?"":"disabled"} aria-describedby="aa-comp-h"> Leer a pantalla completa</label>
+    <p class="hint" id="aa-comp-h">${compPuede()?"Sin la hora, la batería ni las barras del sistema y del navegador. Se sale al cerrar el libro (o con Esc en el ordenador).":"En el iPhone, Safari no deja que una app web esconda la hora y la batería. Con el iPhone en horizontal se esconden solas."}</p>
     <label class="cita-f aa-neg"><input type="checkbox" id="aa-hora" ${P.hora?"checked":""} aria-describedby="aa-hora-h"> Ver la hora</label>
-    <p class="hint" id="aa-hora-h">Pequeña, en una esquina, solo mientras las barras están escondidas.</p>
+    <p class="hint" id="aa-hora-h">Pequeña, en una esquina, solo mientras las barras están escondidas (no a pantalla completa).</p>
     <label class="cita-f aa-neg"><input type="checkbox" id="aa-capnav" ${P.flechasCap!==false?"checked":""} aria-describedby="aa-capnav-h"> Flechas para saltar de capítulo</label>
     <p class="hint" id="aa-capnav-h">« y » a los lados del número de página. « vuelve al principio del capítulo y, si ya estás ahí, al anterior.</p>`;
 }
@@ -306,6 +329,7 @@ function pantallaAaEnlaza(h){
   const d=h.querySelector("#aa-desp");if(d)d.addEventListener("change",()=>{P.despierta=d.checked;guardaPref();if(d.checked)despiertaToque();else despiertaSuelta()});
   const r=h.querySelector("#aa-aten");if(r)r.addEventListener("input",()=>{P.atenua=+r.value/100;r.setAttribute("aria-valuetext",+r.value?r.value+" % más oscuro":"Sin oscurecer");g()});
   const c=h.querySelector("#aa-cal");if(c)c.addEventListener("change",()=>{P.calido=c.checked;g()});
+  const fc=h.querySelector("#aa-comp");if(fc)fc.addEventListener("change",()=>{P.completa=fc.checked;guardaPref();if(fc.checked)compPide();else compSal()});   // 3.18
   const o=h.querySelector("#aa-hora");if(o)o.addEventListener("change",()=>{P.hora=o.checked;g()});
   const cn=h.querySelector("#aa-capnav");if(cn)cn.addEventListener("change",()=>{P.flechasCap=cn.checked;guardaPref();pintaCapNav()});
 }

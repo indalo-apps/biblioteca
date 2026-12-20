@@ -719,8 +719,11 @@ async function vpSubraya(i,a,b,borrar){
   const antes=(VP.marcas.get(i)||[]).map(m=>({...m}));
   const nueva=fusionar(antes.map(m=>({...m})),VP.id,i,a,b,borrar?null:VP.color,vpSacar(r.t));
   await vpGuardaPagina(i,nueva,antes);vpPintaSubs(i);
-  toast(borrar?"Subrayado borrado":"Subrayado guardado",{label:"Deshacer",fn:async()=>{vpQuitaAsas();const ahora=VP.marcas.get(i)||[];await vpGuardaPagina(i,antes,ahora);vpPintaSubs(i)}});
-  return borrar?null:(VP.marcas.get(i)||[]).find(m=>m.color===VP.color&&m.ini<=a&&m.fin>=b)||null;
+  const nuevo=borrar?null:(VP.marcas.get(i)||[]).find(m=>m.color===VP.color&&m.ini<=a&&m.fin>=b)||null;
+  // 3.18: con Wikipedia, RAE e inglés en el aviso, como en los EPUB
+  const cons=nuevo&&typeof consultasSub==="function"?consultasSub(nuevo.texto,VP.m&&VP.m.idioma,{abrir:()=>{const x=(VP.marcas.get(i)||[]).find(y=>y.id===nuevo.id);if(x)vpHojaMarca(x)},vocab:w=>{if(typeof vocAnadir==="function")vocAnadir(w,nuevo,{meta:VP.m,frase:vpFrase(i,nuevo.ini,nuevo.fin)})}}):null;
+  toast(borrar?"Subrayado borrado":"Subrayado guardado",{label:"Deshacer",fn:async()=>{vpQuitaAsas();const ahora=VP.marcas.get(i)||[];await vpGuardaPagina(i,antes,ahora);vpPintaSubs(i)}},cons?(()=>{const x=document.createElement("div");x.className="toast-ext";x.append(cons);return x})():undefined);
+  return nuevo;
 }
 /* 3.7: el subrayado en curso, en su propia capa (los demás no se vuelven a pintar en cada movimiento del dedo) */
 function vpPrev(g,prev){

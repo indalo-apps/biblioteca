@@ -14,8 +14,9 @@ const COLORES=[
   {id:"linea",nombre:"Línea",css:"#d9534f",fondo:"",fondoN:""}
 ];
 COLORES.forEach(c=>{c.css0=c.css});
-// 2.15: cada tipo lleva además una forma, para no depender solo del color
-const SIMBOLO={amarillo:"★",verde:"◆",rosa:"?",azul:"#",linea:""};
+// 2.15: cada tipo llevaba además una forma (★ ◆ ? #); 3.18: se quitan, a petición del autor, y quedan solo los colores
+// (el nombre de cada tipo sigue escrito en la barra, en las listas y para el lector de pantalla)
+const SIMBOLO={amarillo:"",verde:"",rosa:"",azul:"",linea:""};
 COLORES.forEach(c=>{c.sim=SIMBOLO[c.id]||""});
 const muestraCol=(c,cls="")=>`<i class="${cls}${c.id==="linea"?" linea":""}" style="${c.id==="linea"?"":"background:"+c.css}" aria-hidden="true"><b>${c.sim}</b></i>`;
 const chipCol=c=>`<span class="chip ${c.id==="linea"?"linea":""}" style="${c.id==="linea"?"":"background:"+c.css}" aria-hidden="true"><b>${c.sim}</b></span>`;

@@ -39,7 +39,7 @@ with sync_playwright() as p:
         pg.evaluate("()=>{document.getElementById('lector').classList.add('chrome')}"); pg.click("#lt-bot [data-a=subrayar]"); pg.wait_for_timeout(300)
         cab = pg.evaluate("()=>[...document.querySelectorAll('#lt-bot .col')].map(b=>b.scrollWidth<=b.clientWidth+1&&parseFloat(getComputedStyle(b).fontSize)>=12)")
         ok(all(cab) and len(cab) == 6, "los nombres de la barra de colores caben enteros y van a 12 px o más")
-        ok(pg.evaluate("()=>[...document.querySelectorAll('#lt-bot .col[data-modo=sub] i b')].filter(x=>x.textContent.trim()).length")==4, "cada color de franja lleva su forma (★ ◆ ? #)")
+        ok(pg.evaluate("()=>[...document.querySelectorAll('#lt-bot .col[data-modo=sub] i b')].filter(x=>x.textContent.trim()).length")==0, "3.18: los colores van sin forma (★ ◆ ? # quitados a petición)")
         cdp = ctx.new_cdp_session(pg)
         ft = pg.evaluate("()=>lector.fichas().slice(0,30).map(x=>x.r[0]).map(r=>[r.left,r.top,r.right,r.bottom])")
         a0, z0 = ft[3], ft[12]

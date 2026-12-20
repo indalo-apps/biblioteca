@@ -48,6 +48,17 @@
 .toast-col[aria-checked=true] i.linea:after{color:#fff}
 .toast-col:focus-visible{outline:2px solid #fff;outline-offset:-2px}
 [data-t=oscuro] .toast-col[aria-checked=true] i{box-shadow:0 0 0 2px #3a3a40,0 0 0 4px #fff}
+/* 3.18: Wikipedia, RAE e inglés en el aviso de subrayado, tras los colores */
+.toast-ext{display:flex;align-items:center;flex-wrap:wrap;justify-content:center}
+.toast-cons{display:flex;align-items:center;order:4}
+.toast.con-col:has(.toast-cons){max-width:min(94vw,46rem)}
+.toast-cols+.toast-cons{border-left:1px solid rgba(255,255,255,.28);margin-left:.35rem;padding-left:.35rem}
+.toast-con{background:none;border:0;padding:0;min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:10px;color:inherit;text-decoration:none}
+.toast-con i{font-style:normal;font-weight:800;font-size:.7rem;letter-spacing:.02em;min-width:28px;height:28px;padding:0 .28rem;box-sizing:border-box;border:1.5px solid currentColor;border-radius:7px;display:flex;align-items:center;justify-content:center;line-height:1}
+.toast-con[data-tq=wiki] i{font-family:"Times New Roman",Georgia,serif;font-weight:400;font-size:1.05rem}
+.toast-con:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+@media(hover:hover){.toast-con:hover i{background:rgba(255,255,255,.14)}}
+@media(max-width:599px){.toast.con-col .toast-ext{order:3;flex-basis:100%}.toast.con-col .toast-cons{flex-basis:100%;justify-content:center;border-left:0;margin-left:0;padding-left:0;border-top:1px solid rgba(255,255,255,.2)}}
 @media(max-width:599px){.toast.con-col{width:min(94vw,19rem);justify-content:space-between;padding:.2rem .4rem .3rem 1rem}.toast.con-col .toast-cols{order:3;flex-basis:100%;justify-content:space-between;margin-left:-.6rem}}
 .nov h3{text-transform:none;letter-spacing:0;font-size:1rem;color:var(--fg)}
 .nov ul{margin:.2rem 0 .6rem;padding-left:1.2rem}
