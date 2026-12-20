@@ -140,3 +140,6 @@
 #vp-globo{position:absolute;bottom:calc(100% - 8px);transform:translateX(-50%);z-index:2;padding:.3rem .6rem;border-radius:8px;background:var(--lfg);color:var(--lbg);font-size:.8rem;font-weight:600;white-space:nowrap;pointer-events:none;max-width:min(80vw,22rem);overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 8px rgba(0,0,0,.2)}
 /* 3.6: lo buscado en «Leer como texto»: recuadro además del color */
 .vp-tx .vt-bu{background:#ffd54a;color:#1a1a1a;outline:2px solid var(--ac);outline-offset:1px;border-radius:2px}
+
+/* 3.18.1: a pantalla completa, la barra de abajo del PDF sale solo con las barras */
+#visor-pdf.completa:not(.chrome) #vp-pie{opacity:0;pointer-events:none}

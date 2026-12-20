@@ -44,7 +44,8 @@ function pintaPantalla(){
   // 3.2: lo mismo en el lector de EPUB (#lt-…) y en el de PDF (#vp-…)
   for(const [ia,ih,ic] of [["#lt-atenua","#lt-hora","#lector"],["#vp-atenua","#vp-hora","#visor-pdf"]]){const a=$(ia),h=$(ih);
     if(a){a.hidden=!(+P.atenua>0||P.calido);a.style.setProperty("--atenua",String(+P.atenua||0));a.classList.toggle("calido",!!P.calido)}
-    if(h){const ver=!!P.hora&&!(P.completa&&compActiva());h.hidden=!ver;$(ic).classList.toggle("con-hora",ver)}}   // 3.18: a pantalla completa, sin hora
+    if(h){const ver=!!P.hora&&!P.completa;h.hidden=!ver;$(ic).classList.toggle("con-hora",ver)}
+    const c=$(ic);if(c)c.classList.toggle("completa",!!P.completa)}   // 3.18.1: sin capítulo arriba ni página abajo (también en el iPhone)   // 3.18: a pantalla completa, sin hora
   ponHora();
 }
 function ponHora(){const t=new Date().toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"});
@@ -317,8 +318,8 @@ function pantallaAaHTML(){
     <div class="hint" id="aa-at">Más oscuro que el brillo mínimo</div>
     <div class="aa-int"><span class="hint" aria-hidden="true">Nada</span><input type="range" id="aa-aten" min="0" max="70" step="5" value="${v}" aria-labelledby="aa-at" aria-valuetext="${v?v+" % más oscuro":"Sin oscurecer"}"><span class="hint" aria-hidden="true">Mucho</span></div>
     <label class="cita-f aa-neg"><input type="checkbox" id="aa-cal" ${P.calido?"checked":""}> Tono cálido (menos luz azul)</label>
-    <label class="cita-f aa-neg"><input type="checkbox" id="aa-comp" ${P.completa?"checked":""} ${compPuede()?"":"disabled"} aria-describedby="aa-comp-h"> Leer a pantalla completa</label>
-    <p class="hint" id="aa-comp-h">${compPuede()?"Sin la hora, la batería ni las barras del sistema y del navegador. Se sale al cerrar el libro (o con Esc en el ordenador).":"En el iPhone, Safari no deja que una app web esconda la hora y la batería. Con el iPhone en horizontal se esconden solas."}</p>
+    <label class="cita-f aa-neg"><input type="checkbox" id="aa-comp" ${P.completa?"checked":""} aria-describedby="aa-comp-h"> Leer a pantalla completa</label>
+    <p class="hint" id="aa-comp-h">Solo el texto: sin el capítulo de arriba ni la página de abajo (salen al tocar en el centro). ${compPuede()?"También sin la hora, la batería ni las barras del sistema y del navegador; se sale al cerrar el libro (o con Esc en el ordenador).":"La hora y la batería del iPhone no se pueden esconder desde una app web; en horizontal se esconden solas."}</p>
     <label class="cita-f aa-neg"><input type="checkbox" id="aa-hora" ${P.hora?"checked":""} aria-describedby="aa-hora-h"> Ver la hora</label>
     <p class="hint" id="aa-hora-h">Pequeña, en una esquina, solo mientras las barras están escondidas (no a pantalla completa).</p>
     <label class="cita-f aa-neg"><input type="checkbox" id="aa-capnav" ${P.flechasCap!==false?"checked":""} aria-describedby="aa-capnav-h"> Flechas para saltar de capítulo</label>
@@ -329,7 +330,7 @@ function pantallaAaEnlaza(h){
   const d=h.querySelector("#aa-desp");if(d)d.addEventListener("change",()=>{P.despierta=d.checked;guardaPref();if(d.checked)despiertaToque();else despiertaSuelta()});
   const r=h.querySelector("#aa-aten");if(r)r.addEventListener("input",()=>{P.atenua=+r.value/100;r.setAttribute("aria-valuetext",+r.value?r.value+" % más oscuro":"Sin oscurecer");g()});
   const c=h.querySelector("#aa-cal");if(c)c.addEventListener("change",()=>{P.calido=c.checked;g()});
-  const fc=h.querySelector("#aa-comp");if(fc)fc.addEventListener("change",()=>{P.completa=fc.checked;guardaPref();if(fc.checked)compPide();else compSal()});   // 3.18
+  const fc=h.querySelector("#aa-comp");if(fc)fc.addEventListener("change",()=>{P.completa=fc.checked;guardaPref();pintaPantalla();if(fc.checked)compPide();else compSal()});   // 3.18
   const o=h.querySelector("#aa-hora");if(o)o.addEventListener("change",()=>{P.hora=o.checked;g()});
   const cn=h.querySelector("#aa-capnav");if(cn)cn.addEventListener("change",()=>{P.flechasCap=cn.checked;guardaPref();pintaCapNav()});
 }
