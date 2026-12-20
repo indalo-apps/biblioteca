@@ -226,3 +226,5 @@
 .edl-i[aria-pressed=true] b{text-decoration:underline;text-underline-offset:3px}
 /* con «···» abierto la cabecera no se queda fija: taparía media pantalla en el iPhone */
 .ng-cab:has(> .ng-acc:not([hidden])){position:static}
+/* 3.21: consultado en la web (señal en las listas) */
+.cq-ic{display:inline-flex;flex:none}.cq-ic .ic{width:16px;height:16px}

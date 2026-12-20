@@ -251,15 +251,15 @@ function cerrarLector(){
 /* ---- subrayar ---- */
 function fusionar(lista,libro,cap,ini,fin,color,sacar,rec){
   rec=rec||((a,b)=>[a,b]);
-  const out=[];let nIni=ini,nFin=fin,idKeep=null;const notas=[],etq=[],rels=[];let fij=false;
+  const out=[];let nIni=ini,nFin=fin,idKeep=null;const notas=[],etq=[],rels=[],cq=[];let fij=false;
   for(const m of lista){
     if(m.fin<=ini||m.ini>=fin){out.push(m);continue}
-    if(color&&m.color===color){nIni=Math.min(nIni,m.ini);nFin=Math.max(nFin,m.fin);if(m.nota)notas.push(m.nota);etq.push(...(m.etiq||[]));rels.push(...(m.rel||[]));fij=fij||!!m.fija;idKeep=idKeep||m.id;continue}
+    if(color&&m.color===color){nIni=Math.min(nIni,m.ini);nFin=Math.max(nFin,m.fin);if(m.nota)notas.push(m.nota);etq.push(...(m.etiq||[]));cq.push(...(Array.isArray(m.cons)?m.cons:[]));rels.push(...(m.rel||[]));fij=fij||!!m.fija;idKeep=idKeep||m.id;continue}
     const izq=m.ini<ini,der=m.fin>fin;
     if(izq){const [a,b]=rec(m.ini,ini);out.push({...m,ini:a,fin:b,texto:sacar(a,b),textoRes:""})}
     if(der){const [a,b]=rec(fin,m.fin);out.push({...m,id:izq?nuevoId():m.id,ini:a,fin:b,nota:izq?"":m.nota,texto:sacar(a,b),textoRes:""})}
   }
-  if(color)out.push({id:idKeep||nuevoId(),libro,cap,ini:nIni,fin:nFin,texto:sacar(nIni,nFin),color,nota:notas.join("\n"),fecha:Date.now(),incluir:true,...(etq.length?{etiq:etqUnicas(etq)}:{}),...(rels.length?{rel:[...new Set(rels)]}:{}),...(fij?{fija:true}:{})});
+  if(color)out.push({id:idKeep||nuevoId(),libro,cap,ini:nIni,fin:nFin,texto:sacar(nIni,nFin),color,nota:notas.join("\n"),fecha:Date.now(),incluir:true,...(etq.length?{etiq:etqUnicas(etq)}:{}),...(rels.length?{rel:[...new Set(rels)]}:{}),...(cq.length?{cons:consUnir(cq)}:{}),...(fij?{fija:true}:{})});
   return out.filter(m=>m.texto&&/[\p{L}\p{N}]/u.test(m.texto)).sort((a,b)=>a.ini-b.ini);
 }
 async function fijarMarcas(cap,nueva){
@@ -331,7 +331,7 @@ function avisoSub(msg,partes){
     try{await colorRecien(obj,b.dataset.tc);anuncia(`Subrayado como «${colorInfo(b.dataset.tc).nombre}»`)}catch(_){toast("No se ha podido cambiar el color")}});
   const m=(MARC.get(obj[0].cap)||[]).find(x=>x.id===obj[0].id);
   const ex=document.createElement("div");ex.className="toast-ext";ex.append(caja);
-  const cons=m?consultasSub(m.texto,L&&L.idioma,{abrir:()=>editarMarca({cap:obj[0].cap,id:obj[0].id}),vocab:w=>{if(typeof vocAnadir==="function")vocAnadir(w,m)}}):null;
+  const cons=m?consultasSub(m.texto,L&&L.idioma,{abrir:()=>editarMarca({cap:obj[0].cap,id:obj[0].id}),vocab:w=>{if(typeof vocAnadir==="function")vocAnadir(w,m)},consulta:k=>consApunta(obj[0].cap,obj[0].id,k)}):null;
   if(cons)ex.append(cons);
   toast(msg,des,ex);
 }
@@ -360,6 +360,28 @@ const CONS_TODAS=[
   {id:"web",ic:"web",nom:"Buscar en Google",c:"Google"}
 ];
 const CONS_DEF=["wiki","rae","trad"],CONS_MAX=5,CONS_VOCAB=["rae","trad","dpej","dpd","sin"];
+/* 3.21: las consultas de la web (Google, imágenes, mapa, diccionarios, traductor) se guardan con su subrayado, como Wikipedia:
+   m.cons = [{k: id de CONS_TODAS, t: cuándo}] (la última vez de cada una; viaja con el subrayado en la copia y la sincronización).
+   Se ven en la hoja del subrayado («Consultado», para volver a abrirlas) y como una señal en las listas de subrayados. */
+const CONS_WEB=["web","img","mapa","trad","rae","dpej","dpd","sin"];
+function consUnir(l){const m=new Map();for(const c of l)if(c&&CONS_WEB.includes(c.k)&&(+c.t||0)>=((m.get(c.k)||{}).t||0))m.set(c.k,{k:c.k,t:+c.t||0});return [...m.values()].sort((a,b)=>a.t-b.t).slice(-CONS_WEB.length)}
+const consAnota=(m,k)=>({...m,cons:consUnir([...(Array.isArray(m.cons)?m.cons:[]),{k,t:Date.now()}])});
+// la apunta en un subrayado de un EPUB (en el PDF lo hace visorpdf.js con su propia página)
+async function consApunta(cap,mid,k){if(!CONS_WEB.includes(k))return;const lista=(MARC.get(cap)||[]).map(x=>x.id===mid?consAnota(x,k):{...x});if(!lista.some(x=>x.id===mid))return;
+  await fijarMarcas(cap,lista);if(lector&&lector.cap===cap)lector.setMarcas(lista)}
+const consNombre=k=>{const c=CONS_TODAS.find(x=>x.id===k);return c?c.nom:k};
+// señal en las listas: «Consultado en Google, Imágenes»
+function consMarcaHTML(m){const l=Array.isArray(m&&m.cons)?m.cons.filter(c=>CONS_WEB.includes(c.k)):[];if(!l.length)return "";
+  return `<span class="wk-m cq-m"><span class="cq-ic" aria-hidden="true">${icono("web")}</span><span class="sr">Consultado en: </span>${esc([...l].reverse().map(c=>consNombre(c.k)).join(", "))}</span>`}
+// en la hoja del subrayado: «Buscar en Google» siempre y, debajo, lo ya consultado, para volver a abrirlo
+function consHojaHTML(m,idioma,conDic){
+  const t=wikiTermino(m.texto);if(!t)return "";
+  const pal=t.split(" ").map(w=>w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu,"")).filter(Boolean),q=pal.length===1?pal[0]:corto(t,80);
+  const hechas=new Map((Array.isArray(m.cons)?m.cons:[]).map(c=>[c.k,c.t]));
+  const ks=["web",...[...hechas.entries()].sort((a,b)=>b[1]-a[1]).map(x=>x[0]).filter(k=>k!=="web"&&!(conDic&&k==="rae"))];
+  return `<div class="cq hs-lista">${ks.map(k=>{const c=CONS_TODAS.find(x=>x.id===k),u=consUrl(k,t,q,idioma);if(!c||!u)return "";const h=hechas.get(k);
+    return `<a class="hs-fila" data-cq="${k}" href="${u}" target="_blank" rel="noopener">${c.ic?icono(c.ic):`<i class="cq-et" aria-hidden="true">${esc(c.et)}</i>`}<span class="hs-ft"><b>${esc(c.nom)}</b><small>${h?`Consultado el ${esc(fechaCorta(h))}`:"Se guarda con este subrayado"}</small></span>${icono("externo")}</a>`}).join("")}</div>`;
+}
 const consPuedeOir=()=>typeof speechSynthesis!=="undefined"&&typeof SpeechSynthesisUtterance!=="undefined";
 function consNorm(l){const ids=new Set(CONS_TODAS.map(c=>c.id));return [...new Set((Array.isArray(l)?l:[]).filter(x=>ids.has(x)))].slice(0,CONS_MAX)}
 function consActivas(){const v=store.get("bib.consultas",null);return v&&Array.isArray(v.l)?consNorm(v.l):CONS_DEF.slice()}
@@ -389,6 +411,7 @@ function consultasSub(texto,idioma,o){
       o.abrir();const w=$("#sheet [data-wiki]");if(w&&!$("#sheet .wiki[data-wk-ya]"))w.click();else{const r=$("#sheet .wiki");if(r)r.scrollIntoView({block:"nearest"})}
       return}
     if(id==="bib"){e.preventDefault();consBiblioteca(t);return}
+    if(o.consulta&&CONS_WEB.includes(id))try{o.consulta(id)}catch(_){}   // 3.21: se guarda con el subrayado
     if(una&&o.vocab&&CONS_VOCAB.includes(id))o.vocab(una)});
   return caja;
 }
@@ -477,7 +500,7 @@ function editarMarca(m){
   const cap=m.cap!=null?m.cap:lector.cap;
   const real=(MARC.get(cap)||[]).find(x=>x.id===m.id);if(!real)return;
   const h=abrirHoja("Subrayado",`${hsCita(real.texto,real.color)}${hsColores(real.color,"data-c")}${hsNota("nota-m",real.nota)}
-    ${hsConsultas(hsDic(real.texto)+traduceHTML(real.texto,L&&L.idioma,true)+wikiHTML(real.texto,{libro:L.id,mid:real.id},{fila:true}))}`,
+    ${hsConsultas(hsDic(real.texto)+traduceHTML(real.texto,L&&L.idioma,true)+wikiHTML(real.texto,{libro:L.id,mid:real.id},{fila:true})+consHojaHTML(real,L&&L.idioma,!!hsDic(real.texto)))}`,
     hsPie([{a:'data-x="copiar"',i:"copiar",t:"Copiar cita"},{a:'data-x="tarjeta"',i:"imagen",t:"Tarjeta"},{a:'data-x="cuaderno"',i:"cuaderno",t:"Cuaderno",al:"Cuaderno: añadir a un cuaderno"}],'data-x="borrar"'),null,{clase:"h-sub"});   // 3.19: hoja ligera
   hsNotaViva(h);
   const ta=h.querySelector("#nota-m");
@@ -487,6 +510,7 @@ function editarMarca(m){
   h.addEventListener("click",async e=>{
     if(await traduceClic(e,h,real.texto,L&&L.idioma,ta))return;   // 3.6
     if(await wikiClic(e,h,real.texto,L&&L.idioma,ta,{libro:L.id,mid:real.id}))return;   // 3.8
+    const cq=e.target.closest("a[data-cq]");if(cq){consApunta(cap,real.id,cq.dataset.cq).then(()=>{const r=(MARC.get(cap)||[]).find(y=>y.id===real.id);const v=h.querySelector(".cq");if(r&&v){v.outerHTML=consHojaHTML(r,L&&L.idioma,!!hsDic(r.texto));iconos(h)}});return}   // 3.21
     const dw=e.target.closest(".dic a[data-w]");if(dw&&typeof vocAnadir==="function"){vocAnadir(dw.dataset.w,real);return}   // 2.21
     const c=e.target.closest("[data-c]");
     if(c){const lista=(MARC.get(cap)||[]).map(x=>({...x}));const x=lista.find(y=>y.id===real.id);x.color=c.dataset.c;await fijarMarcas(cap,lista);if(lector.cap===cap)lector.setMarcas(lista);
