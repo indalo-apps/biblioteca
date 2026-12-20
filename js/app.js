@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["3.19.1",["🌐 En el aviso que sale al subrayar, el botón del diccionario de inglés pasa a ser el Traductor de Google: traduce lo subrayado al castellano (o al inglés, si el libro está en castellano)."]],
   ["3.19",["🖍 La hoja del subrayado, nueva y más ligera, igual en los EPUB y en los PDF: arriba, la palabra o la frase subrayada en grande y con su color; los colores en círculos, con el nombre debajo; la nota plegada en «Añadir nota» (se abre sola si ya tienes una); Diccionario, Traducir y Wikipedia como una lista de consultas; Copiar cita, Tarjeta y Cuaderno en una sola fila, y «Borrar subrayado» aparte y discreto. En los PDF, esencial, etiquetas y enlaces van plegados debajo."]],
   ["3.18.2",["⛶ A pantalla completa, el texto ocupa también el sitio del capítulo de arriba y de la página de abajo: caben más líneas, sobre todo en el iPhone."]],
   ["3.18.1",["⛶ «Leer a pantalla completa» ya funciona también en el iPhone: deja solo el texto, sin el capítulo de arriba ni la página de abajo (salen al tocar en el centro). En el iPad y el ordenador esconde además la hora, la batería y las barras del sistema."]],

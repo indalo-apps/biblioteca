@@ -337,17 +337,20 @@ function avisoSub(msg,partes){
 }
 /* 3.18: en el aviso «Subrayado guardado» también Wikipedia, el diccionario de la RAE y uno de inglés (Oxford Learner's).
    Wikipedia abre la hoja del subrayado y busca allí el artículo (así se guarda en Notas › Wikipedia, como siempre);
-   si el subrayado es largo para buscarlo, abre la búsqueda en la web. RAE e inglés abren su web con la palabra
+   si el subrayado es largo para buscarlo, abre la búsqueda en la web. RAE abre su web con la palabra; el traductor (3.19.1), Google con lo subrayado
    (o con lo subrayado, si son varias) y, si es una palabra, la guardan en Vocabulario como en la hoja. */
 const urlRAE=t=>`https://dle.rae.es/${encodeURIComponent(t.toLowerCase())}`;
-const urlIngles=t=>`https://www.oxfordlearnersdictionaries.com/search/english/?q=${encodeURIComponent(t.toLowerCase())}`;
+// 3.19.1: el botón de inglés pasa a ser el Traductor de Google (lo pidió el autor): traduce lo subrayado al castellano
+// desde el idioma del libro (o el que detecte Google); en los libros en castellano, al inglés.
+function urlTraductor(t,idioma){const l=idioma2(idioma),sl=/^[a-z]{2}$/.test(l)?l:"auto",tl=sl==="es"?"en":"es";
+  return `https://translate.google.com/?sl=${sl}&tl=${tl}&op=translate&text=${encodeURIComponent(corto(t,1500))}`}
 function consultasSub(texto,idioma,o){
   const t=wikiTermino(texto);if(!t)return null;o=o||{};
   const pal=t.split(" ").map(w=>w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu,"")).filter(Boolean),una=pal.length===1?pal[0]:"",q=una||corto(t,80);
   const caja=document.createElement("div");caja.className="toast-cons";caja.setAttribute("role","group");caja.setAttribute("aria-label","Consultar lo subrayado");
   caja.innerHTML=`<button class="toast-con" data-tq="wiki" aria-label="W: Wikipedia" title="Wikipedia"><i aria-hidden="true">W</i></button>`+
     `<a class="toast-con" data-tq="rae" href="${urlRAE(q)}" target="_blank" rel="noopener" aria-label="RAE: diccionario de la lengua" title="Diccionario de la RAE"><i aria-hidden="true">RAE</i></a>`+
-    `<a class="toast-con" data-tq="en" href="${urlIngles(q)}" target="_blank" rel="noopener" aria-label="EN: diccionario de inglés (Oxford)" title="Diccionario de inglés (Oxford)"><i aria-hidden="true">EN</i></a>`;
+    `<a class="toast-con" data-tq="trad" href="${urlTraductor(t,idioma)}" target="_blank" rel="noopener" aria-label="Traductor de Google" title="Traductor de Google"><i aria-hidden="true">${icono("traducir")}</i></a>`;
   caja.addEventListener("click",e=>{const b=e.target.closest("[data-tq]");if(!b)return;
     $("#toast").classList.remove("on");
     if(b.dataset.tq==="wiki"){e.preventDefault();
