@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["3.18.3",["⛶ A pantalla completa, aún más texto: llega hasta justo debajo de la hora y casi hasta el borde de abajo del iPhone."]],
   ["3.18.2",["⛶ A pantalla completa, el texto ocupa también el sitio del capítulo de arriba y de la página de abajo: caben más líneas, sobre todo en el iPhone."]],
   ["3.18.1",["⛶ «Leer a pantalla completa» ya funciona también en el iPhone: deja solo el texto, sin el capítulo de arriba ni la página de abajo (salen al tocar en el centro). En el iPad y el ordenador esconde además la hora, la batería y las barras del sistema."]],
   ["3.18",["⛶ Leer a pantalla completa (Aa › Pantalla): al abrir un libro desaparecen la hora, la batería y las barras del sistema y del navegador; al cerrarlo vuelven. En el iPad y el ordenador; en el iPhone Safari no lo deja (en horizontal se esconden solas).","🎨 Los tipos de subrayado van solo con su color: sin ★ ◆ ? #. El nombre sigue en la barra y en las listas.","🔎 En el aviso «Subrayado guardado», tras los colores: W (Wikipedia: busca el artículo y lo guarda, como en la hoja del subrayado), RAE y EN (diccionario de inglés Oxford Learner's). Una palabra suelta se guarda además en Vocabulario. También en los PDF."]],

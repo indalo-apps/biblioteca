@@ -159,7 +159,8 @@ class Lector{
     const pie=this.barra?document.getElementById("lt-bot"):null,altoBarra=pie?pie.offsetHeight:0;
     // 3.18.2: a pantalla completa no hay capítulo arriba ni página abajo: el texto llega casi hasta los bordes
     const comp=!!this.pref.completa;
-    const top=Math.max(s.t,10)+(comp?6:34),bot=this.barra?Math.max(Math.max(s.b,6)+112,altoBarra+6):Math.max(s.b,6)+(comp?8:42);
+    // 3.18.3: y se mete un poco en las zonas seguras: arriba hasta justo debajo de la hora y abajo hasta justo encima de la raya de inicio
+    const top=comp?Math.max(s.t-14,6)+4:Math.max(s.t,10)+34,bot=this.barra?Math.max(Math.max(s.b,6)+112,altoBarra+6):(comp?Math.max(Math.round(s.b*.35),6)+4:Math.max(s.b,6)+42);
     const disp=Math.floor(r.width-2*mx-s.l-s.r);
     // dos páginas, como en Libros del Mac o del iPad en horizontal
     const dos=!this.pref.continuo&&!!this.pref.dos&&disp>=900&&r.width>r.height*1.05;
