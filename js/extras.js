@@ -330,7 +330,7 @@ function pantallaAaEnlaza(h){
   const d=h.querySelector("#aa-desp");if(d)d.addEventListener("change",()=>{P.despierta=d.checked;guardaPref();if(d.checked)despiertaToque();else despiertaSuelta()});
   const r=h.querySelector("#aa-aten");if(r)r.addEventListener("input",()=>{P.atenua=+r.value/100;r.setAttribute("aria-valuetext",+r.value?r.value+" % más oscuro":"Sin oscurecer");g()});
   const c=h.querySelector("#aa-cal");if(c)c.addEventListener("change",()=>{P.calido=c.checked;g()});
-  const fc=h.querySelector("#aa-comp");if(fc)fc.addEventListener("change",()=>{P.completa=fc.checked;guardaPref();pintaPantalla();if(fc.checked)compPide();else compSal()});   // 3.18
+  const fc=h.querySelector("#aa-comp");if(fc)fc.addEventListener("change",()=>{P.completa=fc.checked;guardaPref();pintaPantalla();if(L&&lector&&typeof aplicaPrefLector==="function")aplicaPrefLector(true);if(fc.checked)compPide();else compSal()});   // 3.18
   const o=h.querySelector("#aa-hora");if(o)o.addEventListener("change",()=>{P.hora=o.checked;g()});
   const cn=h.querySelector("#aa-capnav");if(cn)cn.addEventListener("change",()=>{P.flechasCap=cn.checked;guardaPref();pintaCapNav()});
 }
