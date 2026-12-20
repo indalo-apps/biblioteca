@@ -91,7 +91,7 @@ with sync_playwright() as p:
     pg.click("#vp-colores [data-v=listo]"); pg.wait_for_timeout(500)
     chrome(pg, False); l = linea(pg, 2, 3)
     pg.mouse.click((l["x0"] + l["x1"]) / 2, l["y"]); pg.wait_for_timeout(500)
-    ok(pg.is_visible("#sheet") and "Subrayado" in pg.inner_text("#sheet"), "tocar el subrayado abre su hoja (también con el recorte)")
+    ok(pg.is_visible("#sheet") and "subrayado" in pg.inner_text("#sheet").lower(), "tocar el subrayado abre su hoja (también con el recorte)")   # 3.20.1: el título va en mayúsculas desde la 3.19
     pg.evaluate("()=>document.querySelector('#sheet details.hs-nota').open=true"); pg.fill("#vp-nota", "Nota de prueba con ñ"); pg.evaluate("()=>cerrarHoja()"); pg.wait_for_timeout(600)
 
     print("  -- recorte en continuo --")
