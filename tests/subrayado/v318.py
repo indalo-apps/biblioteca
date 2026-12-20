@@ -50,7 +50,7 @@ with sync_playwright() as p:
         pg.wait_for_timeout(350)
         ok(pg.evaluate("()=>document.querySelector('#toast').classList.contains('on')"), "sale el aviso «Subrayado guardado»")
         q = pg.evaluate("()=>[...document.querySelectorAll('#toast .toast-con')].map(b=>b.dataset.tq).join()")
-        ok(q == "wiki,rae,en", f"el aviso trae Wikipedia, RAE e inglés ({q})")
+        ok(q == "wiki,rae,trad", f"el aviso trae Wikipedia, RAE y el Traductor de Google ({q})")
         ok(pg.evaluate("()=>document.querySelectorAll('#toast .toast-col').length") == pg.evaluate("()=>COLORES.length"), "siguen los cuadraditos de los colores")
         t = pg.evaluate("()=>[...document.querySelectorAll('#toast .toast-con,#toast .toast-col')].map(b=>{const r=b.getBoundingClientRect();return [r.width,r.height]})")
         ok(all(w >= 44 and h >= 44 for w, h in t), "cada botón del aviso tiene 44 pt")
@@ -59,7 +59,7 @@ with sync_playwright() as p:
         pal = pg.evaluate("()=>{const m=MARC.get(lector.cap)[0];return wikiTermino(m.texto).replace(/^[^\\p{L}]+|[^\\p{L}]+$/gu,'').toLowerCase()}")
         h = pg.evaluate("()=>document.querySelector('#toast [data-tq=rae]').href")
         ok(h == "https://dle.rae.es/" + pal or h.endswith("/" + pg.evaluate("(w)=>encodeURIComponent(w)", pal)), f"RAE busca la palabra ({h})")
-        ok("oxfordlearnersdictionaries.com" in pg.evaluate("()=>document.querySelector('#toast [data-tq=en]').href"), "EN abre el diccionario de inglés")
+        ok("translate.google.com" in pg.evaluate("()=>document.querySelector('#toast [data-tq=trad]').href"), "el botón del traductor abre el Traductor de Google (3.19.1)")
         axe(pg, nombre)
         pg.screenshot(path=f"/tmp/v318_{nombre.replace(' ','_')}.png")
         # RAE: abre su web y guarda la palabra en Vocabulario
