@@ -30,6 +30,7 @@
 [data-t=oscuro] .toast{background:#3a3a40;border:1px solid #55555c}
 .toast{max-width:min(92vw,34rem);width:max-content;white-space:normal;text-align:center}   /* 3.6: un aviso largo se parte en renglones y no se sale de la pantalla */
 .toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast.on:not(:has(button,a)){pointer-events:none}   /* 3.17.1: un aviso sin botones no tapa lo que hay debajo (p. ej. «Siguiente» en el repaso) */
 .toast.act{padding-right:.4rem;white-space:normal;width:max-content;text-align:left}   /* 3.2: un aviso largo con botón se parte en dos líneas y el botón no se sale de la pantalla */
 .toast-act{flex:none}
 .en-lector .toast.on{transform:translate(-50%,0)}
