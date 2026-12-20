@@ -721,7 +721,7 @@ async function vpSubraya(i,a,b,borrar){
   await vpGuardaPagina(i,nueva,antes);vpPintaSubs(i);
   const nuevo=borrar?null:(VP.marcas.get(i)||[]).find(m=>m.color===VP.color&&m.ini<=a&&m.fin>=b)||null;
   // 3.18: con Wikipedia, RAE e inglés en el aviso, como en los EPUB
-  const cons=nuevo&&typeof consultasSub==="function"?consultasSub(nuevo.texto,VP.m&&VP.m.idioma,{abrir:()=>{const x=(VP.marcas.get(i)||[]).find(y=>y.id===nuevo.id);if(x)vpHojaMarca(x)},vocab:w=>{if(typeof vocAnadir==="function")vocAnadir(w,nuevo,{meta:VP.m,frase:vpFrase(i,nuevo.ini,nuevo.fin)})}}):null;
+  const cons=nuevo&&typeof consultasSub==="function"?consultasSub(nuevo.texto,VP.m&&VP.m.idioma,{abrir:()=>{const x=(VP.marcas.get(i)||[]).find(y=>y.id===nuevo.id);if(x)vpHojaMarca(x)},vocab:w=>{if(typeof vocAnadir==="function")vocAnadir(w,nuevo,{meta:VP.m,frase:vpFrase(i,nuevo.ini,nuevo.fin)})},consulta:k=>vpConsApunta(i,nuevo.id,k)}):null;
   toast(borrar?"Subrayado borrado":"Subrayado guardado",{label:"Deshacer",fn:async()=>{vpQuitaAsas();const ahora=VP.marcas.get(i)||[];await vpGuardaPagina(i,antes,ahora);vpPintaSubs(i)}},cons?(()=>{const x=document.createElement("div");x.className="toast-ext";x.append(cons);return x})():undefined);
   return nuevo;
 }
@@ -784,6 +784,8 @@ function vpFrase(i,ini,fin){const r=VP.txt.get(i);if(!r)return null;const t=r.t;
   let y=t.length;for(let k=fin;k<t.length;k++){if(/[.!?…]/.test(t[k])){let j=k+1;while(/[.!?…»”")]/.test(t[j]||""))j++;if(j>=t.length||/\s/.test(t[j])){y=j;break}}}
   while(x<ini&&/\s/.test(t[x]))x++;
   const f=t.slice(x,y).replace(/\s+/g," ").trim();return f?{frase:f.length>400?corto(f,400):f,fi:x,ff:y}:null}
+// 3.21: la consulta de la web se guarda con el subrayado del PDF
+async function vpConsApunta(i,mid,k){if(typeof consAnota!=="function"||!CONS_WEB.includes(k))return null;const l=(VP.marcas.get(i)||[]).map(x=>x.id===mid?consAnota(x,k):{...x});const r=l.find(x=>x.id===mid);if(!r)return null;await vpGuardaPagina(i,l);return r}
 function vpHojaMarca(m,btn){
   const i=m.cap,meta=VP.m;
   const extra=()=>{const x=vpTodas().find(y=>y.id===m.id)||m,todas=vpTodas();
@@ -793,7 +795,7 @@ function vpHojaMarca(m,btn){
     return editorExtra(x,{sug:etqDe(todas),rels,otras,sinAcc:true})};
   // 3.19: la misma hoja ligera que en los EPUB; esencial, etiquetas y enlaces, plegados debajo
   const h=abrirHoja(`Subrayado · pág. ${i+1}`,`${hsCita(m.texto,m.color)}${hsColores(m.color,"data-vmc")}${hsNota("vp-nota",m.nota)}
-    ${hsConsultas(hsDic(m.texto,meta&&meta.idioma)+traduceHTML(m.texto,meta&&meta.idioma,true)+wikiHTML(m.texto,{libro:meta.id,mid:m.id},{fila:true}))}
+    ${hsConsultas(hsDic(m.texto,meta&&meta.idioma)+traduceHTML(m.texto,meta&&meta.idioma,true)+wikiHTML(m.texto,{libro:meta.id,mid:m.id},{fila:true})+consHojaHTML(m,meta&&meta.idioma,!!hsDic(m.texto,meta&&meta.idioma)))}
     <details class="hs-mas-d"><summary>${icono("esencial")}<span>Esencial, etiquetas y enlaces</span></summary><div class="nt-ed" data-id="${esc(m.id)}">${extra()}</div></details>`,
     hsPie([{a:'data-vm="copiar"',i:"copiar",t:"Copiar cita"},{a:'data-vm="tarjeta"',i:"imagen",t:"Tarjeta"},{a:'data-vm="cuaderno"',i:"cuaderno",t:"Cuaderno",al:"Cuaderno: añadir a un cuaderno"}],'data-vm="borrar"'),async()=>{
       const t=(h.querySelector("#vp-nota")||{}).value;if(t!==undefined&&t!==(m.nota||"")){const l=(VP.marcas.get(i)||[]).map(x=>x.id===m.id?{...x,nota:t}:{...x});await vpGuardaPagina(i,l);vpPintaSubs(i)}},{ancla:btn,clase:"h-sub"});
@@ -809,6 +811,7 @@ function vpHojaMarca(m,btn){
     if(await clicExtra(e,ctx))return;
     if(await traduceClic(e,h,m.texto,meta&&meta.idioma,h.querySelector("#vp-nota")))return;   // 3.6
     if(await wikiClic(e,h,m.texto,meta&&meta.idioma,h.querySelector("#vp-nota"),{libro:meta.id,mid:m.id}))return;   // 3.8
+    const cq=e.target.closest("a[data-cq]");if(cq){vpConsApunta(i,m.id,cq.dataset.cq).then(r=>{const v=h.querySelector(".cq");if(r&&v){m.cons=r.cons;v.outerHTML=consHojaHTML(r,meta&&meta.idioma,!!hsDic(r.texto,meta&&meta.idioma));iconos(h)}});return}   // 3.21
     const dw=e.target.closest(".dic a[data-w]");if(dw&&typeof vocAnadir==="function"){vocAnadir(dw.dataset.w,m,{meta,frase:vpFrase(i,m.ini,m.fin)});return}
     const c=e.target.closest("[data-vmc]");
     if(c){const l=(VP.marcas.get(i)||[]).map(x=>x.id===m.id?{...x,color:c.dataset.vmc}:{...x});m.color=c.dataset.vmc;await vpGuardaPagina(i,l);vpPintaSubs(i);

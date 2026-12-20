@@ -229,3 +229,5 @@
 .cons-mv{min-width:44px;padding:0;border:0;background:none}
 .cons-otras{margin-top:.8rem}
 .cons-rest{margin-top:.6rem}
+/* 3.21: lo consultado en la web, en la hoja del subrayado */
+.cq-et{font-style:normal;font-weight:800;font-size:.62rem;letter-spacing:.02em;min-width:24px;height:22px;padding:0 .2rem;box-sizing:border-box;border:1.5px solid currentColor;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;flex:none}

@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["3.21",["🔎 Lo que consultas desde un subrayado (Buscar en Google, Imágenes, Mapa, los diccionarios o el traductor) se queda guardado con él, como Wikipedia. Al tocar el subrayado lo ves en «Consultado», con la fecha, y lo vuelves a abrir con un toque; en Subrayados y en Notas sale una señal con lo consultado.","La hoja del subrayado tiene ahora siempre «Buscar en Google»."]],
   ["3.20",["🔘 Tú eliges los botones del aviso que sale al subrayar (Aa › «Consultas al subrayar»): hasta cinco y en el orden que quieras. Además de Wikipedia, la RAE y el Traductor de Google, ahora hay Buscar en tu biblioteca, Escuchar (lo lee en voz alta, sin internet), el Diccionario jurídico de la RAE, Dudas (DPD), Sinónimos, Mapa, Imágenes y Buscar en Google. La elección viaja a tus otros dispositivos."]],
   ["3.19.1",["🌐 En el aviso que sale al subrayar, el botón del diccionario de inglés pasa a ser el Traductor de Google: traduce lo subrayado al castellano (o al inglés, si el libro está en castellano)."]],
   ["3.19",["🖍 La hoja del subrayado, nueva y más ligera, igual en los EPUB y en los PDF: arriba, la palabra o la frase subrayada en grande y con su color; los colores en círculos, con el nombre debajo; la nota plegada en «Añadir nota» (se abre sola si ya tienes una); Diccionario, Traducir y Wikipedia como una lista de consultas; Copiar cita, Tarjeta y Cuaderno en una sola fila, y «Borrar subrayado» aparte y discreto. En los PDF, esencial, etiquetas y enlaces van plegados debajo."]],
@@ -258,7 +259,7 @@ const DB=(()=>{
      cambiarMarcas, borrarLibro) se aplica también aquí. Se entregan copias, para que nadie cambie la memoria sin guardar.
      Al volver a la app se vuelven a leer, por si otra pestaña cambió algo. */
   const MC={m:null,arr:null,carga:null,gen:0};
-  const copiaM=m=>{const c={...m};if(Array.isArray(c.etiq))c.etiq=[...c.etiq];if(Array.isArray(c.rel))c.rel=[...c.rel];return c};
+  const copiaM=m=>{const c={...m};if(Array.isArray(c.etiq))c.etiq=[...c.etiq];if(Array.isArray(c.rel))c.rel=[...c.rel];if(Array.isArray(c.cons))c.cons=c.cons.map(x=>({...x}));return c};
   const mcPon=m=>{MC.gen++;if(MC.m&&m&&m.id){MC.m.set(m.id,copiaM(m));MC.arr=null}};
   const mcQuita=k=>{MC.gen++;if(MC.m&&MC.m.delete(k))MC.arr=null};
   async function mcTodas(){
