@@ -233,7 +233,7 @@ async function changeNotas(e,c){
 
 /* ---------- Temas y ajustes (Aa) ---------- */
 // 2.15: «Personalizar texto» y «Subrayado» van en apartados que se abren; se recuerda cuáles dejaste abiertos
-const AA_ABRE=Object.assign({texto:false,sub:false,pantalla:false,pistas:false},store.get("bib.aa-abre",{}));
+const AA_ABRE=Object.assign({texto:false,sub:false,pantalla:false,pistas:false,cons:false},store.get("bib.aa-abre",{}));
 // 2.12: explica qué tamaño se está cambiando
 function textoFsl(){return fsPropio()?`Este libro tiene su propio tamaño. Los demás usan ${PREF.lector.fs} px.`:"El tamaño se cambia en todos los libros que no tengan uno propio."}
 function abrirTexto(ancla){
@@ -264,12 +264,13 @@ function abrirTexto(ancla){
     <div class="hint" id="aa-ww">Cuántas</div><div class="seg" role="group" aria-labelledby="aa-ww" aria-describedby="aa-ww-h"><button data-ww="0" aria-pressed="${!P.pistas}">Ninguna</button><button data-ww="1" aria-pressed="${P.pistas===1}">Pocas</button><button data-ww="2" aria-pressed="${P.pistas===2}">Normal</button><button data-ww="3" aria-pressed="${P.pistas===3}">Muchas</button></div>
     <div class="hint" id="aa-wwl">En</div><div class="seg" role="group" aria-labelledby="aa-wwl"><button data-wwl="0" aria-pressed="${!P.pistasEn}">Español</button><button data-wwl="1" aria-pressed="${!!P.pistasEn}">Inglés sencillo</button></div>
     </div></details>
-    <details class="aa-sec" data-sec="sub" ${AA_ABRE.sub?"open":""}><summary>Subrayado<small>forma, colores…</small></summary><div class="aa-sec-c">${seccionSub()}</div></details>`,
+    <details class="aa-sec" data-sec="sub" ${AA_ABRE.sub?"open":""}><summary>Subrayado<small>forma, colores…</small></summary><div class="aa-sec-c">${seccionSub()}</div></details>
+    <details class="aa-sec" data-sec="cons" ${AA_ABRE.cons?"open":""}><summary>Consultas al subrayar<small>${esc(consAaResumen())}</small></summary><div class="aa-sec-c" id="aa-cons">${consAaHTML()}</div></details>`,
     null,null,{ancla,clase:"aa"});
   h.querySelectorAll("details.aa-sec").forEach(d=>d.addEventListener("toggle",()=>{AA_ABRE[d.dataset.sec]=d.open;store.set("bib.aa-abre",AA_ABRE)}));
   const marca=(sel,val,attr="aria-pressed")=>h.querySelectorAll(sel).forEach(b=>b.setAttribute(attr,String(b.dataset[Object.keys(b.dataset)[0]])===String(val)));
   h.addEventListener("click",e=>{
-    const b=e.target.closest("button");if(!b||b.closest("#aa-subr"))return;
+    const b=e.target.closest("button");if(!b||b.closest("#aa-subr,#aa-cons"))return;
     if(b.dataset.fs){const n=Math.max(14,Math.min(40,fsActual()+(+b.dataset.fs)*2));if(fsPropio())P.fsLibro[L.id]=n;else P.fs=n;$("#v-fs").textContent=n+" px";const hl=h.querySelector("#aa-fsl-h");if(hl)hl.textContent=textoFsl()}
     else if(b.dataset.ap){P.apariencia=b.dataset.ap;marca("[data-ap]",P.apariencia);setTimeout(()=>h.querySelectorAll(".tema").forEach(x=>x.dataset.ld=ld()))}
     else if(b.dataset.t){P.tema=b.dataset.t;h.querySelectorAll(".tema").forEach(x=>x.setAttribute("aria-checked",x===b))}
@@ -296,7 +297,7 @@ function abrirTexto(ancla){
   });
   h.querySelector("#aa-est").addEventListener("change",e=>{P.estilo=e.target.checked?"libro":"app";guardaPref();aplicaPrefLector(true)});
   h.querySelector("#aa-neg").addEventListener("change",e=>{P.negrita=e.target.checked;guardaPref();aplicaPrefLector(true)});
-  enlazaSub(h.querySelector("#aa-subr"));
+  enlazaSub(h.querySelector("#aa-subr"));consAaEnlaza(h);   // 3.20
   if(typeof letrasAaEnlaza==="function"){letrasAaEnlaza(h);pantallaAaEnlaza(h)}
 }
 

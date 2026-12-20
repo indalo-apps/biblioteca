@@ -335,7 +335,7 @@ function avisoSub(msg,partes){
   if(cons)ex.append(cons);
   toast(msg,des,ex);
 }
-/* 3.18: en el aviso «Subrayado guardado» también Wikipedia, el diccionario de la RAE y uno de inglés (Oxford Learner's).
+/* 3.18 (3.20: los botones se eligen en Aa): en el aviso «Subrayado guardado» también Wikipedia, el diccionario de la RAE y uno de inglés (Oxford Learner's).
    Wikipedia abre la hoja del subrayado y busca allí el artículo (así se guarda en Notas › Wikipedia, como siempre);
    si el subrayado es largo para buscarlo, abre la búsqueda en la web. RAE abre su web con la palabra; el traductor (3.19.1), Google con lo subrayado
    (o con lo subrayado, si son varias) y, si es una palabra, la guardan en Vocabulario como en la hoja. */
@@ -344,21 +344,76 @@ const urlRAE=t=>`https://dle.rae.es/${encodeURIComponent(t.toLowerCase())}`;
 // desde el idioma del libro (o el que detecte Google); en los libros en castellano, al inglés.
 function urlTraductor(t,idioma){const l=idioma2(idioma),sl=/^[a-z]{2}$/.test(l)?l:"auto",tl=sl==="es"?"en":"es";
   return `https://translate.google.com/?sl=${sl}&tl=${tl}&op=translate&text=${encodeURIComponent(corto(t,1500))}`}
+/* 3.20: los botones del aviso se eligen en Aa › «Consultas al subrayar» (hasta cinco, en el orden que se quiera).
+   Se guardan en «bib.consultas» = {l: [ids], t} y viajan con la copia y la sincronización (gana el cambio más reciente). */
+const CONS_TODAS=[
+  {id:"wiki",et:"W",nom:"Wikipedia"},
+  {id:"rae",et:"RAE",nom:"Diccionario de la RAE"},
+  {id:"trad",ic:"traducir",nom:"Traductor de Google",c:"Traductor"},
+  {id:"bib",ic:"lupa",nom:"Buscar en tu biblioteca",c:"Biblioteca",d:"en tus libros, subrayados y notas"},
+  {id:"oir",ic:"altavoz",nom:"Escuchar",d:"con la voz del dispositivo, sin internet"},
+  {id:"dpej",et:"JUR",nom:"Diccionario jurídico (DPEJ)"},
+  {id:"dpd",et:"DPD",nom:"Dudas (DPD de la RAE)"},
+  {id:"sin",et:"SIN",nom:"Sinónimos (WordReference)"},
+  {id:"mapa",ic:"ubic",nom:"Mapa",d:"el lugar en Apple Maps"},
+  {id:"img",ic:"imagen",nom:"Imágenes",c:"Imágenes",d:"en Google"},
+  {id:"web",ic:"web",nom:"Buscar en Google",c:"Google"}
+];
+const CONS_DEF=["wiki","rae","trad"],CONS_MAX=5,CONS_VOCAB=["rae","trad","dpej","dpd","sin"];
+const consPuedeOir=()=>typeof speechSynthesis!=="undefined"&&typeof SpeechSynthesisUtterance!=="undefined";
+function consNorm(l){const ids=new Set(CONS_TODAS.map(c=>c.id));return [...new Set((Array.isArray(l)?l:[]).filter(x=>ids.has(x)))].slice(0,CONS_MAX)}
+function consActivas(){const v=store.get("bib.consultas",null);return v&&Array.isArray(v.l)?consNorm(v.l):CONS_DEF.slice()}
+function consGuarda(l){store.set("bib.consultas",{l:consNorm(l),t:Date.now()});if(typeof avisaCambio==="function")avisaCambio()}
+function consFusiona(x){if(!x||typeof x!=="object"||!Array.isArray(x.l))return;const v=store.get("bib.consultas",null);if((+x.t||0)>((v&&v.t)||0))store.set("bib.consultas",{l:consNorm(x.l),t:+x.t})}
+const consMarca=c=>c.ic?icono(c.ic):esc(c.et);
+function consUrl(id,t,q,idioma){const e=encodeURIComponent,m=q.toLowerCase();
+  return {rae:urlRAE(q),trad:urlTraductor(t,idioma),dpej:`https://dpej.rae.es/lema/${e(m)}`,dpd:`https://www.rae.es/dpd/${e(m)}`,sin:`https://www.wordreference.com/sinonimos/${e(m)}`,
+    mapa:`https://maps.apple.com/?q=${e(corto(t,120))}`,img:`https://www.google.com/search?tbm=isch&q=${e(corto(t,120))}`,web:`https://www.google.com/search?q=${e(corto(t,200))}`}[id]||""}
+function consOir(t,idioma){if(!consPuedeOir())return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(corto(t,600));const l=idioma2(idioma);u.lang=/^[a-z]{2}$/.test(l)?l:"es-ES";speechSynthesis.speak(u)}catch(e){}}
+// «Buscar en tu biblioteca»: cierra el libro (se queda donde ibas) y abre Buscar con lo subrayado
+function consBiblioteca(t){const q=corto(t,80);location.hash="";
+  setTimeout(()=>{try{irVista("buscar");FILTRO.q=q;$("#b-buscar").value=q;pintaEstante()}catch(e){}},350)}
 function consultasSub(texto,idioma,o){
   const t=wikiTermino(texto);if(!t)return null;o=o||{};
   const pal=t.split(" ").map(w=>w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu,"")).filter(Boolean),una=pal.length===1?pal[0]:"",q=una||corto(t,80);
+  const l=consActivas().filter(id=>id!=="oir"||consPuedeOir());if(!l.length)return null;
   const caja=document.createElement("div");caja.className="toast-cons";caja.setAttribute("role","group");caja.setAttribute("aria-label","Consultar lo subrayado");
-  caja.innerHTML=`<button class="toast-con" data-tq="wiki" aria-label="W: Wikipedia" title="Wikipedia"><i aria-hidden="true">W</i></button>`+
-    `<a class="toast-con" data-tq="rae" href="${urlRAE(q)}" target="_blank" rel="noopener" aria-label="RAE: diccionario de la lengua" title="Diccionario de la RAE"><i aria-hidden="true">RAE</i></a>`+
-    `<a class="toast-con" data-tq="trad" href="${urlTraductor(t,idioma)}" target="_blank" rel="noopener" aria-label="Traductor de Google" title="Traductor de Google"><i aria-hidden="true">${icono("traducir")}</i></a>`;
-  caja.addEventListener("click",e=>{const b=e.target.closest("[data-tq]");if(!b)return;
+  caja.innerHTML=l.map(id=>{const c=CONS_TODAS.find(x=>x.id===id),al=c.et&&c.ic==null?`${c.et}: ${c.nom}`:c.nom,u=consUrl(id,t,q,idioma);
+    return u?`<a class="toast-con" data-tq="${id}" href="${u}" target="_blank" rel="noopener" aria-label="${esc(al)}" title="${esc(c.nom)}"><i aria-hidden="true">${consMarca(c)}</i></a>`
+      :`<button class="toast-con" data-tq="${id}" aria-label="${esc(al)}" title="${esc(c.nom)}"><i aria-hidden="true">${consMarca(c)}</i></button>`}).join("");
+  caja.addEventListener("click",e=>{const b=e.target.closest("[data-tq]");if(!b)return;const id=b.dataset.tq;
+    if(id==="oir"){e.preventDefault();consOir(t,idioma);return}   // el aviso se queda: se puede volver a escuchar
     $("#toast").classList.remove("on");
-    if(b.dataset.tq==="wiki"){e.preventDefault();
+    if(id==="wiki"){e.preventDefault();
       if(!wikiCorto(texto)||!o.abrir){window.open(`https://es.wikipedia.org/w/index.php?search=${encodeURIComponent(corto(t,120))}`,"_blank","noopener");return}
       o.abrir();const w=$("#sheet [data-wiki]");if(w&&!$("#sheet .wiki[data-wk-ya]"))w.click();else{const r=$("#sheet .wiki");if(r)r.scrollIntoView({block:"nearest"})}
       return}
-    if(una&&o.vocab)o.vocab(una)});
+    if(id==="bib"){e.preventDefault();consBiblioteca(t);return}
+    if(una&&o.vocab&&CONS_VOCAB.includes(id))o.vocab(una)});
   return caja;
+}
+/* Aa › Consultas al subrayar: casillas para elegir (hasta cinco) y flechas para ordenar las elegidas */
+function consAaResumen(){const l=consActivas();return l.length?l.map(id=>{const c=CONS_TODAS.find(x=>x.id===id);return c.et||c.c||c.nom}).join(", "):"ninguna"}
+function consAaHTML(){
+  const l=consActivas(),resto=CONS_TODAS.filter(c=>!l.includes(c.id)),lleno=l.length>=CONS_MAX;
+  const fila=(c,on,k)=>`<li class="cons-f${on?" on":""}"><label><input type="checkbox" data-cons="${c.id}"${on?" checked":""}${!on&&lleno?" disabled":""}><i class="cons-m" aria-hidden="true">${consMarca(c)}</i><span><b>${esc(c.nom)}</b>${c.d?`<small>${esc(c.d)}</small>`:""}${c.id==="oir"&&!consPuedeOir()?`<small>Este navegador no sabe leer en voz alta</small>`:""}</span></label>`+
+    (on?`<button class="btn cons-mv" data-consmv="-1" data-id="${c.id}" aria-label="Subir ${esc(c.nom)}"${k===0?" disabled":""}>${icono("arriba")}</button><button class="btn cons-mv" data-consmv="1" data-id="${c.id}" aria-label="Bajar ${esc(c.nom)}"${k===l.length-1?" disabled":""}>${icono("abajo")}</button>`:"")+`</li>`;
+  return `<p class="hint">Los botones del aviso que sale al subrayar. Elige hasta ${CONS_MAX}; salen en este orden.${lleno?` Para añadir otro, quita antes uno.`:""}</p>
+    <ul class="cons-l" aria-label="Consultas elegidas">${l.map((id,k)=>fila(CONS_TODAS.find(c=>c.id===id),true,k)).join("")}</ul>
+    ${resto.length?`<ul class="cons-l cons-otras" aria-label="Otras consultas">${resto.map(c=>fila(c,false)).join("")}</ul>`:""}
+    <button class="btn cons-rest" data-consdef="1">Volver a W, RAE y traductor</button>`;
+}
+function consAaEnlaza(h){
+  const caja=h.querySelector("#aa-cons");if(!caja)return;
+  const pinta=foco=>{caja.innerHTML=consAaHTML();const sm=h.querySelector('[data-sec="cons"] summary small');if(sm)sm.textContent=consAaResumen();
+    if(foco){const f=caja.querySelector(foco);if(f&&!f.disabled)f.focus({preventScroll:true})}};
+  caja.addEventListener("change",e=>{const c=e.target.closest("[data-cons]");if(!c)return;let l=consActivas();
+    if(c.checked){if(l.length>=CONS_MAX){c.checked=false;return}l.push(c.dataset.cons)}else l=l.filter(x=>x!==c.dataset.cons);
+    consGuarda(l);pinta(`[data-cons="${c.dataset.cons}"]`)});
+  caja.addEventListener("click",e=>{const b=e.target.closest("[data-consmv],[data-consdef]");if(!b)return;
+    if(b.dataset.consdef){consGuarda(CONS_DEF);pinta();return}
+    const l=consActivas(),i=l.indexOf(b.dataset.id),j=i+(+b.dataset.consmv);if(i<0||j<0||j>=l.length)return;
+    [l[i],l[j]]=[l[j],l[i]];consGuarda(l);pinta(`[data-consmv="${b.dataset.consmv}"][data-id="${b.dataset.id}"]`)});
 }
 async function restaurar(partes){
   for(const p of [...partes].reverse()){await fijarMarcas(p.cap,p.vieja);if(lector&&lector.cap===p.cap)lector.setMarcas(p.vieja)}
