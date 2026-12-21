@@ -21,11 +21,7 @@
 #lt-view{position:absolute;overflow:hidden;touch-action:none}
 /* Desplazamiento continuo (Aa › Al leer): el capítulo se baja con el dedo; mientras se subraya, no se desplaza */
 #lt-view.continuo{overflow-x:hidden;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
-/* 3.22.1: el texto se funde arriba y abajo con dos degradados encima, no con una máscara en la caja que se desplaza
-   (con máscara, Safari del iPad no podía desplazarla por su cuenta y bajaba a tirones) */
-#lt-stage.continuo::before,#lt-stage.continuo::after{content:"";position:absolute;left:0;right:0;height:14px;z-index:1;pointer-events:none}
-#lt-stage.continuo::before{top:var(--vt,0);background:linear-gradient(var(--lbg),transparent)}
-#lt-stage.continuo::after{top:calc(var(--vb,100%) - 14px);background:linear-gradient(transparent,var(--lbg))}
+#lt-view.continuo{-webkit-mask-image:linear-gradient(transparent,#000 14px,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(transparent,#000 14px,#000 calc(100% - 14px),transparent)}
 #lector.marcando #lt-view.continuo{touch-action:none}
 .lt-fincap,.lt-inicap{display:flex;justify-content:center;padding:2.2em 0 3em;font-family:system-ui,-apple-system,sans-serif;font-size:16px;color:var(--lmut)}
 .lt-inicap{padding:.6em 0 1.6em}
@@ -104,6 +100,10 @@
 
 /* ---------- 1.1 ---------- */
 /* subrayados pintados con cajas cuando el navegador no tiene la API de resaltado */
+/* Las capas de los subrayados van detrás del texto (z-index:-1) pero dentro de #lt-cols: necesitan que #lt-cols sea su propio
+   contexto de apilamiento (lo es por su transform). La 3.22.1 le quitó el transform en continuo y los subrayados quedaron
+   pintados detrás del fondo de la página: no se veían. «isolation» lo asegura aunque cambie lo demás (prueba v3221) */
+#lt-cols{isolation:isolate}
 #lt-cols .capa-m{position:absolute;left:0;top:0;width:0;height:0;z-index:-1;pointer-events:none}
 #lt-cols .hm{position:absolute;left:0;top:0;transition:width .09s ease-out}
 /* colores, intensidad y esquinas: los pone lector.js (cssSub) según Aa › Subrayado */
