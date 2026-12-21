@@ -60,6 +60,11 @@ with sync_playwright() as p:
         ok(t, "al poner el dedo en continuo no se miden las palabras")
         pg.wait_for_timeout(400)
         # al mantener el dedo y subrayar, la caja no se desplaza; al soltar, vuelve
+        # la cola de la inercia (fracciones de píxel) no cuenta como «el texto se mueve»
+        pg.evaluate("()=>{const v=document.getElementById('lt-view');lector.movido=0;v.scrollTop+=0.4}"); pg.wait_for_timeout(60)
+        pg.evaluate("()=>{const v=document.getElementById('lt-view');v.scrollTop+=0.4}"); pg.wait_for_timeout(30)
+        ok(pg.evaluate("()=>Date.now()-(lector.movido||0)>1000"), "los movimientos de fracciones de píxel no cuentan como texto en marcha")
+        pg.evaluate("()=>{const v=document.getElementById('lt-view');v.scrollTop+=0;v.scrollTop+=0}")
         pos = pg.evaluate("""()=>{const v=document.getElementById('lt-view');lector.pt=null;const f=lector.fichas()[20];const r=lector.rangoTok(f.i).getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2+9]}""")
         cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": pos[0], "y": pos[1]}]})
         pg.wait_for_timeout(700)

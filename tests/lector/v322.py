@@ -90,7 +90,9 @@ with sync_playwright() as p:
     pg.evaluate("()=>{delete lector.pintar}")
     # 10: un toque mientras el texto se mueve solo lo para
     pg.evaluate("()=>document.getElementById('lector').classList.remove('chrome')")
-    pg.evaluate(f"()=>{{{V}.scrollTop+=50}}"); pg.wait_for_timeout(30); pg.touchscreen.tap(195, 420); pg.wait_for_timeout(300)
+    # (3.22.4: el texto tiene que ir deprisa de verdad: varios saltos seguidos, como la inercia)
+    for _ in range(4): pg.evaluate(f"()=>{{{V}.scrollTop+=25}}"); pg.wait_for_timeout(16)
+    pg.touchscreen.tap(195, 420); pg.wait_for_timeout(300)
     ok(not pg.evaluate("()=>document.getElementById('lector').classList.contains('chrome')"), "un toque para parar el texto no saca las barras")
     pg.wait_for_timeout(300); pg.touchscreen.tap(195, 420); pg.wait_for_timeout(300)
     ok(pg.evaluate("()=>document.getElementById('lector').classList.contains('chrome')"), "con el texto quieto, un toque saca las barras")
