@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["3.22.2",["🎨 La franja de arriba (hora y batería) toma ya de verdad el color del tema de lectura en el iPad y el iPhone con iOS 26, que ya no usa el método de la 3.22.1."]],
   ["3.22.1",["📜 Desplazamiento continuo en el iPad: el texto baja más suave y sin tirones, y responde al primer deslizamiento (la app ya no hace esperar al iPad antes de cada movimiento). También se puede bajar deslizando por los márgenes, no solo sobre el texto.","🎨 La franja de arriba, la de la hora y la batería, toma el color del tema de lectura (sepia, oscuro…) en vez de salir blanca."]],
   ["3.22",["📖 Pasando páginas, la app ya guarda la página que estás leyendo: antes apuntaba la anterior, y al cerrar y volver a abrir el libro, al girar el móvil, al cambiar la letra o al entrar en Subrayar retrocedías una página.","📜 Desplazamiento continuo: si cierras el libro o sales de la app con el texto aún moviéndose, se guarda dónde estás; al principio de cada capítulo, «‹ Capítulo anterior» te lleva al final del anterior; un toque para parar el texto ya no saca las barras; en el ordenador la barra de desplazamiento no tapa el final de los renglones, las teclas seguidas ya no se pisan y ↓, ↑, Inicio y Fin también sirven; y va más ligero con muchos subrayados.","📄 PDF seguido y «Leer como texto»: al cerrar y abrir o al girar vuelves al mismo sitio de la página, no a su principio."]],
   ["3.21.1",["🅰️ En Aa › Personalizar texto, cada botón de tipo de letra se ve ya con su propia letra (New York, Literata, Georgia, Palatino…), y «La del tema» con la del tema elegido, para ver cómo es antes de elegirla. Lo mismo en el «Aa» de cada tema y en «Tus letras».","👆 Los avisos que salen abajo sin botones ya no tapan lo que hay debajo: por ejemplo, «Siguiente» en el repaso se puede tocar aunque esté el aviso."]],
@@ -205,6 +206,10 @@ function colorBarra(){
   else if(lt&&!lt.hidden)c=fondo(document.getElementById("lt-stage"));
   const h=(c&&hexDe(c))||(esOscuro()?"#121214":"#f6f4ef");
   if(m.content!==h)m.content=h;
+  // 3.22.2: Safari 26 (iOS y iPadOS 26) ya no hace caso de «theme-color»: tiñe la franja con el fondo de <html> y <body>.
+  // Mientras se lee, los dos toman el color de la página; fuera del lector vuelven a los de la app (var(--bg) de base.css)
+  const leyendo=!!c,fx=leyendo?h:"";
+  document.documentElement.style.backgroundColor=fx;document.body.style.backgroundColor=fx;
 }
 // se vuelve a mirar al abrir o cerrar un lector, al cambiar de tema y al sacar o esconder las barras del PDF
 new MutationObserver(ms=>{if(colorBarra.r)return;if(!ms.some(x=>x.target.id==="lector"||x.target.id==="visor-pdf"))return;

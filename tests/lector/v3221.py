@@ -28,6 +28,7 @@ with sync_playwright() as p:
         pg.click(".lib-p"); pg.wait_for_selector("#lector:not([hidden])"); pg.wait_for_timeout(900)
         pg.evaluate("()=>{aplicaTema();aplicaPrefLector(true)}"); pg.wait_for_timeout(500)
         ok(pg.evaluate(TC) == "#f7ecd6", "leyendo en «Calma», la franja de arriba es sepia: " + pg.evaluate(TC))
+        ok(hexrgb(pg, "html") == "#f7ecd6" and hexrgb(pg, "body") == "#f7ecd6", "y el fondo de html y body también (Safari 26)")
         pg.evaluate("()=>{PREF.lector.tema='original';PREF.lector.apariencia='oscuro';aplicaTema()}"); pg.wait_for_timeout(200)
         ok(pg.evaluate(TC) == "#000000", "en «Original» oscuro, negra: " + pg.evaluate(TC))
         pg.evaluate("()=>{PREF.lector.tema='calma';PREF.lector.apariencia='auto';aplicaTema()}"); pg.wait_for_timeout(200)
@@ -66,6 +67,7 @@ with sync_playwright() as p:
         ok(st2["izq"] > 0 and abs(st2["ancho"] - st2["W"]) <= 1 and st2["ml"] == "", "pasando páginas, la caja vuelve a ser la del texto")
         pg.evaluate("()=>{location.hash=''}"); pg.wait_for_timeout(800)
         ok(pg.evaluate(TC) == "#f6f4ef", "al cerrar el libro, la franja vuelve a la de la app")
+        ok(hexrgb(pg, "html") in ("#f6f4ef", "#000000") and hexrgb(pg, "body") == "#f6f4ef", "y html y body vuelven al fondo de la app")
         # PDF
         pg.set_input_files("#f-libro", PDF); pg.wait_for_timeout(2500)
         pg.evaluate("()=>irVista('todo')"); pg.wait_for_timeout(300)
