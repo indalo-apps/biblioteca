@@ -103,22 +103,31 @@ class Lector{
     v.addEventListener("pointerup",e=>this.arriba(e));
     v.addEventListener("pointercancel",e=>this.cancela(e));
     // Desplazamiento continuo: el capítulo se lee bajando con el dedo; al moverse se actualiza la página
-    v.addEventListener("scroll",()=>{if(!this.continuo)return;this.pt=null;clearTimeout(this.st);this.st=setTimeout(()=>{if(this.continuo&&this.tok){this.pag=this.pagScroll();this.emitir()}},140)},{passive:true});
+    // 3.22: al pararse no se repintan los subrayados (van dentro del texto y se mueven con él) y se apunta cuándo se movió por última vez
+    v.addEventListener("scroll",()=>{if(!this.continuo)return;this.pt=null;this.movido=Date.now();clearTimeout(this.st);this.st=setTimeout(()=>{this.st=0;if(this.continuo&&this.tok){this.pag=this.pagScroll();this.emitir(true)}},140)},{passive:true});
     // Mientras se subraya con el dedo, la página no se desplaza
     // 3.7.2: solo se frena el desplazamiento si de verdad se está subrayando (hay una palabra de partida)
     v.addEventListener("touchmove",e=>{if(this.continuo&&this.g&&this.g.m!=="off"&&this.g.a!=null&&e.cancelable)e.preventDefault()},{passive:false});
-    this.cols.addEventListener("click",e=>{if(e.detail===0&&e.target.closest(".lt-sigcap"))this.irACap(this.cap+1,"ini")}); // con el teclado
+    this.cols.addEventListener("click",e=>{if(e.detail!==0)return;if(e.target.closest(".lt-sigcap"))this.irACap(this.cap+1,"ini");else if(e.target.closest(".lt-antcap"))this.irACap(this.cap-1,"fin")}); // con el teclado
     ["selectstart","contextmenu","dragstart","gesturestart"].forEach(n=>v.addEventListener(n,e=>e.preventDefault()));
     // Si el sistema llegara a seleccionar algo, se quita al instante (así no hay manijas ni menú)
     document.addEventListener("selectionchange",()=>{if(!this.activo())return;const s=getSelection();if(s&&!s.isCollapsed)s.removeAllRanges()});
   }
   activo(){return !document.getElementById("lector").hidden}
+  // 3.22: en desplazamiento continuo la posición se apunta 140 ms después de pararse; al cerrar o salir de la app se apunta ya
+  alDia(){if(!this.continuo||!this.tok||this.cap<0)return;clearTimeout(this.st);this.st=0;this.pag=this.pagScroll();this.emitir(true)}
 
   setSub(x){this.sub=normSub(x);subColores(this.sub);this.subEl.textContent=cssSub(this.sub);this.pintar()}
   /* Barra de colores a la vista (modo Subrayar): la página se acorta y se vuelve a maquetar sin moverse de donde estás */
   setBarra(on){on=!!on;if(this.barra===on)return;this.barra=on;if(!this.raiz||this.cap<0)return;
-    const off=this.tok?this.offActual():0;this.maqueta();
+    let off=this.tok?this.offActual():0;
+    // 3.22: al salir de Subrayar sin haber pasado de página se vuelve al principio de página de antes (la página corta empieza antes
+    // y, si no, se retrocedía una página al entrar y salir)
+    if(on){this.offBarra={off,cap:this.cap,pag:this.pag}}
+    else{const b=this.offBarra;if(b&&b.cap===this.cap&&b.pag===this.pag)off=b.off;this.offBarra=null}
+    this.maqueta();
     if(this.continuo){this.scrollAOff(off);this.pag=this.pagScroll()}else{this.pag=this.paginaDe(off);this.mover(false)}
+    if(on&&this.offBarra)this.offBarra.pag=this.pag;   // la página corta en la que se queda
     this.pintar();this.emitir()}
   /* ---------- ajustes y medidas ---------- */
   aplicarPref(p,mantener=true){
@@ -183,13 +192,14 @@ class Lector{
     this.cols.querySelectorAll(".capa-m,.capa-b").forEach(c=>{c.innerHTML=""});this.capaK=null;
     this.continuo=!!this.pref.continuo;
     this.view.classList.toggle("continuo",this.continuo);
-    if(this.continuo){c.transition="none";c.width=this.VW+"px";c.height="auto";c.columnWidth="auto";c.columnGap="normal";c.columns="auto"}
+    if(this.continuo){c.transition="none";c.width=this.VW+"px";c.height="auto";c.columnWidth="auto";c.columnGap="normal";c.columns="auto";
+      const cw=this.view.clientWidth;if(cw&&cw<this.VW)c.width=cw+"px"}   // 3.22: clientWidth, sin la barra de desplazamiento
     else{c.columns="";c.transition="none";c.width=this.VW+"px";c.height=this.H+"px";c.columnWidth=this.W+"px";c.columnGap=this.gap+"px";this.view.scrollTop=0}
     c.setProperty("--vh",Math.floor(this.H*0.92)+"px");c.setProperty("--vw",this.W+"px");
     this.cols.style.transform="translateX(0)";this.trans=0;
     this.vl=this.view.getBoundingClientRect().left;
     if(this.continuo){this.ponFinCap();this.npag=Math.max(1,Math.ceil((this.cols.scrollHeight-4)/this.H))}
-    else{const f=this.cols.querySelector(".lt-fincap");if(f)f.remove();const sw=this.cols.scrollWidth;this.npag=Math.max(1,Math.round((sw+this.gap)/this.stride))}
+    else{this.cols.querySelectorAll(".lt-fincap,.lt-inicap").forEach(f=>f.remove());const sw=this.cols.scrollWidth;this.npag=Math.max(1,Math.round((sw+this.gap)/this.stride))}
     this.cc=new Int32Array(this.tok?this.tok.len:0).fill(-2);this.cy=new Float64Array(this.tok?this.tok.len:0).fill(NaN);this.pt=null;
     this.vista=null;
     if(typeof pintaPistas==="function")pintaPistas(this);   // 3.14: pistas de palabras (libros en inglés)
@@ -305,7 +315,10 @@ class Lector{
     if(this.cc[i]!==-2)return this.cc[i];
     const rs=this.rangoTok(i).getClientRects();
     if(!rs.length){this.cc[i]=-1;return -1}
-    return (this.cc[i]=Math.max(0,Math.floor((rs[0].left-this.vl+this.trans*this.stride+1)/this.stride)));
+    // 3.22: respecto al propio bloque de columnas, que se mueve con la animación de pasar página. Antes se medía respecto a la
+    // pantalla y, medido con la animación en marcha (justo al pasar), la palabra caía una columna más allá: la posición se guardaba
+    // una página atrás (se notaba al cerrar y abrir, al entrar en Subrayar, al girar…)
+    return (this.cc[i]=Math.max(0,Math.floor((rs[0].left-this.cols.getBoundingClientRect().left+1)/this.stride)));
   }
   colFw(i){for(let k=i;k<Math.min(this.tok.len,i+60);k++){const c=this.col(k);if(c>=0)return c}return 1e9}
   primeroEn(p){
@@ -322,12 +335,12 @@ class Lector{
   }
   yFw(i){for(let k=i;k<Math.min(this.tok.len,i+60);k++){const v=this.y(k);if(v>=0)return v}return 1e12}
   primeraBajo(px){let lo=0,hi=this.tok.len;while(lo<hi){const m=(lo+hi)>>1;if(this.yFw(m)>=px)hi=m;else lo=m+1}return lo}
-  alFinal(){const v=this.view;return v.scrollTop+v.clientHeight>=v.scrollHeight-4}
+  alFinal(y){const v=this.view;return (y==null?v.scrollTop:y)+v.clientHeight>=v.scrollHeight-4}
   pagScroll(){return this.alFinal()?this.npag-1:Math.max(0,Math.min(this.npag-1,Math.floor((this.view.scrollTop+4)/this.H)))}
   scrollAOff(off){
     if(!this.tok||!this.tok.len){this.view.scrollTop=0;return}
     let lo=0,hi=this.tok.len-1;while(lo<hi){const m=(lo+hi+1)>>1;if(this.tok.s[m]<=off)lo=m;else hi=m-1}
-    const y=this.yFw(lo);this.view.scrollTop=y>=1e12?0:Math.max(0,y-8);
+    const y=this.yFw(lo);this.view.scrollTop=y>=1e12?0:Math.max(0,y-16);   // 3.22: 16 px, por debajo del degradado de arriba
   }
   // Al final del capítulo, un botón para seguir con el siguiente (o el aviso de fin del libro)
   ponFinCap(){
@@ -335,10 +348,14 @@ class Lector{
     if(!f){f=document.createElement("div");f.className="lt-fincap";this.cols.appendChild(f)}
     const ult=!this.libro||this.cap+1>=this.libro.spine.length;
     f.innerHTML=ult?'<span>Fin del libro</span>':'<button type="button" class="btn lt-sigcap">Capítulo siguiente ›</button>';
+    // 3.22: y al principio, para volver con el dedo al final del anterior
+    let a=this.cols.querySelector(".lt-inicap");
+    if(this.cap>0){if(!a){a=document.createElement("div");a.className="lt-inicap";a.innerHTML='<button type="button" class="btn lt-antcap">‹ Capítulo anterior</button>';this.cols.prepend(a)}}
+    else if(a)a.remove();
   }
   offActual(){
     if(!this.tok)return 0;
-    if(this.continuo){const i=this.primeraBajo(this.view.scrollTop-2);return i<this.tok.len?this.tok.s[i]:(this.tok.len?this.tok.s[this.tok.len-1]:0)}
+    if(this.continuo){const i=this.primeraBajo(this.view.scrollTop+4);return i<this.tok.len?this.tok.s[i]:(this.tok.len?this.tok.s[this.tok.len-1]:0)}   // 3.22: +4 (con scrollAOff a 16 px sale la misma palabra)
     const i=this.primeroEn(this.pag);
     return i<this.tok.len&&this.colFw(i)===this.pag?this.tok.s[i]:(this.off||0);
   }
@@ -358,10 +375,12 @@ class Lector{
     c.transition=anima&&!matchMedia("(prefers-reduced-motion: reduce)").matches?"transform .2s ease":"none";
     c.transform="translateX("+(-this.pag*this.stride)+"px)";this.trans=this.pag;
     this.pt=null;this.vl=this.view.getBoundingClientRect().left;
+    // 3.22: lo medido en pantalla mientras se mueve (las cajas de las palabras para el dedo) no vale al acabar
+    clearTimeout(this.movT);if(c.transition!=="none")this.movT=setTimeout(()=>{this.pt=null;this.vl=this.view.getBoundingClientRect().left},230);
   }
   async sig(){
     if(this.continuo){
-      if(!this.alFinal()){this.view.scrollBy({top:Math.round(this.H*0.9),behavior:this.suave()});return true}
+      if(!this.alFinal(this.destino())){this.desplaza(Math.round(this.H*0.9));return true}
       if(this.cap+1>=this.libro.spine.length){if(this.cb.fin)this.cb.fin();return false}
       return this.irACap(this.cap+1,"ini");
     }
@@ -370,9 +389,14 @@ class Lector{
     return this.irACap(this.cap+1,"ini");
   }
   suave(){return matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"}
+  /* 3.22: con varias teclas seguidas (o la tecla mantenida), cada paso cuenta desde donde iba a acabar el anterior: antes,
+     scrollBy partía de donde iba la animación y los pasos se pisaban (cuatro pulsaciones bajaban poco más de una) */
+  destino(){return this.dY!=null&&Date.now()-this.dYt<600?this.dY:this.view.scrollTop}
+  desplaza(d,abs){const v=this.view,max=Math.max(0,v.scrollHeight-v.clientHeight),y=Math.max(0,Math.min(max,abs?d:this.destino()+d));
+    this.dY=y;this.dYt=Date.now();v.scrollTo({top:y,behavior:abs?"auto":this.suave()})}   // Inicio y Fin, de golpe
   async ant(){
     if(this.continuo){
-      if(this.view.scrollTop>2){this.view.scrollBy({top:-Math.round(this.H*0.9),behavior:this.suave()});return true}
+      if(this.destino()>2){this.desplaza(-Math.round(this.H*0.9));return true}
       return this.irACap(this.cap-1,"fin");
     }
     if(this.pag>0){this.pag--;this.mover(true);this.emitir();return true}
@@ -384,8 +408,8 @@ class Lector{
     if(i===this.cap){this.irAOff(EPUB.posicionDeId(this.T,this.raiz,frag));return true}
     return this.irACap(i,{frag});
   }
-  emitir(){
-    const off=this.offActual();this.off=off;this.pintar();
+  emitir(sinPintar){
+    const off=this.offActual();this.off=off;if(!sinPintar)this.pintar();
     if(this.cb.pagina)this.cb.pagina({cap:this.cap,pag:this.pag,npag:this.npag,off});
   }
 
@@ -523,6 +547,8 @@ class Lector{
     this.giros=0;
     const ty=dedoY(e);
     const g=this.g={x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,ty,t0:Date.now(),mov:false,a:null,sel:null,id:e.pointerId,m:this.modo,partes:[],arr:false,vert:false,largo:false,tipo:e.pointerType};
+    // 3.22: si el texto aún se movía (inercia), el toque solo lo para: no saca las barras ni empieza a subrayar
+    if(this.continuo&&this.modo==="off"&&e.pointerType!=="mouse"&&Date.now()-(this.movido||0)<150){g.paro=true;if(e.pointerType!=="mouse")e.preventDefault();return}
     // 3.7: con los tiradores a la vista, un toque fuera de ellos solo los quita
     if(this.asas){this.quitaAsas();g.nada=true}
     if(g.m!=="off"){const h=this.cercano(e.clientX,ty);if(h&&h.d<110){g.a=h.i;if(this.capturaTarde)try{this.view.setPointerCapture(e.pointerId)}catch(_){}}}
@@ -637,6 +663,7 @@ class Lector{
     if(this.g===g)this.g=null;
     try{this.view.releasePointerCapture(e.pointerId)}catch(_){}
     const x=e.clientX,y=e.clientY,dx=x-g.x0,dy=y-g.y0;
+    if(g.paro)return;   // 3.22: el toque que paró el texto
     // Subrayar o borrar con el dedo
     // 3.7: soltar un tirador: el subrayado se queda con su nuevo principio o final
     if(g.asa&&Math.hypot(e.clientX-g.x0,e.clientY-g.y0)<9){   // un toque en un tirador: como tocar el subrayado
@@ -666,6 +693,7 @@ class Lector{
     // toque
     const el=document.elementFromPoint(x,y),a=el&&el.closest&&el.closest("a");
     if(el&&el.closest&&el.closest(".lt-fincap")){if(el.closest(".lt-sigcap"))this.irACap(this.cap+1,"ini");return} // (con el dedo capturado, el clic no llega al botón)
+    if(el&&el.closest&&el.closest(".lt-inicap")){if(el.closest(".lt-antcap"))this.irACap(this.cap-1,"fin");return}
     if(a&&this.cb.enlace){this.cb.enlace(a);return}
     // 2.21: tocar una imagen (en el centro de la página, o en cualquier sitio con desplazamiento continuo) la amplía
     const im=el&&el.closest&&el.closest("#lt-cols img");

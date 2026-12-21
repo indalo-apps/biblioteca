@@ -160,7 +160,8 @@ async function abrirVisorPDF(id){
   try{const p1=await doc.getPage(1),v1=p1.getViewport({scale:1});VP.tam.set(0,{width:v1.width,height:v1.height});VP.tam0=VP.tam.get(0)}catch(e){}
   if(tok!==VP.tok)return false;
   VP.vista=vpCalculaVista();vpMontaVista();
-  await vpIr(p0,{sinGuardar:!m.ultimo&&!sal,primera:true});
+  const anc=!sal&&m.pos&&m.pos.ap!=null&&(VP.vista==="cont"||VP.vista==="texto")?{p:Math.max(0,Math.min(VP.n-1,+m.pos.ap||0)),fr:Math.max(0,Math.min(1,+m.pos.fr||0))}:null;   // 3.22
+  await vpIr(anc?anc.p:p0,{sinGuardar:!m.ultimo&&!sal,primera:true,ancla:anc});
   setTimeout(()=>{if(VP.tok===tok&&VP.modo==="off"&&$("#sheet").hidden)s.classList.remove("chrome")},1800);
   $("#vp-z").focus({preventScroll:true});
   vpCargaToc();vpMideTamanos(tok);
@@ -273,15 +274,18 @@ function vpRepinta(o={}){
   const viejas=[...VP.vistas.values()];VP.vistas=new Map();
   for(const r of viejas)if(!r.c.isConnected){r.c.width=0;r.c.height=0}
   if(!VP.doc)return;
+  const an=o.scroll?null:(VP.anc&&VP.anc.v===VP.vista?VP.anc:vpAncla());   // 3.22: el sitio exacto de antes de cambiar de tamaño
   const antes=VP.vista;VP.vista=vpCalculaVista();
   VP.els.forEach((el,i)=>vpTamEl(i));
   if(antes!==VP.vista)vpMontaVista();
   if(VP.vista==="texto"&&typeof vtAplica==="function")vtAplica();
-  vpIr(VP.pag,{sinGuardar:true,repinta:true,scroll:o.scroll});
+  vpIr(an&&antes===VP.vista?an.p:VP.pag,{sinGuardar:true,repinta:true,scroll:o.scroll,ancla:an&&antes===VP.vista?an:null});
 }
 // páginas que avanza un paso (adelante o atrás)
 function vpPaso(d){
-  if(VP.vista==="cont"||VP.vista==="texto"){const z=$("#vp-z");z.scrollBy({top:d*z.clientHeight*.88,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});return}
+  if(VP.vista==="cont"||VP.vista==="texto"){const z=$("#vp-z"),b=VP.dY!=null&&Date.now()-VP.dYt<600?VP.dY:z.scrollTop;   // 3.22: las teclas seguidas no se pisan
+    VP.dY=Math.max(0,Math.min(z.scrollHeight-z.clientHeight,b+d*z.clientHeight*.88));VP.dYt=Date.now();
+    z.scrollTo({top:VP.dY,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});return}
   const g=vpGrupo(VP.pag);vpIr(d>0?g[g.length-1]+1:vpGrupo(g[0]-1)[0]);
 }
 async function vpIr(i,o={}){
@@ -294,9 +298,12 @@ async function vpIr(i,o={}){
   if(VP.vista==="cont"||VP.vista==="texto"){
     const tx=VP.vista==="texto",el=tx?vtEl(i):vpEl(i),z=$("#vp-z"),pt=parseFloat(getComputedStyle(z).paddingTop)||0;
     VP.ignoraScroll=Date.now();vpTouch();
-    if(o.scroll){z.scrollLeft=o.scroll[0];z.scrollTop=o.scroll[1]}else{z.scrollTop=Math.max(0,el.offsetTop-pt);z.scrollLeft=0}
+    const an=o.ancla&&o.ancla.p>=0&&o.ancla.p<VP.n?o.ancla:null;
+    if(o.scroll){z.scrollLeft=o.scroll[0];z.scrollTop=o.scroll[1]}else{if(!(an&&vpPonAncla(an)))z.scrollTop=Math.max(0,el.offsetTop-pt);z.scrollLeft=0}
     vpEstado();try{await (tx?vtPon(i):vpPon(i))}catch(e){}
-    if(tx&&!o.scroll&&el.isConnected){VP.ignoraScroll=Date.now();z.scrollTop=Math.max(0,el.offsetTop-pt)}
+    if(an&&!o.scroll){try{if(an.p!==i)await (tx?vtPon(an.p):vpPon(an.p))}catch(e){}vpPonAncla(an)}
+    else if(tx&&!o.scroll&&el.isConnected){VP.ignoraScroll=Date.now();z.scrollTop=Math.max(0,el.offsetTop-pt)}
+    VP.anc=vpAncla();
     if(!o.sinGuardar)vpGuardaPos();return;
   }
   if(!o.mantenerScroll){const z=$("#vp-z");z.scrollTop=0;z.scrollLeft=0}
@@ -308,6 +315,7 @@ async function vpIr(i,o={}){
 // en la vista continua, la página de ahora es la que ocupa el centro de la pantalla
 function vpScrollCont(){
   if((VP.vista!=="cont"&&VP.vista!=="texto")||!VP.doc||Date.now()-(VP.ignoraScroll||0)<120)return;
+  if(Date.now()-(VP.rzT||0)>500)VP.anc=vpAncla();   // 3.22
   const z=$("#vp-z"),y=z.scrollTop+z.clientHeight*.35;
   let lo=0,hi=VP.n-1;while(lo<hi){const m=(lo+hi+1)>>1;const el=VP.els.get(m);if(el&&el.offsetTop<=y)lo=m;else hi=m-1}
   if(lo!==VP.pag){const a=VP.pag;vpRitmo(a,lo);VP.pag=lo;if(typeof uvAlPasar==="function")uvAlPasar("p"+lo);VP.act=Date.now();vpEstado();vpGuardaPos()}
@@ -325,9 +333,24 @@ function vpEstado(){
   vpPie();vpBarra();
 }
 let vpGT=0;
+/* 3.22: en la vista continua y en «Leer como texto» se guarda también el sitio exacto: la página que está arriba de la pantalla
+   y cuánto se ha bajado dentro de ella (ap, fr). Antes solo se guardaba la página y se volvía a su principio (al abrir, al girar). */
+function vpAncla(){
+  if((VP.vista!=="cont"&&VP.vista!=="texto")||!VP.doc)return null;
+  const z=$("#vp-z");if(!z)return null;const pt=parseFloat(getComputedStyle(z).paddingTop)||0,y=z.scrollTop+pt;
+  let p=-1;VP.els.forEach((el,i)=>{if(el.isConnected&&el.offsetHeight&&el.offsetTop<=y+1&&i>p)p=i});
+  const el=VP.els.get(p);if(!el)return null;
+  return {p,v:VP.vista,fr:Math.max(0,Math.min(1,+((y-el.offsetTop)/el.offsetHeight).toFixed(4)))};
+}
+function vpPonAncla(a){
+  const tx=VP.vista==="texto",el=tx?vtEl(a.p):vpEl(a.p),z=$("#vp-z");if(!el||!el.isConnected)return false;
+  const pt=parseFloat(getComputedStyle(z).paddingTop)||0;VP.ignoraScroll=Date.now();
+  z.scrollTop=Math.max(0,el.offsetTop+a.fr*el.offsetHeight-pt);return true;
+}
 function vpGuardaPos(ya){clearTimeout(vpGT);const id=VP.id,i=VP.pag,n=VP.n,g=VP.vista==="dos"?vpGrupo(i):[i],ult=g[g.length-1];if(!id||!n)return;
+  const an=vpAncla();
   const f=async()=>{const x=await DB.get("libros",id);if(!x)return;
-    x.pos={cap:0,off:i};x.prog=ult>=n-1?100:Math.min(99,Math.round(100*(ult+1)/n));x.ultimo=Date.now();x.abierto=true;x.nPag=n;
+    x.pos=an?{cap:0,off:i,ap:an.p,fr:an.fr}:{cap:0,off:i};x.prog=ult>=n-1?100:Math.min(99,Math.round(100*(ult+1)/n));x.ultimo=Date.now();x.abierto=true;x.nPag=n;
     if(typeof DISP_ID!=="undefined"){x.posD=DISP_ID;x.posN=DISP}
     const fin=ult>=n-1&&n>1&&!x.terminado;if(fin){x.terminado=Date.now();x.paraLeer=false;x.estT=x.terminado}
     await DB.put("libros",x);if(VP.m&&VP.id===id)Object.assign(VP.m,{pos:x.pos,prog:x.prog,terminado:x.terminado,paraLeer:x.paraLeer});
@@ -638,7 +661,7 @@ function vpEnlaza(s){
     else if(k==="ArrowLeft"||k==="PageUp"||(k===" "&&e.shiftKey)){e.preventDefault();vpPaso(-1)}
     else if(k==="Home"){e.preventDefault();vpIr(0,{salto:true})}else if(k==="End"){e.preventDefault();vpIr(VP.n-1,{salto:true})}
     else if(k==="Escape"){location.hash=""}},true);   // 3.2: en captura, antes de que Escape cierre una hoja (si no, cerraba también el PDF)
-  let rz=0;addEventListener("resize",()=>{if(s.hidden)return;clearTimeout(rz);rz=setTimeout(vpRepinta,200)});
+  let rz=0;addEventListener("resize",()=>{if(s.hidden)return;VP.rzT=Date.now();clearTimeout(rz);rz=setTimeout(vpRepinta,200)});
 }
 // 3.3: el punto de un toque en px de la página entera (con los márgenes recortados, lo que queda fuera cuenta también)
 function vpRec(){const q=VP.rec;return q&&vpPref().recorte!==false&&VP.vista!=="texto"?q:{x0:0,y0:0,x1:1,y1:1}}
