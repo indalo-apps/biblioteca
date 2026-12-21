@@ -112,20 +112,43 @@ class Lector{
        la caja del texto no responde: «se queda bloqueado» unos segundos, y cada nuevo intento alarga el rebote (visto en el
        Registro de parones del iPad de Carlos; fallos 185614, 228907 y 222654 de WebKit). Se decide en el primer movimiento del dedo */
     v.addEventListener("touchmove",e=>{
+      const d=this.dz;if(d){d.nm++;if(!e.cancelable)d.nc++}
       if(!this.continuo||!e.cancelable)return;
-      if(this.g&&this.g.m!=="off"&&this.g.a!=null){e.preventDefault();if(this.dz)this.dz.sub=true;return}
-      const d=this.dz;if(!d||e.touches.length!==1)return;
+      if(this.g&&this.g.m!=="off"&&this.g.a!=null){e.preventDefault();if(d)d.sub=true;return}
+      if(!d||e.touches.length!==1)return;
       if(d.tope==null){const dy=e.touches[0].clientY-d.y;if(!dy)return;d.tope=dy>0?d.top<=1:d.top>=d.max-1}
       if(d.tope)e.preventDefault();
     },{passive:false});
-    // 3.22.6: se apunta en el Registro de parones (Ajustes › Mantenimiento) cada deslizamiento que no mueve el texto pudiendo moverlo.
-    // Solo mira (escuchas pasivas): no cambia nada de cómo responde el dedo
-    v.addEventListener("touchstart",e=>{this.dz=this.continuo&&e.touches.length===1?{y:e.touches[0].clientY,top:v.scrollTop,max:v.scrollHeight-v.clientHeight,t:performance.now(),sub:this.modo!=="off"}:null},{passive:true});
+    /* 3.22.6: se apunta en el Registro de parones (Ajustes › Mantenimiento) cada deslizamiento que no mueve el texto pudiendo moverlo.
+       Solo mira (escuchas pasivas): no cambia nada de cómo responde el dedo.
+       3.22.8: con más datos para saber quién se queda el gesto: si Safari llegó a empezar un desplazamiento («pan», por el
+       pointercancel), qué otra cosa se movió mientras tanto (la página, otra caja), dónde está la página, sobre qué elemento
+       cayó el dedo y cuánto hace de la última carga de capítulo. Después de un fallo se apunta también el primer deslizamiento
+       que sí responde, para comparar */
+    const vv=window.visualViewport,nom=t=>t===document||t===document.documentElement||t===document.body?"página":t.id?"#"+t.id:(String(t.className||"").split(" ")[0]?"."+String(t.className).split(" ")[0]:(t.tagName||"?").toLowerCase());
+    const otro=n=>{this.scO={t:performance.now(),n};const d=this.dz;if(d&&!d.otros.includes(n))d.otros.push(n)};
+    document.addEventListener("scroll",e=>{if(e.target!==v&&this.continuo&&this.activo())otro(nom(e.target))},{capture:true,passive:true});
+    if(vv)vv.addEventListener("scroll",()=>{if(this.continuo&&this.activo())otro("vista")},{passive:true});
+    v.addEventListener("pointercancel",()=>{if(this.dz)this.dz.pc=1},{passive:true});
+    v.addEventListener("pointerup",()=>{if(this.dz)this.dz.pu=1},{passive:true});
+    v.addEventListener("touchstart",e=>{const t=e.touches[0];
+      this.dz=this.continuo&&e.touches.length===1?{y:t.clientY,top:v.scrollTop,max:v.scrollHeight-v.clientHeight,t:performance.now(),sub:this.modo!=="off",
+        nm:0,nc:0,pc:0,pu:0,otros:[],wy:Math.round(window.scrollY),sobre:nom(e.target),lapiz:t.touchType==="stylus"}:null},{passive:true});
     v.addEventListener("touchcancel",()=>{this.dz=null},{passive:true});
-    v.addEventListener("touchend",e=>{const d=this.dz;this.dz=null;if(!d||d.sub||!this.continuo||e.touches.length||!e.changedTouches.length)return;
+    v.addEventListener("touchend",e=>{const d=this.dz;this.dz=null;if(!d||d.sub||!this.continuo||e.touches.length||!e.changedTouches.length||typeof diagGuarda!=="function")return;
       const dy=e.changedTouches[0].clientY-d.y,mov=v.scrollTop-d.top,podia=dy<0?d.top<d.max-3:d.top>3;
-      if(Math.abs(dy)>60&&podia&&Math.abs(mov)<3&&typeof diagGuarda==="function")diagGuarda({t:Date.now(),tipo:"dedo",ms:Math.round(performance.now()-d.t),en:"lector",
-        que:`dedo ${Math.round(dy)} px, texto ${Math.round(mov)} px · posición ${Math.round(d.top)} de ${Math.round(d.max)}${d.top<2?" (principio)":d.top>d.max-2?" (final)":""}${this.cargando?" · cargando capítulo":""}`})},{passive:true});
+      if(Math.abs(dy)<=60||!podia)return;
+      const falla=Math.abs(mov)<3;
+      if(!falla&&!this.dzFallo)return;   // los que responden solo se apuntan una vez, justo después de un fallo
+      this.dzFallo=falla;
+      const ahora=performance.now(),seg=x=>x?((ahora-x)/1000).toFixed(1).replace(".",",")+" s":"nunca",doc=document.documentElement;
+      let ta="";try{ta=getComputedStyle(v).touchAction+"/"+getComputedStyle(v).overflowY}catch(_){}
+      const app=(navigator.standalone===true)||matchMedia("(display-mode: standalone)").matches;
+      diagGuarda({t:Date.now(),tipo:falla?"dedo":"dedo-ok",ms:Math.round(ahora-d.t),en:"lector",
+        que:`dedo ${Math.round(dy)} px, texto ${Math.round(mov)} px · posición ${Math.round(d.top)} de ${Math.round(d.max)}${d.top<2?" (principio)":d.top>d.max-2?" (final)":""}${this.cargando?" · cargando capítulo":""}`+
+          ` · ${d.pc?"pan":"sin pan"}${d.pu?"+up":""} · movs ${d.nm}${d.nc?" ("+d.nc+" no anulables)":""}${d.lapiz?" · lápiz":""} · sobre ${d.sobre}`+
+          ` · página ${Math.round(window.scrollY)}${d.wy!==Math.round(window.scrollY)?" (antes "+d.wy+")":""} de ${doc.scrollHeight-window.innerHeight}${vv?" · vista "+Math.round(vv.offsetTop)+"/"+Math.round(vv.pageTop)+" "+Math.round(vv.height)+"de"+window.innerHeight:""}`+
+          ` · se movió: ${d.otros.join(", ")||"nada"}${this.scO&&!d.otros.length?" (antes: "+this.scO.n+" hace "+seg(this.scO.t)+")":""} · capítulo cargado hace ${seg(this.tCap)} · ${app?"app":"Safari"} · ${ta} · ${document.getElementById("lector").className||"-"}`})},{passive:true});
     this.cols.addEventListener("click",e=>{if(e.detail!==0)return;if(e.target.closest(".lt-sigcap"))this.irACap(this.cap+1,"ini");else if(e.target.closest(".lt-antcap"))this.irACap(this.cap-1,"fin")}); // con el teclado
     ["selectstart","contextmenu","dragstart","gesturestart"].forEach(n=>v.addEventListener(n,e=>e.preventDefault()));
     // Si el sistema llegara a seleccionar algo, se quita al instante (así no hay manijas ni menú)
@@ -255,7 +278,7 @@ class Lector{
       }
       this.setMarcas(this.cb.marcasDe?this.cb.marcasDe(i):[]);
       this.emitir();
-    }finally{this.cargando=false}
+    }finally{this.cargando=false;this.tCap=performance.now()}
     return true;
   }
   tokenizar(){

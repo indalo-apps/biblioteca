@@ -54,7 +54,7 @@ function diagTexto(){
   const l=store.get("bib.diag",[]),f=t=>new Date(t).toLocaleString("es-ES",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",second:"2-digit"});
   const cab=`Biblioteca ${typeof VERSION!=="undefined"?VERSION:""} · ${navigator.userAgent}`;
   if(!l.length)return cab+"\nSin parones apuntados.";
-  return cab+"\n"+l.map(x=>`${f(x.t)} · ${x.tipo==="paron"?"parón":x.tipo==="dedo"?"deslizar sin respuesta":"lento"} de ${(x.ms/1000).toFixed(1).replace(".",",")} s · ${x.en} · ${x.que}`).join("\n");
+  return cab+"\n"+l.map(x=>`${f(x.t)} · ${x.tipo==="paron"?"parón":x.tipo==="dedo"?"deslizar sin respuesta":x.tipo==="dedo-ok"?"deslizar con respuesta":"lento"} de ${(x.ms/1000).toFixed(1).replace(".",",")} s · ${x.en} · ${x.que}`).join("\n");
 }
 function diagAjustesHTML(){
   const n=store.get("bib.diag",[]).length;
