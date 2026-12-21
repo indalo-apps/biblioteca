@@ -56,15 +56,34 @@ with sync_playwright() as p:
             px = im.load(); am = sum(1 for x in range(im.size[0]) for y in range(im.size[1]) if px[x, y][0] > 225 and px[x, y][1] > 180 and px[x, y][2] < 175)
             ok(am > 0.2 * im.size[0] * im.size[1], f"{modo}: el subrayado se ve en la pantalla ({am} píxeles de color de {im.size[0] * im.size[1]})")
             pg.touchscreen.tap(5, vp["height"] - 5); pg.wait_for_timeout(200)
-        # 3.22.6: en continuo el texto no se queda en el borde exacto, y un deslizamiento sin respuesta se apunta
+        # 3.22.7: el gesto que empuja contra el borde en el que ya está el texto se anula; el que se aleja, no
         pg.evaluate("()=>{PREF.lector.continuo=true;aplicaPrefLector(true)}"); pg.wait_for_timeout(500)
-        pg.evaluate("()=>{document.getElementById('lt-view').scrollTop=0}"); pg.wait_for_timeout(500)
-        ok(pg.evaluate("()=>document.getElementById('lt-view').scrollTop") == 1, "al pararse en el principio, queda a 1 px del borde")
-        pg.evaluate("()=>{const v=document.getElementById('lt-view');v.scrollTop=v.scrollHeight}"); pg.wait_for_timeout(500)
-        fin = pg.evaluate("()=>{const v=document.getElementById('lt-view');return [v.scrollTop,v.scrollHeight-v.clientHeight,lector.alFinal()]}")
-        ok(abs(fin[0] - (fin[1] - 1)) < 0.6 and fin[2], f"al pararse en el final, queda a 1 px del borde y sigue contando como final ({fin})")
+        ok(pg.evaluate("()=>getComputedStyle(document.getElementById('lt-view')).overscrollBehaviorY") == "none", "la caja del texto no rebota en los bordes")
+        pg.evaluate("()=>{window._tm=[];document.addEventListener('touchmove',e=>{window._tm.push(e.defaultPrevented)},{passive:true})}")
+        cx, cy = vp["width"] / 2, vp["height"] / 2
+        def gesto(dy, pasos=5):
+            pg.evaluate("()=>{window._tm=[]}")
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": cx, "y": cy}]}); pg.wait_for_timeout(40)
+            for k in range(1, pasos + 1):
+                cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": cx, "y": cy + dy * k / pasos}]}); pg.wait_for_timeout(20)
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); pg.wait_for_timeout(600)
+            return pg.evaluate("()=>window._tm")
+        TOP = "()=>document.getElementById('lt-view').scrollTop"
         pg.evaluate("()=>lector.irACap(3,'ini')"); pg.wait_for_timeout(700)
-        ok(pg.evaluate("()=>document.getElementById('lt-view').scrollTop") == 1, "al abrir un capítulo por el principio, también")
+        tm = gesto(+200)
+        ok(len(tm) > 0 and all(tm) and pg.evaluate(TOP) == 0, f"en el principio, tirar hacia abajo se anula ({tm})")
+        tm = gesto(-200)
+        ok(tm and not tm[0] and pg.evaluate(TOP) > 50, f"en el principio, deslizar para bajar funciona ({pg.evaluate(TOP)})")
+        pg.evaluate("()=>{const v=document.getElementById('lt-view');v.scrollTop=v.scrollHeight}"); pg.wait_for_timeout(500)
+        fin = pg.evaluate(TOP)
+        tm = gesto(-200)
+        ok(len(tm) > 0 and all(tm) and abs(pg.evaluate(TOP) - fin) < 1, f"en el final, tirar hacia arriba se anula ({tm})")
+        tm = gesto(+200)
+        ok(tm and not tm[0] and pg.evaluate(TOP) < fin - 50, f"en el final, deslizar para subir funciona ({fin} → {pg.evaluate(TOP)})")
+        pg.evaluate("()=>{document.getElementById('lt-view').scrollTop=3000}"); pg.wait_for_timeout(400)
+        tm = gesto(+200); tm2 = gesto(-200)
+        ok(tm and tm2 and not any(tm) and not any(tm2), "en medio del capítulo no se anula ningún gesto")
+        pg.evaluate("()=>lector.irACap(3,'ini')"); pg.wait_for_timeout(700)
         pg.evaluate("()=>{store.set('bib.diag',[]);document.getElementById('lt-view').style.overflowY='hidden'}")
         cx, cy = vp["width"] / 2, vp["height"] / 2
         cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": cx, "y": cy + 150}]}); pg.wait_for_timeout(40)

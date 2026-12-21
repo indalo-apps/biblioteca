@@ -104,10 +104,20 @@ class Lector{
     v.addEventListener("pointercancel",e=>this.cancela(e));
     // Desplazamiento continuo: el capítulo se lee bajando con el dedo; al moverse se actualiza la página
     // 3.22: al pararse no se repintan los subrayados (van dentro del texto y se mueven con él)
-    v.addEventListener("scroll",()=>{if(!this.continuo)return;this.pt=null;clearTimeout(this.st);this.st=setTimeout(()=>{this.st=0;if(this.continuo&&this.tok){this.pag=this.pagScroll();this.emitir(true);this.alejaBorde()}},140)},{passive:true});
+    v.addEventListener("scroll",()=>{if(!this.continuo)return;this.pt=null;clearTimeout(this.st);this.st=setTimeout(()=>{this.st=0;if(this.continuo&&this.tok){this.pag=this.pagScroll();this.emitir(true)}},140)},{passive:true});
     // Mientras se subraya con el dedo, la página no se desplaza
     // 3.7.2: solo se frena el desplazamiento si de verdad se está subrayando (hay una palabra de partida)
-    v.addEventListener("touchmove",e=>{if(this.continuo&&this.g&&this.g.m!=="off"&&this.g.a!=null&&e.cancelable){e.preventDefault();if(this.dz)this.dz.sub=true}},{passive:false});
+    /* 3.22.7: además, un gesto que empuja el texto contra el borde en el que ya está (tirar hacia abajo en el principio del capítulo,
+       o hacia arriba en el final) se anula entero. En el iPad ese gesto se lo queda la página, que rebota, y mientras rebota
+       la caja del texto no responde: «se queda bloqueado» unos segundos, y cada nuevo intento alarga el rebote (visto en el
+       Registro de parones del iPad de Carlos; fallos 185614, 228907 y 222654 de WebKit). Se decide en el primer movimiento del dedo */
+    v.addEventListener("touchmove",e=>{
+      if(!this.continuo||!e.cancelable)return;
+      if(this.g&&this.g.m!=="off"&&this.g.a!=null){e.preventDefault();if(this.dz)this.dz.sub=true;return}
+      const d=this.dz;if(!d||e.touches.length!==1)return;
+      if(d.tope==null){const dy=e.touches[0].clientY-d.y;if(!dy)return;d.tope=dy>0?d.top<=1:d.top>=d.max-1}
+      if(d.tope)e.preventDefault();
+    },{passive:false});
     // 3.22.6: se apunta en el Registro de parones (Ajustes › Mantenimiento) cada deslizamiento que no mueve el texto pudiendo moverlo.
     // Solo mira (escuchas pasivas): no cambia nada de cómo responde el dedo
     v.addEventListener("touchstart",e=>{this.dz=this.continuo&&e.touches.length===1?{y:e.touches[0].clientY,top:v.scrollTop,max:v.scrollHeight-v.clientHeight,t:performance.now(),sub:this.modo!=="off"}:null},{passive:true});
@@ -122,11 +132,6 @@ class Lector{
     document.addEventListener("selectionchange",()=>{if(!this.activo())return;const s=getSelection();if(s&&!s.isCollapsed)s.removeAllRanges()});
   }
   activo(){return !document.getElementById("lector").hidden}
-  /* 3.22.6: en continuo el texto no se queda parado justo en el principio ni en el final del capítulo, sino a 1 px. En el iPad,
-     si la caja está en el mismo borde y se tira más allá, el gesto se lo queda la página entera y durante unos segundos la caja
-     no responde (no vuelve a bajar). Con 1 px de margen el gesto siempre es de la caja. No se toca con el dedo puesto */
-  alejaBorde(){if(!this.continuo||this.g)return;const v=this.view,max=v.scrollHeight-v.clientHeight;if(max<4)return;
-    if(v.scrollTop<1)v.scrollTop=1;else if(v.scrollTop>max-1)v.scrollTop=max-1}
   // 3.22: en desplazamiento continuo la posición se apunta 140 ms después de pararse; al cerrar o salir de la app se apunta ya
   alDia(){if(!this.continuo||!this.tok||this.cap<0)return;clearTimeout(this.st);this.st=0;this.pag=this.pagScroll();this.emitir(true)}
 
@@ -243,7 +248,6 @@ class Lector{
         else if(dest&&dest.frag!=null)off=EPUB.posicionDeId(this.T,raiz,dest.frag);
         else if(dest&&dest.off!=null)off=dest.off;
         if(off!=null)this.scrollAOff(off);else if(dest!=="fin")this.view.scrollTop=0;
-        this.alejaBorde();
         this.pag=this.pagScroll();
       }else{
       this.pag=Math.max(0,Math.min(this.npag-1,p));
