@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["3.22.8",["📜 Desplazamiento continuo en el iPad: mientras lees, la página de detrás queda fija del todo, para que no pueda quedarse con el gesto del dedo y dejar el texto sin responder.","🔎 El «Registro de parones» apunta más datos de cada deslizamiento que no mueve el texto."]],
   ["3.22.7",["📜 Desplazamiento continuo en el iPad: el texto ya no se queda bloqueado en el principio ni en el final del capítulo. Tirar del texto contra el borde hacía rebotar la página entera y, mientras rebotaba, el texto no respondía. Ahora ese gesto no hace nada y el texto no rebota en los bordes."]],
   ["3.22.6",["📜 Desplazamiento continuo en el iPad: al subir hasta el principio del capítulo, el texto ya no debería quedarse unos segundos sin bajar (lo mismo al llegar al final).","🔎 Si deslizas y el texto no se mueve, queda apuntado en Ajustes › Mantenimiento › «Registro de parones», para poder encontrar la causa."]],
   ["3.22.5",["🖍 Desplazamiento continuo: los subrayados vuelven a verse. Desde la 3.22.1 se guardaban, pero quedaban pintados detrás del fondo de la página y parecía que no se subrayaba. El dedo vuelve a funcionar exactamente como en la 3.21; se quedan la franja de arriba con el color del tema y el arreglo de la página guardada."]],
