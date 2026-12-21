@@ -105,18 +105,19 @@ class Lector{
     // Desplazamiento continuo: el capítulo se lee bajando con el dedo; al moverse se actualiza la página
     // 3.22: al pararse no se repintan los subrayados (van dentro del texto y se mueven con él) y se apunta cuándo se movió por última vez
     v.addEventListener("scroll",()=>{if(!this.continuo)return;this.pt=null;this.movido=Date.now();clearTimeout(this.st);this.st=setTimeout(()=>{this.st=0;if(this.continuo&&this.tok){this.pag=this.pagScroll();this.emitir(true)}},140)},{passive:true});
-    // Mientras se subraya con el dedo, la página no se desplaza.
-    // 3.22.1: ya no con un «touchmove» que cancela (obligaba al iPad a esperar a la app antes de empezar cada desplazamiento:
-    // tirones y deslizamientos que no movían nada), sino quitando el desplazamiento solo mientras se subraya (bloquea/suelta)
+    // Mientras se subraya con el dedo, la página no se desplaza
+    // 3.7.2: solo se frena el desplazamiento si de verdad se está subrayando (hay una palabra de partida)
+    // 3.22.3: vuelve (la 3.22.1 lo quitó): sin él, Safari del iPad no deja a la app frenar sus gestos y sale la lupa de seleccionar
+    v.addEventListener("touchmove",e=>{if(this.continuo&&this.g&&this.g.m!=="off"&&this.g.a!=null&&e.cancelable)e.preventDefault()},{passive:false});
     this.cols.addEventListener("click",e=>{if(e.detail!==0)return;if(e.target.closest(".lt-sigcap"))this.irACap(this.cap+1,"ini");else if(e.target.closest(".lt-antcap"))this.irACap(this.cap-1,"fin")}); // con el teclado
     ["selectstart","contextmenu","dragstart","gesturestart"].forEach(n=>v.addEventListener(n,e=>e.preventDefault()));
     // Si el sistema llegara a seleccionar algo, se quita al instante (así no hay manijas ni menú)
     document.addEventListener("selectionchange",()=>{if(!this.activo())return;const s=getSelection();if(s&&!s.isCollapsed)s.removeAllRanges()});
   }
   activo(){return !document.getElementById("lector").hidden}
-  // 3.22.1: en continuo, mientras se subraya con el dedo o el Pencil la caja no se desplaza (el ratón no la desplaza al arrastrar)
-  bloquea(g){if(this.continuo&&g&&g.tipo!=="mouse"&&!this.bloq){this.bloq=true;this.view.style.overflowY="hidden"}}
-  suelta(){if(this.bloq){this.bloq=false;this.view.style.overflowY=""}}
+  // (3.22.1 bloqueaba el desplazamiento con overflow mientras se subrayaba; la 3.22.3 vuelve al «touchmove» de antes)
+  bloquea(){}
+  suelta(){if(this.view.style.overflowY)this.view.style.overflowY=""}
   // 3.22: en desplazamiento continuo la posición se apunta 140 ms después de pararse; al cerrar o salir de la app se apunta ya
   alDia(){if(!this.continuo||!this.tok||this.cap<0)return;clearTimeout(this.st);this.st=0;this.pag=this.pagScroll();this.emitir(true)}
 
@@ -565,6 +566,26 @@ class Lector{
       // Apple Pencil (2.14): arrastrar subraya (o borra) al momento, sin mantener ni entrar en el modo; un toque sigue siendo un toque
       const h=this.dentro(e.clientX,e.clientY,22),el=document.elementFromPoint(e.clientX,e.clientY);
       if(h&&!(el&&el.closest&&el.closest("a"))){g.m=this.sub.lapiz==="borrar"?"borrar":"sub";g.a=h.i;g.lapiz=true;this.bloquea(g)}
+    }
+    else if(this.continuo&&e.pointerType==="touch"){
+      // 3.22.3: en continuo, al poner el dedo no se mide nada. Medir las palabras de la pantalla (cientos en el iPad) hacía
+      // esperar a Safari antes de empezar a desplazar: tirones y deslizamientos que no movían. Se mide solo si el dedo
+      // sigue quieto al cabo de un momento (es decir, si puede ser para subrayar)
+      const el=document.elementFromPoint(e.clientX,e.clientY);
+      const ms=SUB_VEL[this.sub.vel].largo;
+      if(!(el&&el.closest&&el.closest("a"))){
+        let h=null;
+        g.et=setTimeout(()=>{if(this.g!==g||g.mov||this.cargando)return;h=this.dentro(g.x,dedoY({clientY:g.y,pointerType:"touch"}),22);
+          if(!h){clearTimeout(g.lt);return}
+          try{ESPERA.muestra([...this.rangoTok(h.i).getClientRects()],this.color,ms-140)}catch(_){}},140);
+        g.lt=setTimeout(()=>{
+          ESPERA.quita();
+          if(this.g!==g||g.mov||this.cargando||!h)return;
+          try{this.view.setPointerCapture(g.id)}catch(_){}
+          g.m="sub";g.largo=true;g.a=h.i;g.mov=true;this.actualizaSel();
+          vibra();
+          if(this.cb.largo)this.cb.largo();
+        },ms)}
     }
     else{
       const h=this.dentro(e.clientX,ty,22);
