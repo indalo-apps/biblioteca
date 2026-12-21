@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory() as d:
         b = p.chromium.launch(); pg = b.new_page(viewport={"width": 390, "height": 844})
         pg.on("pageerror", lambda e: ok(False, "error de página: " + str(e)))
         pg.goto(URL); pg.wait_for_timeout(800)
-        ok(pg.evaluate("()=>VERSION") == "3.21.1", "versión 3.21.1")
+        v = pg.evaluate("()=>VERSION"); ok(tuple(int(x) for x in v.split(".")) >= (3, 21, 1), f"versión 3.21.1 o posterior ({v})")
         pg.set_input_files("#f-libro", [r]); pg.wait_for_function("()=>DB.todos('libros').then(l=>l.length===1)", timeout=20000); pg.wait_for_timeout(300)
         pg.evaluate("()=>location.hash='#leer/'+LIBROS[0].id"); pg.wait_for_function("()=>lector&&lector.tok&&!document.querySelector('#lector').hidden", timeout=15000); pg.wait_for_timeout(300)
         pg.evaluate("()=>{AA_ABRE.texto=true;abrirTexto()}"); pg.wait_for_timeout(300)
