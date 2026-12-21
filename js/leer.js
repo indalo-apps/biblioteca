@@ -30,7 +30,8 @@ function duracion(chars){
   let h=Math.floor(m/60),r=Math.round((m%60)/5)*5;if(r===60){h++;r=0}return r?`${h} h ${r} min`:`${h} h`;
 }
 let guardaT=null;
-function guardarPos(ya){clearTimeout(guardaT);const f=()=>{if(L)DB.put("libros",L).catch(()=>{})};if(ya)f();else guardaT=setTimeout(f,700)}
+function guardarPos(ya){if(ya&&L&&lector&&lector.continuo&&!$("#lector").hidden)lector.alDia();   // 3.22: con el texto aún moviéndose, la posición de ahora
+  clearTimeout(guardaT);const f=()=>{if(L)DB.put("libros",L).catch(()=>{})};if(ya)f();else guardaT=setTimeout(f,700)}
 const pctDe=(cap,off)=>Math.min(100,Math.round(100*((L.cum[cap]||0)+off)/Math.max(1,L.total)));
 const PROG={mov:false};
 /* Número de página aproximado de todo el libro (como en Libros): caracteres por página medidos en un capítulo largo con la letra y el tamaño de ahora */
@@ -237,7 +238,7 @@ async function abrirLector(id){
   if(BUSCA_EN&&BUSCA_EN.libro===id){BUSQ={q:BUSCA_EN.q,res:[]};BUSCA_EN=null;abrirBuscar()}
   if(typeof ultimaVezEPUB==="function"&&!ini.aviso&&!saltoAqui&&!buscaAqui)ultimaVezEPUB(L,antesUlt);
   if(typeof extrasAbrir==="function"){extrasAbrir();if(ini.aviso)muestraOtro(ini.aviso)}
-  if(!store.get("bib.visto-ayuda",0)){store.set("bib.visto-ayuda",1);toast("Toca el centro de la página para ver las opciones. Desliza o toca los lados para pasar página. Para subrayar, mantén el dedo sobre una palabra y arrastra.");$("#toast").classList.add("arriba");toast.dura(8000)}   // 3.10: arriba, sin tapar la barra
+  if(!store.get("bib.visto-ayuda",0)){store.set("bib.visto-ayuda",1);toast(PREF.lector.continuo?"Toca la página para ver las opciones. Desliza hacia arriba para seguir leyendo. Para subrayar, mantén el dedo sobre una palabra y arrastra.":"Toca el centro de la página para ver las opciones. Desliza o toca los lados para pasar página. Para subrayar, mantén el dedo sobre una palabra y arrastra.");$("#toast").classList.add("arriba");toast.dura(8000)}   // 3.10: arriba, sin tapar la barra
   $("#lector").focus&&$("#lector").setAttribute("tabindex","-1");
   return true;
 }
@@ -618,6 +619,9 @@ document.addEventListener("keydown",e=>{
   if($("#lector").hidden||!$("#sheet").hidden||!lector)return;
   if(e.key==="ArrowRight"||e.key==="PageDown"||(e.key===" "&&!e.shiftKey)){e.preventDefault();lector.sig()}
   else if(e.key==="ArrowLeft"||e.key==="PageUp"||(e.key===" "&&e.shiftKey)){e.preventDefault();lector.ant()}
+  // 3.22: en desplazamiento continuo, ↓ y ↑ bajan o suben unos renglones, e Inicio y Fin van al principio y al final del capítulo
+  else if(lector.continuo&&(e.key==="ArrowDown"||e.key==="ArrowUp")){e.preventDefault();const r=parseFloat($("#lector").style.getPropertyValue("--lrh"))||32;lector.desplaza((e.key==="ArrowDown"?1:-1)*Math.round(r*3))}
+  else if(lector.continuo&&(e.key==="Home"||e.key==="End")){e.preventDefault();lector.desplaza(e.key==="Home"?0:1e9,true)}
 });
 let rsz=null;
 function alRedimensionar(){clearTimeout(rsz);rsz=setTimeout(()=>{if(lector&&!$("#lector").hidden&&lector.raiz){fijaLector();lector.aplicarPref({},true)}const p=document.querySelector(".sheet.pop");if(p)cerrarHoja(true)},180)}
