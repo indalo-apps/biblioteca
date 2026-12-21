@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["3.22.1",["📜 Desplazamiento continuo en el iPad: el texto baja más suave y sin tirones, y responde al primer deslizamiento (la app ya no hace esperar al iPad antes de cada movimiento). También se puede bajar deslizando por los márgenes, no solo sobre el texto.","🎨 La franja de arriba, la de la hora y la batería, toma el color del tema de lectura (sepia, oscuro…) en vez de salir blanca."]],
   ["3.22",["📖 Pasando páginas, la app ya guarda la página que estás leyendo: antes apuntaba la anterior, y al cerrar y volver a abrir el libro, al girar el móvil, al cambiar la letra o al entrar en Subrayar retrocedías una página.","📜 Desplazamiento continuo: si cierras el libro o sales de la app con el texto aún moviéndose, se guarda dónde estás; al principio de cada capítulo, «‹ Capítulo anterior» te lleva al final del anterior; un toque para parar el texto ya no saca las barras; en el ordenador la barra de desplazamiento no tapa el final de los renglones, las teclas seguidas ya no se pisan y ↓, ↑, Inicio y Fin también sirven; y va más ligero con muchos subrayados.","📄 PDF seguido y «Leer como texto»: al cerrar y abrir o al girar vuelves al mismo sitio de la página, no a su principio."]],
   ["3.21.1",["🅰️ En Aa › Personalizar texto, cada botón de tipo de letra se ve ya con su propia letra (New York, Literata, Georgia, Palatino…), y «La del tema» con la del tema elegido, para ver cómo es antes de elegirla. Lo mismo en el «Aa» de cada tema y en «Tus letras».","👆 Los avisos que salen abajo sin botones ya no tapan lo que hay debajo: por ejemplo, «Siguiente» en el repaso se puede tocar aunque esté el aviso."]],
   ["3.21",["🔎 Lo que consultas desde un subrayado (Buscar en Google, Imágenes, Mapa, los diccionarios o el traductor) se queda guardado con él, como Wikipedia. Al tocar el subrayado lo ves en «Consultado», con la fecha, y lo vuelves a abrir con un toque; en Subrayados y en Notas sale una señal con lo consultado.","La hoja del subrayado tiene ahora siempre «Buscar en Google»."]],
@@ -185,10 +186,30 @@ function aplicaTema(){
   document.documentElement.dataset.fs=PREF.fsApp;
   document.querySelectorAll('meta[name="theme-color"]').forEach(m=>m.removeAttribute("media"));
   const tcs=[...document.querySelectorAll('meta[name="theme-color"]')];tcs.forEach((m,i)=>{if(i>0)m.remove()});
-  if(tcs[0])tcs[0].content=esOscuro()?"#121214":"#f6f4ef";
   const lt=$("#lector");lt.dataset.lt=temaDe(PREF.lector.tema).id;lt.dataset.ld=lectorOscuro()?"oscuro":"claro";
+  colorBarra();
 }
 mqOscuro.addEventListener("change",aplicaTema);
+/* 3.22.1: la franja de arriba del iPhone y el iPad (hora y batería) toma el color de lo que hay debajo: el de la página del
+   tema de lectura (blanco, sepia, oscuro…) al leer un EPUB, el del visor al leer un PDF y el de la app en lo demás.
+   Antes era siempre el de la app y, leyendo en sepia o en oscuro, salía una franja blanca arriba. */
+function hexDe(css){try{const c=hexDe.c||(hexDe.c=document.createElement("canvas").getContext("2d",{willReadFrequently:true}));
+  c.clearRect(0,0,1,1);c.fillStyle="#000";c.fillStyle=css;c.fillRect(0,0,1,1);const d=c.getImageData(0,0,1,1).data;
+  return "#"+[d[0],d[1],d[2]].map(x=>x.toString(16).padStart(2,"0")).join("")}catch(_){return null}}
+function colorBarra(){
+  const m=document.querySelector('meta[name="theme-color"]');if(!m)return;
+  const fondo=el=>el?getComputedStyle(el).backgroundColor:"";
+  const lt=document.getElementById("lector"),vp=document.getElementById("visor-pdf");
+  let c="";
+  if(vp&&!vp.hidden)c=fondo(vp.classList.contains("chrome")?document.getElementById("vp-top"):vp);
+  else if(lt&&!lt.hidden)c=fondo(document.getElementById("lt-stage"));
+  const h=(c&&hexDe(c))||(esOscuro()?"#121214":"#f6f4ef");
+  if(m.content!==h)m.content=h;
+}
+// se vuelve a mirar al abrir o cerrar un lector, al cambiar de tema y al sacar o esconder las barras del PDF
+new MutationObserver(ms=>{if(colorBarra.r)return;if(!ms.some(x=>x.target.id==="lector"||x.target.id==="visor-pdf"))return;
+  colorBarra.r=requestAnimationFrame(()=>{colorBarra.r=0;colorBarra()})})
+  .observe(document.body,{attributes:true,subtree:true,attributeFilter:["hidden","class","data-lt","data-ld"]});
 
 /* ===================== BASE DE DATOS (en este dispositivo) ===================== */
 // Cada cambio guardado se avisa a la sincronización (nube.js), que lo sube al rato si está conectada
