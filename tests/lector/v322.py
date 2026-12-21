@@ -88,13 +88,9 @@ with sync_playwright() as p:
     pg.evaluate(f"()=>{{{V}.scrollTop+=700}}"); pg.wait_for_timeout(400)
     ok(pg.evaluate("()=>lector._np") == 0, "al pararse el texto no se repintan los subrayados")
     pg.evaluate("()=>{delete lector.pintar}")
-    # 10: un toque mientras el texto se mueve solo lo para
+    # (el punto 10 de la 3.22, «un toque para parar el texto no saca las barras», se quitó en la 3.22.5)
     pg.evaluate("()=>document.getElementById('lector').classList.remove('chrome')")
-    # (3.22.4: el texto tiene que ir deprisa de verdad: varios saltos seguidos, como la inercia)
-    for _ in range(4): pg.evaluate(f"()=>{{{V}.scrollTop+=25}}"); pg.wait_for_timeout(16)
-    pg.touchscreen.tap(195, 420); pg.wait_for_timeout(300)
-    ok(not pg.evaluate("()=>document.getElementById('lector').classList.contains('chrome')"), "un toque para parar el texto no saca las barras")
-    pg.wait_for_timeout(300); pg.touchscreen.tap(195, 420); pg.wait_for_timeout(300)
+    pg.wait_for_timeout(400); pg.touchscreen.tap(195, 420); pg.wait_for_timeout(300)
     ok(pg.evaluate("()=>document.getElementById('lector').classList.contains('chrome')"), "con el texto quieto, un toque saca las barras")
     pg.evaluate("()=>document.getElementById('lector').classList.remove('chrome')")
     # 5: botón «‹ Capítulo anterior» al principio, que abre el anterior por el final

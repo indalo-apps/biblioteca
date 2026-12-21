@@ -103,15 +103,10 @@ class Lector{
     v.addEventListener("pointerup",e=>this.arriba(e));
     v.addEventListener("pointercancel",e=>this.cancela(e));
     // Desplazamiento continuo: el capítulo se lee bajando con el dedo; al moverse se actualiza la página
-    // 3.22: al pararse no se repintan los subrayados (van dentro del texto y se mueven con él) y se apunta cuándo se movió por última vez
-    // 3.22.4: «movido» solo cuenta si el texto va de verdad deprisa (más de 0,3 px por ms). En el iPad la inercia tiene una cola larga
-    // de movimientos de fracciones de píxel que no se ven: con ella, mantener el dedo para subrayar se tomaba por «parar el texto»
-    v.addEventListener("scroll",()=>{if(!this.continuo)return;this.pt=null;
-      const ahora=Date.now(),y=v.scrollTop,dt=ahora-(this.sY0t||0),vel=dt>0&&dt<200?Math.abs(y-(this.sY0||0))/dt:0;this.sY0=y;this.sY0t=ahora;
-      if(vel>0.3)this.movido=ahora;clearTimeout(this.st);this.st=setTimeout(()=>{this.st=0;if(this.continuo&&this.tok){this.pag=this.pagScroll();this.emitir(true)}},140)},{passive:true});
+    // 3.22: al pararse no se repintan los subrayados (van dentro del texto y se mueven con él)
+    v.addEventListener("scroll",()=>{if(!this.continuo)return;this.pt=null;clearTimeout(this.st);this.st=setTimeout(()=>{this.st=0;if(this.continuo&&this.tok){this.pag=this.pagScroll();this.emitir(true)}},140)},{passive:true});
     // Mientras se subraya con el dedo, la página no se desplaza
     // 3.7.2: solo se frena el desplazamiento si de verdad se está subrayando (hay una palabra de partida)
-    // 3.22.3: vuelve (la 3.22.1 lo quitó): sin él, Safari del iPad no deja a la app frenar sus gestos y sale la lupa de seleccionar
     v.addEventListener("touchmove",e=>{if(this.continuo&&this.g&&this.g.m!=="off"&&this.g.a!=null&&e.cancelable)e.preventDefault()},{passive:false});
     this.cols.addEventListener("click",e=>{if(e.detail!==0)return;if(e.target.closest(".lt-sigcap"))this.irACap(this.cap+1,"ini");else if(e.target.closest(".lt-antcap"))this.irACap(this.cap-1,"fin")}); // con el teclado
     ["selectstart","contextmenu","dragstart","gesturestart"].forEach(n=>v.addEventListener(n,e=>e.preventDefault()));
@@ -119,9 +114,6 @@ class Lector{
     document.addEventListener("selectionchange",()=>{if(!this.activo())return;const s=getSelection();if(s&&!s.isCollapsed)s.removeAllRanges()});
   }
   activo(){return !document.getElementById("lector").hidden}
-  // (3.22.1 bloqueaba el desplazamiento con overflow mientras se subrayaba; la 3.22.3 vuelve al «touchmove» de antes)
-  bloquea(){}
-  suelta(){if(this.view.style.overflowY)this.view.style.overflowY=""}
   // 3.22: en desplazamiento continuo la posición se apunta 140 ms después de pararse; al cerrar o salir de la app se apunta ya
   alDia(){if(!this.continuo||!this.tok||this.cap<0)return;clearTimeout(this.st);this.st=0;this.pag=this.pagScroll();this.emitir(true)}
 
@@ -191,12 +183,8 @@ class Lector{
     const H=Math.floor(r.height-top-bot);
     this.dos=dos;this.W=Math.max(120,W);this.H=Math.max(160,H);this.gap=gap;this.VW=dos?2*this.W+gap:this.W;
     this.stride=dos?2*(this.W+gap):this.W+gap;
-    // 3.22.1: en desplazamiento continuo la caja que se desplaza ocupa todo el ancho (también los márgenes, que en el iPad
-    // en horizontal son anchos): el dedo puede bajar el texto desde cualquier sitio, y el texto va dentro con su margen
-    const cont=!!this.pref.continuo;this.izq=izq;
-    const v=this.view.style;v.left=(cont?0:izq)+"px";v.top=top+"px";v.width=(cont?Math.floor(r.width):this.VW)+"px";v.height=this.H+"px";
-    this.stage.classList.toggle("dos",dos);this.stage.classList.toggle("continuo",cont);
-    this.stage.style.setProperty("--vt",top+"px");this.stage.style.setProperty("--vb",(top+this.H)+"px");
+    const v=this.view.style;v.left=izq+"px";v.top=top+"px";v.width=this.VW+"px";v.height=this.H+"px";
+    this.stage.classList.toggle("dos",dos);
   }
   maqueta(){
     this.medidas();
@@ -204,13 +192,11 @@ class Lector{
     this.cols.querySelectorAll(".capa-m,.capa-b").forEach(c=>{c.innerHTML=""});this.capaK=null;
     this.continuo=!!this.pref.continuo;
     this.view.classList.toggle("continuo",this.continuo);
-    // 3.22.1: en continuo el texto no es una capa aparte (will-change): con un capítulo largo era una capa enorme que en el iPad
-    // se pintaba a trozos al bajar deprisa (tirones y zonas en blanco)
-    if(this.continuo){c.transition="none";c.width=this.VW+"px";c.height="auto";c.columnWidth="auto";c.columnGap="normal";c.columns="auto";c.marginLeft=this.izq+"px";c.willChange="auto";
-      const cw=this.view.clientWidth-this.izq;if(cw>0&&cw<this.VW)c.width=cw+"px"}   // 3.22: clientWidth, sin la barra de desplazamiento
-    else{c.columns="";c.transition="none";c.width=this.VW+"px";c.height=this.H+"px";c.columnWidth=this.W+"px";c.columnGap=this.gap+"px";c.marginLeft="";c.willChange="";this.suelta();this.view.scrollTop=0}
+    if(this.continuo){c.transition="none";c.width=this.VW+"px";c.height="auto";c.columnWidth="auto";c.columnGap="normal";c.columns="auto";
+      const cw=this.view.clientWidth;if(cw&&cw<this.VW)c.width=cw+"px"}   // 3.22: clientWidth, sin la barra de desplazamiento
+    else{c.columns="";c.transition="none";c.width=this.VW+"px";c.height=this.H+"px";c.columnWidth=this.W+"px";c.columnGap=this.gap+"px";this.view.scrollTop=0}
     c.setProperty("--vh",Math.floor(this.H*0.92)+"px");c.setProperty("--vw",this.W+"px");
-    this.cols.style.transform=this.continuo?"none":"translateX(0)";this.trans=0;
+    this.cols.style.transform="translateX(0)";this.trans=0;
     this.vl=this.view.getBoundingClientRect().left;
     if(this.continuo){this.ponFinCap();this.npag=Math.max(1,Math.ceil((this.cols.scrollHeight-4)/this.H))}
     else{this.cols.querySelectorAll(".lt-fincap,.lt-inicap").forEach(f=>f.remove());const sw=this.cols.scrollWidth;this.npag=Math.max(1,Math.round((sw+this.gap)/this.stride))}
@@ -315,7 +301,7 @@ class Lector{
     this.ocultaId=m.id;
     this.g={x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,ty:dedoY(e),t0:Date.now(),mov:true,a:cual==="ini"?t1:t0,sel:[t0,t1],id:e.pointerId,m:"sub",partes:[],
       asa:cual,fijo:cual==="ini"?t1:t0,marca:m,color:m.color,tipo:e.pointerType};
-    this.bloquea(this.g);vibra();this.pintar();this.actualizaSel();
+    vibra();this.pintar();this.actualizaSel();
   }
   rangoOff(a,b){
     const T=this.T,f=x=>{let lo=0,hi=T.ini.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(T.ini[m]<=x)lo=m;else hi=m-1}return lo};
@@ -561,35 +547,15 @@ class Lector{
     this.giros=0;
     const ty=dedoY(e);
     const g=this.g={x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,ty,t0:Date.now(),mov:false,a:null,sel:null,id:e.pointerId,m:this.modo,partes:[],arr:false,vert:false,largo:false,tipo:e.pointerType};
-    // 3.22: si el texto aún se movía (inercia), el toque solo lo para: no saca las barras ni empieza a subrayar
-    if(this.continuo&&this.modo==="off"&&e.pointerType!=="mouse"&&Date.now()-(this.movido||0)<150){g.paro=true;if(e.pointerType!=="mouse")e.preventDefault();return}
+    // 3.22.5: el dedo en desplazamiento continuo vuelve a ser exactamente el de la 3.21 (fuera el «toque que solo para el texto»
+    // de la 3.22 y los cambios de la 3.22.1 a la 3.22.4: en el iPad dejaron sin verse los subrayados)
     // 3.7: con los tiradores a la vista, un toque fuera de ellos solo los quita
     if(this.asas){this.quitaAsas();g.nada=true}
-    if(g.m!=="off"){const h=this.cercano(e.clientX,ty);if(h&&h.d<110){g.a=h.i;this.bloquea(g);if(this.capturaTarde)try{this.view.setPointerCapture(e.pointerId)}catch(_){}}}
+    if(g.m!=="off"){const h=this.cercano(e.clientX,ty);if(h&&h.d<110){g.a=h.i;if(this.capturaTarde)try{this.view.setPointerCapture(e.pointerId)}catch(_){}}}
     else if(e.pointerType==="pen"&&this.sub.lapiz!=="dedo"){
       // Apple Pencil (2.14): arrastrar subraya (o borra) al momento, sin mantener ni entrar en el modo; un toque sigue siendo un toque
       const h=this.dentro(e.clientX,e.clientY,22),el=document.elementFromPoint(e.clientX,e.clientY);
-      if(h&&!(el&&el.closest&&el.closest("a"))){g.m=this.sub.lapiz==="borrar"?"borrar":"sub";g.a=h.i;g.lapiz=true;this.bloquea(g)}
-    }
-    else if(this.continuo&&e.pointerType==="touch"){
-      // 3.22.3: en continuo, al poner el dedo no se mide nada. Medir las palabras de la pantalla (cientos en el iPad) hacía
-      // esperar a Safari antes de empezar a desplazar: tirones y deslizamientos que no movían. Se mide solo si el dedo
-      // sigue quieto al cabo de un momento (es decir, si puede ser para subrayar)
-      const el=document.elementFromPoint(e.clientX,e.clientY);
-      const ms=SUB_VEL[this.sub.vel].largo;
-      if(!(el&&el.closest&&el.closest("a"))){
-        let h=null;
-        g.et=setTimeout(()=>{if(this.g!==g||g.mov||this.cargando)return;h=this.dentro(g.x,dedoY({clientY:g.y,pointerType:"touch"}),22);
-          if(!h){clearTimeout(g.lt);return}
-          try{ESPERA.muestra([...this.rangoTok(h.i).getClientRects()],this.color,ms-140)}catch(_){}},140);
-        g.lt=setTimeout(()=>{
-          ESPERA.quita();
-          if(this.g!==g||g.mov||this.cargando||!h)return;
-          try{this.view.setPointerCapture(g.id)}catch(_){}
-          g.m="sub";g.largo=true;g.a=h.i;g.mov=true;this.actualizaSel();
-          vibra();
-          if(this.cb.largo)this.cb.largo();
-        },ms)}
+      if(h&&!(el&&el.closest&&el.closest("a"))){g.m=this.sub.lapiz==="borrar"?"borrar":"sub";g.a=h.i;g.lapiz=true}
     }
     else{
       const h=this.dentro(e.clientX,ty,22);
@@ -603,7 +569,7 @@ class Lector{
           ESPERA.quita();
           if(this.g!==g||g.mov||this.cargando)return;
           if(this.capturaTarde)try{this.view.setPointerCapture(g.id)}catch(_){}
-          g.m="sub";g.largo=true;g.a=h.i;g.mov=true;this.bloquea(g);this.actualizaSel();
+          g.m="sub";g.largo=true;g.a=h.i;g.mov=true;this.actualizaSel();
           vibra();
           if(this.cb.largo)this.cb.largo();
         },ms)}
@@ -686,7 +652,7 @@ class Lector{
     try{return await p}finally{this.salto=null}
   }
   cancela(){const g=this.g;if(g){clearTimeout(g.lt);clearTimeout(g.et)}clearTimeout(this.at);this.at=null;this.g=null;this.finGesto();if(g&&g.asa){this.ocultaId=null}if(g&&g.arr)this.mover(true);this.pintar()}
-  finGesto(){if(this.raf){cancelAnimationFrame(this.raf);this.raf=0}ESPERA.quita();BORDE.quita();this.suelta()}
+  finGesto(){if(this.raf){cancelAnimationFrame(this.raf);this.raf=0}ESPERA.quita();BORDE.quita()}
   async arriba(e){
     const g=this.g;if(!g||e.pointerId!==g.id)return;
     clearTimeout(this.at);this.at=null;clearTimeout(g.lt);clearTimeout(g.et);
@@ -697,7 +663,6 @@ class Lector{
     if(this.g===g)this.g=null;
     try{this.view.releasePointerCapture(e.pointerId)}catch(_){}
     const x=e.clientX,y=e.clientY,dx=x-g.x0,dy=y-g.y0;
-    if(g.paro)return;   // 3.22: el toque que paró el texto
     // Subrayar o borrar con el dedo
     // 3.7: soltar un tirador: el subrayado se queda con su nuevo principio o final
     if(g.asa&&Math.hypot(e.clientX-g.x0,e.clientY-g.y0)<9){   // un toque en un tirador: como tocar el subrayado

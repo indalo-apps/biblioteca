@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["3.22.5",["🖍 Desplazamiento continuo: los subrayados vuelven a verse. Desde la 3.22.1 se guardaban, pero quedaban pintados detrás del fondo de la página y parecía que no se subrayaba. El dedo vuelve a funcionar exactamente como en la 3.21; se quedan la franja de arriba con el color del tema y el arreglo de la página guardada."]],
   ["3.22.4",["🖍 Desplazamiento continuo en el iPad: vuelve a subrayarse manteniendo el dedo después de bajar el texto. La app creía que el texto seguía moviéndose (el iPad lo mueve fracciones de píxel durante un rato después de pararse) y tomaba el dedo por un toque para pararlo."]],
   ["3.22.3",["📜 Desplazamiento continuo en el iPad: vuelve a subrayarse manteniendo el dedo (la 3.22.1 lo estropeó y salía la lupa de seleccionar), y el texto empieza a moverse en cuanto deslizas: al poner el dedo la app ya no se para a medir las palabras de la pantalla."]],
   ["3.22.2",["🎨 La franja de arriba (hora y batería) toma ya de verdad el color del tema de lectura en el iPad y el iPhone con iOS 26, que ya no usa el método de la 3.22.1."]],
