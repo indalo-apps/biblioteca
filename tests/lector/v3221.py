@@ -51,15 +51,22 @@ with sync_playwright() as p:
         cdp = ctx.new_cdp_session(pg)
         obj = cdp.send("Runtime.evaluate", {"expression": "document.getElementById('lt-view')"})["result"]["objectId"]
         ls = cdp.send("DOMDebugger.getEventListeners", {"objectId": obj})["listeners"]
-        ok(not [l for l in ls if l["type"] in ("touchmove", "touchstart") and not l["passive"]], "sin escuchas táctiles que hagan esperar al desplazamiento")
+        ok(not [l for l in ls if l["type"] == "touchstart" and not l["passive"]], "sin touchstart que haga esperar al desplazamiento")
+        ok([l for l in ls if l["type"] == "touchmove" and not l["passive"]], "con el touchmove que frena a Safari mientras se subraya")
+        t = pg.evaluate("""()=>{const v=document.getElementById('lt-view');v.scrollTop+=200;lector.pt=null;
+          const r=v.getBoundingClientRect();const ev=new PointerEvent('pointerdown',{pointerId:7,pointerType:'touch',clientX:r.left+r.width/2,clientY:r.top+200,bubbles:true,cancelable:true});
+          lector.movido=0;const t0=performance.now();v.dispatchEvent(ev);const t=performance.now()-t0;const sin=lector.pt===null;
+          v.dispatchEvent(new PointerEvent('pointercancel',{pointerId:7,pointerType:'touch',bubbles:true}));return sin}""")
+        ok(t, "al poner el dedo en continuo no se miden las palabras")
+        pg.wait_for_timeout(400)
         # al mantener el dedo y subrayar, la caja no se desplaza; al soltar, vuelve
         pos = pg.evaluate("""()=>{const v=document.getElementById('lt-view');lector.pt=null;const f=lector.fichas()[20];const r=lector.rangoTok(f.i).getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2+9]}""")
         cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": pos[0], "y": pos[1]}]})
         pg.wait_for_timeout(700)
-        ok(pg.evaluate("()=>document.getElementById('lt-view').style.overflowY") == "hidden", "subrayando, la caja no se desplaza")
+        ok(pg.evaluate("()=>!!(lector.g&&lector.g.m==='sub'&&lector.g.a!=null)"), "manteniendo el dedo, empieza a subrayar")
         cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": pos[0] + 60, "y": pos[1]}]}); pg.wait_for_timeout(150)
         cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); pg.wait_for_timeout(500)
-        ok(pg.evaluate("()=>document.getElementById('lt-view').style.overflowY") == "", "al soltar, se vuelve a desplazar")
+        ok(pg.evaluate("()=>document.getElementById('lt-view').style.overflowY") == "", "la caja se sigue pudiendo desplazar")
         ok(pg.evaluate("()=>(MARC.get(lector.cap)||[]).length") >= 1, "el subrayado se ha guardado")
         # en páginas, todo como antes
         pg.evaluate("()=>{PREF.lector.continuo=false;aplicaPrefLector(true)}"); pg.wait_for_timeout(500)
