@@ -104,7 +104,11 @@ class Lector{
     v.addEventListener("pointercancel",e=>this.cancela(e));
     // Desplazamiento continuo: el capítulo se lee bajando con el dedo; al moverse se actualiza la página
     // 3.22: al pararse no se repintan los subrayados (van dentro del texto y se mueven con él) y se apunta cuándo se movió por última vez
-    v.addEventListener("scroll",()=>{if(!this.continuo)return;this.pt=null;this.movido=Date.now();clearTimeout(this.st);this.st=setTimeout(()=>{this.st=0;if(this.continuo&&this.tok){this.pag=this.pagScroll();this.emitir(true)}},140)},{passive:true});
+    // 3.22.4: «movido» solo cuenta si el texto va de verdad deprisa (más de 0,3 px por ms). En el iPad la inercia tiene una cola larga
+    // de movimientos de fracciones de píxel que no se ven: con ella, mantener el dedo para subrayar se tomaba por «parar el texto»
+    v.addEventListener("scroll",()=>{if(!this.continuo)return;this.pt=null;
+      const ahora=Date.now(),y=v.scrollTop,dt=ahora-(this.sY0t||0),vel=dt>0&&dt<200?Math.abs(y-(this.sY0||0))/dt:0;this.sY0=y;this.sY0t=ahora;
+      if(vel>0.3)this.movido=ahora;clearTimeout(this.st);this.st=setTimeout(()=>{this.st=0;if(this.continuo&&this.tok){this.pag=this.pagScroll();this.emitir(true)}},140)},{passive:true});
     // Mientras se subraya con el dedo, la página no se desplaza
     // 3.7.2: solo se frena el desplazamiento si de verdad se está subrayando (hay una palabra de partida)
     // 3.22.3: vuelve (la 3.22.1 lo quitó): sin él, Safari del iPad no deja a la app frenar sus gestos y sale la lupa de seleccionar

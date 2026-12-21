@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["3.22.4",["🖍 Desplazamiento continuo en el iPad: vuelve a subrayarse manteniendo el dedo después de bajar el texto. La app creía que el texto seguía moviéndose (el iPad lo mueve fracciones de píxel durante un rato después de pararse) y tomaba el dedo por un toque para pararlo."]],
   ["3.22.3",["📜 Desplazamiento continuo en el iPad: vuelve a subrayarse manteniendo el dedo (la 3.22.1 lo estropeó y salía la lupa de seleccionar), y el texto empieza a moverse en cuanto deslizas: al poner el dedo la app ya no se para a medir las palabras de la pantalla."]],
   ["3.22.2",["🎨 La franja de arriba (hora y batería) toma ya de verdad el color del tema de lectura en el iPad y el iPhone con iOS 26, que ya no usa el método de la 3.22.1."]],
   ["3.22.1",["📜 Desplazamiento continuo en el iPad: el texto baja más suave y sin tirones, y responde al primer deslizamiento (la app ya no hace esperar al iPad antes de cada movimiento). También se puede bajar deslizando por los márgenes, no solo sobre el texto.","🎨 La franja de arriba, la de la hora y la batería, toma el color del tema de lectura (sepia, oscuro…) en vez de salir blanca."]],
