@@ -104,16 +104,29 @@ class Lector{
     v.addEventListener("pointercancel",e=>this.cancela(e));
     // Desplazamiento continuo: el capítulo se lee bajando con el dedo; al moverse se actualiza la página
     // 3.22: al pararse no se repintan los subrayados (van dentro del texto y se mueven con él)
-    v.addEventListener("scroll",()=>{if(!this.continuo)return;this.pt=null;clearTimeout(this.st);this.st=setTimeout(()=>{this.st=0;if(this.continuo&&this.tok){this.pag=this.pagScroll();this.emitir(true)}},140)},{passive:true});
+    v.addEventListener("scroll",()=>{if(!this.continuo)return;this.pt=null;clearTimeout(this.st);this.st=setTimeout(()=>{this.st=0;if(this.continuo&&this.tok){this.pag=this.pagScroll();this.emitir(true);this.alejaBorde()}},140)},{passive:true});
     // Mientras se subraya con el dedo, la página no se desplaza
     // 3.7.2: solo se frena el desplazamiento si de verdad se está subrayando (hay una palabra de partida)
-    v.addEventListener("touchmove",e=>{if(this.continuo&&this.g&&this.g.m!=="off"&&this.g.a!=null&&e.cancelable)e.preventDefault()},{passive:false});
+    v.addEventListener("touchmove",e=>{if(this.continuo&&this.g&&this.g.m!=="off"&&this.g.a!=null&&e.cancelable){e.preventDefault();if(this.dz)this.dz.sub=true}},{passive:false});
+    // 3.22.6: se apunta en el Registro de parones (Ajustes › Mantenimiento) cada deslizamiento que no mueve el texto pudiendo moverlo.
+    // Solo mira (escuchas pasivas): no cambia nada de cómo responde el dedo
+    v.addEventListener("touchstart",e=>{this.dz=this.continuo&&e.touches.length===1?{y:e.touches[0].clientY,top:v.scrollTop,max:v.scrollHeight-v.clientHeight,t:performance.now(),sub:this.modo!=="off"}:null},{passive:true});
+    v.addEventListener("touchcancel",()=>{this.dz=null},{passive:true});
+    v.addEventListener("touchend",e=>{const d=this.dz;this.dz=null;if(!d||d.sub||!this.continuo||e.touches.length||!e.changedTouches.length)return;
+      const dy=e.changedTouches[0].clientY-d.y,mov=v.scrollTop-d.top,podia=dy<0?d.top<d.max-3:d.top>3;
+      if(Math.abs(dy)>60&&podia&&Math.abs(mov)<3&&typeof diagGuarda==="function")diagGuarda({t:Date.now(),tipo:"dedo",ms:Math.round(performance.now()-d.t),en:"lector",
+        que:`dedo ${Math.round(dy)} px, texto ${Math.round(mov)} px · posición ${Math.round(d.top)} de ${Math.round(d.max)}${d.top<2?" (principio)":d.top>d.max-2?" (final)":""}${this.cargando?" · cargando capítulo":""}`})},{passive:true});
     this.cols.addEventListener("click",e=>{if(e.detail!==0)return;if(e.target.closest(".lt-sigcap"))this.irACap(this.cap+1,"ini");else if(e.target.closest(".lt-antcap"))this.irACap(this.cap-1,"fin")}); // con el teclado
     ["selectstart","contextmenu","dragstart","gesturestart"].forEach(n=>v.addEventListener(n,e=>e.preventDefault()));
     // Si el sistema llegara a seleccionar algo, se quita al instante (así no hay manijas ni menú)
     document.addEventListener("selectionchange",()=>{if(!this.activo())return;const s=getSelection();if(s&&!s.isCollapsed)s.removeAllRanges()});
   }
   activo(){return !document.getElementById("lector").hidden}
+  /* 3.22.6: en continuo el texto no se queda parado justo en el principio ni en el final del capítulo, sino a 1 px. En el iPad,
+     si la caja está en el mismo borde y se tira más allá, el gesto se lo queda la página entera y durante unos segundos la caja
+     no responde (no vuelve a bajar). Con 1 px de margen el gesto siempre es de la caja. No se toca con el dedo puesto */
+  alejaBorde(){if(!this.continuo||this.g)return;const v=this.view,max=v.scrollHeight-v.clientHeight;if(max<4)return;
+    if(v.scrollTop<1)v.scrollTop=1;else if(v.scrollTop>max-1)v.scrollTop=max-1}
   // 3.22: en desplazamiento continuo la posición se apunta 140 ms después de pararse; al cerrar o salir de la app se apunta ya
   alDia(){if(!this.continuo||!this.tok||this.cap<0)return;clearTimeout(this.st);this.st=0;this.pag=this.pagScroll();this.emitir(true)}
 
@@ -230,6 +243,7 @@ class Lector{
         else if(dest&&dest.frag!=null)off=EPUB.posicionDeId(this.T,raiz,dest.frag);
         else if(dest&&dest.off!=null)off=dest.off;
         if(off!=null)this.scrollAOff(off);else if(dest!=="fin")this.view.scrollTop=0;
+        this.alejaBorde();
         this.pag=this.pagScroll();
       }else{
       this.pag=Math.max(0,Math.min(this.npag-1,p));
