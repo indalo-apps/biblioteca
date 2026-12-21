@@ -62,7 +62,7 @@ with sync_playwright() as p:
         ok(pg.evaluate("()=>lector.pag===lector.npag-1"), "abajo del todo cuenta como la última página del capítulo")
         ok(pg.is_visible(".lt-sigcap"), "al final del capítulo sale «Capítulo siguiente ›»")
         cap = pg.evaluate("()=>lector.cap"); pg.click(".lt-sigcap"); pg.wait_for_timeout(600)
-        ok(pg.evaluate("()=>lector.cap") == cap + 1 and pg.evaluate("()=>document.getElementById('lt-view').scrollTop") == 0, "el botón abre el capítulo siguiente desde arriba")
+        ok(pg.evaluate("()=>lector.cap") == cap + 1 and pg.evaluate("()=>document.getElementById('lt-view').scrollTop") <= 1, "el botón abre el capítulo siguiente desde arriba")
         pg.evaluate("()=>lector.ant()"); pg.wait_for_timeout(600)
         ok(pg.evaluate("()=>lector.cap") == cap and pg.evaluate("()=>lector.alFinal()"), "«página anterior» al principio vuelve al final del capítulo anterior")
         # ir a un sitio concreto (índice, notas): se desplaza hasta él

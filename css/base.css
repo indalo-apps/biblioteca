@@ -4,7 +4,7 @@
 :root{--bg:#f6f4ef;--fg:#1b1b1d;--mut:#5b5b62;--card:#fff;--line:#d8d4c9;--ac:#7b2d26;--acf:#fff;--ac2:#f1e4e1;--foco:#1a5fd0;--ok:#1f6b3a;--mal:#a3231c;color-scheme:light}
 [data-t=oscuro]{--bg:#121214;--fg:#ececee;--mut:#a6a6ae;--card:#1d1d21;--line:#303036;--ac:#e58b82;--acf:#1b0b09;--ac2:#34211f;--foco:#7db1ff;--ok:#6fcf8c;--mal:#ff8c84;color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html{font-size:16px;-webkit-text-size-adjust:100%}
+html{font-size:16px;-webkit-text-size-adjust:100%;overscroll-behavior:none}   /* 3.22.6: también en la raíz (en <body> solo no llega a la página entera) */
 html[data-fs=g]{font-size:18px}html[data-fs=xg]{font-size:20px}
 body{margin:0;background:var(--bg);color:var(--fg);font:1rem/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100dvh;overscroll-behavior:none}
 [hidden]{display:none!important}

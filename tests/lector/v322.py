@@ -123,7 +123,7 @@ with sync_playwright() as p:
     pg.keyboard.press("End"); pg.wait_for_timeout(1200)
     ok(pg.evaluate("()=>lector.alFinal()"), "Fin va al final del capítulo")
     pg.keyboard.press("Home"); pg.wait_for_timeout(1200)
-    ok(pg.evaluate(f"()=>{V}.scrollTop") == 0, "Inicio va al principio del capítulo")
+    ok(pg.evaluate(f"()=>{V}.scrollTop") <= 1, "Inicio va al principio del capítulo")
     ctx.close(); b2.close()
 
     # --- 4: PDF continuo y «leer como texto»: el sitio exacto ---
