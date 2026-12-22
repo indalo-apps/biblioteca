@@ -387,7 +387,7 @@ def pruebas_ancho(b):
     pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
     pg.click("[data-a=p-marcadores]"); pg.wait_for_timeout(300); pg.click("[data-mpadd]"); pg.wait_for_timeout(200)
     ok(pg.locator("#sheet [data-mp]").count() == 1 and pg.is_visible("#lt-cinta"), "añadir un marcador desde el panel Marcadores")
-    ok("de 2026" in pg.inner_text("#sheet [data-mp]"), "el marcador lleva la fecha larga")
+    ok(pg.evaluate("()=>document.querySelector('#sheet [data-mp] small').textContent===fechaCorta(Date.now())"), "el marcador lleva la fecha corta, como en Notas (3.23)")
     pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
     pg.click("[data-a=p-subrayar]"); pg.wait_for_timeout(200)
     ok(pg.evaluate("()=>lector.modo") == "sub" and pg.get_attribute("[data-a=p-subrayar]", "aria-pressed") == "true", "el lápiz de la barra activa Subrayar")

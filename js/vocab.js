@@ -116,7 +116,7 @@ function vocItem(v){
   const ab=VOC.abierta===v.id,p=vocPag(v),r=vocRespuesta(v),id=esc(v.id),en=v.lista==="en";
   const wq=encodeURIComponent(v.w.toLowerCase());
   return `<li class="nt voc${ab?" ab":""}" data-id="${id}">
-    <button class="fila-m nt-b" data-vocir="${id}"><span class="nt-t"><span class="voc-w" lang="${en?"en":"es"}">${esc(v.w)}</span>${r?`<span class="nt-n voc-r"><span class="sr">${en?"Traducción y definición":"Definición"}: </span>${esc(corto(r.replace(/\n/g," · "),200))}</span>`:""}<span class="voc-f" lang="${en?"en":"es"}">${vocFraseHTML(v)}</span><small>${esc(v.titulo||"")}${p?" · p. "+p:""} · ${esc(fechaLarga(v.fecha))}</small></span></button>
+    <button class="fila-m nt-b" data-vocir="${id}"><span class="nt-t"><span class="voc-w" lang="${en?"en":"es"}">${esc(v.w)}</span>${r?`<span class="nt-n voc-r"><span class="sr">${en?"Traducción y definición":"Definición"}: </span>${esc(corto(r.replace(/\n/g," · "),200))}</span>`:""}<span class="voc-f" lang="${en?"en":"es"}">${vocFraseHTML(v)}</span><small>${esc(v.titulo||"")}${p?" · p. "+p:""} · ${esc(fechaCorta(v.fecha))}</small></span></button>
     <button class="btn icono nt-m" data-vocm="${id}" aria-expanded="${ab}" aria-label="${en?"Traducción":"Definición"} y opciones de «${esc(v.w)}»">···</button>
     ${ab?`<div class="nt-ed">
       ${en?`${v.auto?`<div class="lab">Definición en inglés <small>(Free Dictionary)</small></div><p class="voc-auto" lang="en">${esc(v.auto).replace(/\n/g,"<br>")}</p>`:`<button class="btn" data-vocdef="${id}">Traer la definición en inglés</button>`}
