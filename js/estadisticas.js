@@ -82,6 +82,8 @@ async function abrirEstadisticas(){
   if(!ES.marcas){try{ES.marcas=await DB.todos("marcas")}catch(e){ES.marcas=[]}}
   ES.anio=new Date().getFullYear();
   const pinta=()=>{const c=h.querySelector("#est");const d=estDatos(ES.anio,ES.marcas);c.innerHTML=estHTML(d,estAnios(ES.marcas));iconos(c);
+    const cal=c.querySelector(".est-cal"),ult=cal&&[...cal.querySelectorAll("circle:not(.nada)")].pop();if(ult)cal.scrollLeft=+ult.getAttribute("cx")-cal.clientWidth*.7;   // 3.23: el calendario se abre por lo último leído
+
     h.querySelector("[data-est=tarjeta]").textContent=`Tu año leyendo ${ES.anio}`};
   const h=abrirHoja("Estadísticas",`<div id="est"></div>`,`<div class="fila"><button class="btn primario" data-est="tarjeta">Tu año leyendo</button><button class="btn" data-est="cifras">Tus subrayados en cifras</button></div>`,()=>{ES.marcas=null},{clase:"hoja-est"});
   pinta();

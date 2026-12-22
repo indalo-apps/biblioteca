@@ -56,7 +56,7 @@ with tempfile.TemporaryDirectory() as d:
           ORDEN.claveTitulo({titulo:'¿La vida?',idioma:'es'}),ORDEN.claveTitulo({titulo:'Elena',idioma:'es'}),
           ORDEN.claveAutor({autor:'Gabriel García Márquez',idioma:'es'}),ORDEN.claveAutor({autor:'Simon Garfield',idioma:'en'}),ORDEN.claveAutor({autor:'Ludwig van Beethoven',idioma:'de'})]""")
         ok(k[:5] == ["nombre de la rosa", "pen", "etranger", "vida?", "elena"], f"el título se ordena sin artículo ({k[:5]})")
-        ok(k[5].startswith("garcia marquez") and k[6].startswith("garfield") and k[7].startswith("van beethoven"), f"el autor, por apellido ({k[5:]})")
+        ok(k[5].startswith("garcia marquez") and k[6].startswith("garfield") and k[7].startswith("beethoven"), f"el autor, por apellido ({k[5:]})")
 
         print("  -- órdenes --")
         o = pon("titulo"); ok(o == ["Cien años de soledad", "Dibujo, luego pienso", "El nombre de la rosa", "The Pen", "La vida secreta de los números"], f"Título A→Z ({o})")

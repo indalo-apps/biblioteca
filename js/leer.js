@@ -142,7 +142,7 @@ function pintaCapBarra(cap,off){
   // se ponen los dos, «Parte I › Capítulo primero»
   const sub=etiquetaPos(cap,off),gr=c&&c.label?c.label:"";
   $("#lt-cap-n").textContent=gr&&sub&&plano(sub)!==plano(gr)?gr+" › "+sub:(gr||sub);
-  $("#lt-cap-i").textContent=c&&l.length>=2?`${c.i+1} de ${l.length}`:"";   // 3.6: sin «Capítulo», que no case con «Capítulo tercero» cuando el índice trae portada o prólogo
+  $("#lt-cap-i").textContent=c&&l.length>=2?`Índice: ${c.i+1} de ${l.length}`:"";   // 3.23: «Índice:», que no parezca la página · 3.6: sin «Capítulo», que no case con «Capítulo tercero» cuando el índice trae portada o prólogo
 }
 function pintaCinta(){const m=!!marcaAqui();$("#lt-cinta").hidden=!m;$("#lt-top [data-a=marcador]").setAttribute("aria-pressed",String(m))}
 /* Un marcador quitado se apunta en «bib.borradas» (como los subrayados) para que una copia de otro dispositivo no lo devuelva */

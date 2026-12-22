@@ -187,7 +187,7 @@ function pintaSub(){
     return `<button class="sub-b" data-sub="${esc(x)}"><span data-i="${v==="col"?"coleccion":"carpeta"}"></span><span class="sub-t"><b>${esc(COL.nombre(x))}</b><small>${n} libro${n===1?"":"s"}</small></span><span class="sub-f" aria-hidden="true">›</span></button>`}).join("")}</div>`:"";
   el.innerHTML=migas+tiles;el.hidden=!el.innerHTML;iconos(el);
 }
-document.getElementById("b-sub").addEventListener("click",e=>{const i=e.target.closest("[data-indice]");if(i)return irVista(i.dataset.indice);const b=e.target.closest("[data-sub]");if(b)irVista(FILTRO.vista,b.dataset.sub)});
+document.getElementById("b-sub").addEventListener("click",e=>{const i=e.target.closest("[data-indice]");if(i)return irVista(i.dataset.indice,"",{sitio:true});const b=e.target.closest("[data-sub]");if(b)irVista(FILTRO.vista,b.dataset.sub)});
 
 /* ---- elegir varios libros ---- */
 const SEL={on:false,ids:new Set()};

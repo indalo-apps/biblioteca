@@ -384,7 +384,7 @@ function vpBarra(){
   for(let j=0;j<sp.length;j++){const a=el._ini[j],b=el._fin[j],f=Math.max(0,Math.min(1,(pos-a)/Math.max(1,b-a)));sp[j].firstChild.style.width=(f*100).toFixed(2)+"%";sp[j].classList.toggle("aqui",VP.pag>=a&&VP.pag<b)}
   const c=vpCapDe(VP.pag);
   $("#vp-cap-n").textContent=c?c.label:(VP.m?VP.m.titulo:"");
-  $("#vp-cap-i").textContent=c&&l.length>=2?`${c.i+1} de ${l.length}`:"";
+  $("#vp-cap-i").textContent=c&&l.length>=2?`Índice: ${c.i+1} de ${l.length}`:"";
   const d=vpDestinosCap(),spg=vpSegPag(),qc=Math.max(0,d.fin-u),ql=Math.max(0,n-1-u),hayCap=l.length>=2&&qc<ql;
   $("#vp-cap-q").textContent=hayCap?(qc?`Quedan ${qc} pág. en el capítulo${spg?" · "+vpDura(qc*spg):""}`:"Última página del capítulo"):(ql?`Quedan ${ql} pág.${spg?" · "+vpDura(ql*spg):""}`:"Última página");
   $("#vp-t").textContent=`Pág. ${g.length>1?(g[0]+1)+"-"+(u+1):u+1} de ${n} · ${Math.round(100*(u+1)/n)} %`;
