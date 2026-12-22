@@ -245,7 +245,7 @@ function ngPinta(cont){
   const nombreDe=(lista,v,def)=>{const x=lista.find(y=>y.v===v);return x?x.t:def};
   const libSel=NG.libro?ngLibro(NG.libro):null;
   cont.innerHTML=pest+`<div class="nt-cab ng-cab">
-      <div class="ng-fila"><input type="search" id="ng-q" value="${esc(NG.q)}" placeholder="Buscar en tus notas" aria-label="Buscar en las notas y subrayados de todos tus libros" aria-describedby="ng-qa" autocomplete="off"><button class="btn icono redondo" data-ngacc aria-expanded="${!!accAbierto}" aria-label="Más filtros, agrupar y vistas"><span aria-hidden="true">···</span></button></div>
+      <div class="ng-fila"><input type="search" id="ng-q" value="${esc(NG.q)}" placeholder="Buscar en tus notas" aria-label="Buscar en las notas y subrayados de todos tus libros" aria-describedby="ng-qa" autocomplete="off"><button class="btn icono redondo" data-ngacc aria-expanded="${!!accAbierto}" aria-label="Más: filtros, agrupar, vistas, temas y cifras"><span aria-hidden="true">···</span></button></div>
       <p class="sr" id="ng-qa">Las palabras se buscan en cualquier orden. Entre comillas, la frase exacta. Con un guion delante, sin esa palabra.</p>
       ${vs.length?`<div class="chips ng-vis" role="group" aria-label="Tus vistas">${vs.map(v=>`<button data-ngvis="${esc(v.id)}" aria-pressed="${ngIgual(v.f||{},f)}">${icono("vista")}${esc(v.n)}</button>`).join("")}</div>`:""}
       <div class="chips nt-f" role="group" aria-label="Mostrar">
@@ -273,13 +273,15 @@ function ngPinta(cont){
           <button class="btn" data-ngvnueva ${hay?"":"disabled"}>${icono("vista")}Guardar esta vista</button>
           <button class="btn" data-ngcuad ${l.length?"":"disabled"}>${icono("cuaderno")}Cuaderno con esto</button>
           <button class="btn" data-ngexp ${l.length?"":"disabled"}><span data-i="compartir"></span>Exportar lo que se ve</button>
+          <button class="btn" data-ngtemas ${l.length?"":"disabled"}>${icono("xray")}Temas</button>
+          <button class="btn" data-ngcifras>${icono("grafica")}Cifras</button>
         </div>
         ${vs.length?`<div class="lab" id="ng-vl">Tus vistas</div><ul class="lista-m ng-vl" aria-labelledby="ng-vl">${vs.map(v=>`<li><span>${esc(v.n)}<small>${esc(filtroTexto(v.f))}</small></span><button class="btn icono" data-ngvx="${esc(v.id)}" aria-label="Quitar la vista «${esc(v.n)}»">✕</button></li>`).join("")}</ul>`:""}
       </div>
     </div>
-    <div class="ng-res"><p class="hint nt-cuenta" role="status">${l.length===todas.length?`${todas.length} subrayado${todas.length===1?"":"s"} en ${libros.length} libro${libros.length===1?"":"s"}${nNota?` · ${nNota} con nota`:""}`:`${l.length} de ${todas.length} subrayados · ${esc(filtroTexto(f))}`}</p>
+    <div class="ng-pie"><div class="ng-res"><p class="hint nt-cuenta" role="status">${l.length===todas.length?`${todas.length} subrayado${todas.length===1?"":"s"} en ${libros.length} libro${libros.length===1?"":"s"}${nNota?` · ${nNota} con nota`:""}`:`${l.length} de ${todas.length} subrayados · ${esc(filtroTexto(f))}`}</p>
       ${hay?`<button class="btn mini" data-ngc="">Quitar filtros</button>`:""}</div>
-    ${l.length&&!sel?`<div class="fila ng-acts"><button class="btn primario" data-ngrep>${icono("repaso")}Repasar${l.length<todas.length?` estos <small>${l.length}</small>`:""}</button><button class="btn" data-ngsel>Elegir</button><button class="btn" data-ngtemas>${icono("xray")}Temas</button><button class="btn" data-ngcifras>${icono("grafica")}Cifras</button></div>`:""}
+    ${l.length&&!sel?`<div class="fila ng-acts"><button class="btn primario" data-ngrep>${icono("repaso")}Repasar${l.length<todas.length?` estos <small>${l.length}</small>`:""}</button><button class="btn" data-ngsel>Elegir</button></div>`:""}</div>
     ${l.length?`<ul class="lista-m nt-l">${grupos}</ul>${l.length>vis.length?`<button class="btn block" data-ngmas style="margin-top:.6rem">Mostrar más (${l.length-vis.length} sin ver)</button>`:""}`:`<p class="hint">No hay ningún subrayado${NG.q?` con «${esc(NG.q)}»`:""} con este filtro.</p>`}
     ${sel?`<div class="nt-barra ng-barra" role="toolbar" aria-label="Con los elegidos"><span class="nt-n-sel" role="status">${sel.size} elegido${sel.size===1?"":"s"}</span>
       <button class="btn" data-ngball>${l.length&&l.every(m=>sel.has(m.id))?"Ninguno":`Todos los que se ven <small>${l.length}</small>`}</button>

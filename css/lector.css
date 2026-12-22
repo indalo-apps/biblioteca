@@ -97,7 +97,8 @@
 .tab-s .seg{width:100%}
 /* 3.14: cinco pestañas (con X-Ray): más justas, para que quepan en el iPhone */
 .tab-s .seg button{flex:1 1 auto;padding:0 .4em;font-size:.92rem;white-space:nowrap}
-@media(max-width:380px){.tab-s .seg button{padding:0 .25em;font-size:.84rem}}
+@media(max-width:430px){.tab-s .seg button{padding:0 .2em;font-size:.84rem}}   /* 3.23: caben las cinco con «Subrayados» */
+@media(max-width:380px){.tab-s .seg button{padding:0 .1em;font-size:.79rem}}
 
 /* ---------- 1.1 ---------- */
 /* subrayados pintados con cajas cuando el navegador no tiene la API de resaltado */
@@ -402,7 +403,7 @@ input[type=range]{accent-color:var(--ac)}
 .aa-v{min-width:3.6rem;text-align:center;font-weight:700;font-variant-numeric:tabular-nums;color:var(--mut)}
 /* 3.10: el primer aviso del lector sale arriba, sin tapar la barra ni las flechas */
 .toast.arriba,.en-lector .toast.arriba,#lector.chrome~.toast.arriba{top:calc(env(safe-area-inset-top) + 3.6rem);bottom:auto;transform:translate(-50%,-30px)}
-.toast.arriba.on{transform:translate(-50%,0);pointer-events:none}   /* no tiene botones: no estorba al subrayar debajo */
+.toast.arriba.on,.en-lector .toast.arriba.on,#lector.chrome~.toast.arriba.on{transform:translate(-50%,0);pointer-events:none}   /* no tiene botones: no estorba al subrayar debajo */
 
 /* 3.14: espacio entre letras y entre palabras (por encima del estilo del libro) */
 #lt-cols.esp-l,#lt-cols.esp-l *{letter-spacing:var(--le)!important}

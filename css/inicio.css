@@ -5,6 +5,9 @@
 .ini-sec{margin:.6rem 0 2rem}
 .ini-sec h2{font:700 1.4rem/1.2 "New York",ui-serif,Georgia,serif;margin:0 0 .8rem}
 .fila-h{display:flex;gap:1.2rem;overflow-x:auto;padding:.3rem .2rem 1rem;scroll-snap-type:x proximity;scrollbar-width:thin;align-items:flex-end}
+/* 3.23: position:relative para que los textos solo para el lector de pantalla (.sr, absolutos) se queden dentro de la fila que se desliza;
+   sin él ensanchaban la página miles de píxeles y Inicio se podía arrastrar de lado */
+.ini-c,.ini-sl{position:relative}
 .ini-c{flex:none;width:132px;scroll-snap-align:start;display:flex;flex-direction:column}
 .ini-c.g{width:168px}
 @media(min-width:900px){.ini-c{width:150px}.ini-c.g{width:200px}}

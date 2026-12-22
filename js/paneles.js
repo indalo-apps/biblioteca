@@ -4,7 +4,6 @@
    en el móvil, los tres primeros comparten una hoja con pestañas (como en Libros del iPhone). */
 "use strict";
 const PANELES={indice:"Contenido",marcadores:"Marcadores",marcas:"Subrayados y notas",glosario:"Glosario",xray:"X-Ray"};   // 3.9: Glosario; 3.14: X-Ray
-const fechaLarga=ts=>{const t=new Date(ts||Date.now()).toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long",year:"numeric"});return t.charAt(0).toUpperCase()+t.slice(1)};
 const corto=(t,n)=>t.length>n?t.slice(0,n).replace(/\s+\S*$/,"")+"…":t;
 // Estado del panel de notas: se conserva mientras el libro está abierto
 const NT={q:"",color:"",etiq:"",conNota:false,mapa:false,orden:store.get("bib.nt-orden","pag"),mas:store.get("bib.nt-mas",false),sel:null,abierto:null,sugG:[]};
@@ -14,7 +13,7 @@ function abrirPanel(tab,ancla){
   const pop=!!ancla&&innerWidth>=760;
   NT.sel=null;NT.abierto=null;if(typeof XR!=="undefined")XR.abierto=null;
   if(tab==="marcas")DB.todos("marcas").then(ms=>{NT.sugG=etqDe(ms)}).catch(()=>{});
-  const tabs=pop?"":`<div class="tab-s"><div class="seg" role="group" aria-label="Qué mostrar">${["indice","marcadores","marcas","glosario","xray"].map(t=>`<button data-tab="${t}" aria-pressed="${t===tab}">${t==="marcas"?"Notas":PANELES[t]}</button>`).join("")}</div></div>`;
+  const tabs=pop?"":`<div class="tab-s"><div class="seg" role="group" aria-label="Qué mostrar">${["indice","marcadores","marcas","glosario","xray"].map(t=>`<button data-tab="${t}" aria-pressed="${t===tab}">${t==="marcas"?"Subrayados":PANELES[t]}</button>`).join("")}</div></div>`;
   const h=abrirHoja(pop?PANELES[tab]:esc(L.titulo||"Este libro"),tabs+`<div id="idx-c" class="panel-c"></div>`,null,null,{ancla,clase:"panel panel-"+tab});   // 2.15: en el móvil, la hoja lleva el título del libro y manda la pestaña
   const c=h.querySelector("#idx-c");
   const pinta=t=>{
@@ -58,7 +57,7 @@ async function clicIndice(e){
 function pintaMarcadores(c){
   const l=(L.marcadores||[]).slice().sort((a,b)=>a.cap-b.cap||a.off-b.off),aqui=!!marcaAqui();
   c.innerHTML=`<button class="btn mk-add" data-mpadd aria-pressed="${aqui}"><span data-i="marcador"></span>${aqui?"Quitar el marcador de esta página":"Añadir un marcador en esta página"}</button>`+
-    (l.length?`<ul class="lista-m mks">${l.map(x=>{const lab=etiquetaPos(x.cap,x.off);return `<li class="acc"><button class="fila-m" data-mp="${esc(x.id)}"><span><b>${esc(lab)}</b><small>${esc(fechaLarga(x.fecha))}</small></span><span class="nt-p" aria-label="página ${pagDe(x.cap,x.off)}">${pagDe(x.cap,x.off)}</span></button><button class="btn icono" data-mpx="${esc(x.id)}" aria-label="Quitar el marcador de «${esc(lab)}»">✕</button></li>`}).join("")}</ul>`
+    (l.length?`<ul class="lista-m mks">${l.map(x=>{const lab=etiquetaPos(x.cap,x.off);return `<li class="acc"><button class="fila-m" data-mp="${esc(x.id)}"><span><b>${esc(lab)}</b><small>${esc(fechaCorta(x.fecha))}</small></span><span class="nt-p" aria-label="página ${pagDe(x.cap,x.off)}">${pagDe(x.cap,x.off)}</span></button><button class="btn icono" data-mpx="${esc(x.id)}" aria-label="Quitar el marcador de «${esc(lab)}»">✕</button></li>`}).join("")}</ul>`
     :`<p class="hint">No hay marcadores. Toca el marcador de la barra de arriba para marcar la página en la que estás.</p>`);
   iconos(c);
 }
@@ -95,7 +94,7 @@ function itemNota(m){
   if(ab&&typeof relCarga==="function"){const f=(m.rel||[]).filter(k=>!buscaMarca(k)&&!REL.m.has(k));if(f.length)relCarga(f).then(ch=>{if(ch&&NT.abierto===m.id&&NT.cont)pintaNotas(NT.cont)})}
   return `<li class="nt${on?" sel":""}${ab?" ab":""}" data-id="${esc(m.id)}">
     ${sel?`<label class="nt-ck"><input type="checkbox" data-ntk="${esc(m.id)}" ${on?"checked":""}><span class="sr">Elegir «${esc(corto(m.texto,40))}»</span></label>`:""}
-    <button class="fila-m nt-b" data-m="${esc(m.id)}"><span class="nt-t"><span class="nt-tx"><span class="nt-x${m.color==="linea"?" linea":""}" style="--c:${c.css}">${esc(corto(m.texto,320))}</span></span>${(m.nota||"").trim()?`<span class="nt-n"><span class="sr">Nota: </span>${esc(m.nota.trim())}</span>`:""}${etqChips(m)}${typeof wkMarcaHTML==="function"?wkMarcaHTML(m.id):""}${typeof consMarcaHTML==="function"?consMarcaHTML(m):""}<small><span class="nt-pg">Pág. ${pagDe(m.cap,m.ini)}</span> · ${esc(fechaLarga(m.fecha))} · ${c.sim?c.sim+" ":""}${esc(c.nombre)}</small></span></button>
+    <button class="fila-m nt-b" data-m="${esc(m.id)}"><span class="nt-t"><span class="nt-tx"><span class="nt-x${m.color==="linea"?" linea":""}" style="--c:${c.css}">${esc(corto(m.texto,320))}</span></span>${(m.nota||"").trim()?`<span class="nt-n"><span class="sr">Nota: </span>${esc(m.nota.trim())}</span>`:""}${etqChips(m)}${typeof wkMarcaHTML==="function"?wkMarcaHTML(m.id):""}${typeof consMarcaHTML==="function"?consMarcaHTML(m):""}<small><span class="nt-pg">Pág. ${pagDe(m.cap,m.ini)}</span> · ${esc(fechaCorta(m.fecha))} · ${c.sim?c.sim+" ":""}${esc(c.nombre)}</small></span></button>
     ${sel?"":`<button class="btn icono nt-m" data-ntm="${esc(m.id)}" aria-expanded="${ab}" aria-label="Editar color y nota de «${esc(corto(m.texto,40))}»">···</button>`}
     ${ab?`<div class="nt-ed">
       <div class="colores mini" role="radiogroup" aria-label="Color del subrayado">${COLORES.map(k=>`<button class="col" role="radio" aria-checked="${k.id===m.color}" data-ntcol="${k.id}">${muestraCol(k)}${k.nombre}</button>`).join("")}</div>

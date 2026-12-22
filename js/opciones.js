@@ -103,6 +103,7 @@ async function entregar(blob,nombre){
 /* ===================== RUTAS ===================== */
 async function ruta(){
   const tok=++ruta0,h=location.hash.slice(1),m=h.match(/^(leer|resumen|pdf)\/(.+)$/);
+  if(m)sitioGuarda();   // 3.23: para volver al mismo sitio de la lista
   cerrarHoja(true);
   // 3.0: un PDF se abre en su propio lector (también si llega por #leer/, como «Al abrir: ir al último libro»)
   if(m&&m[1]==="leer"&&typeof esLibroPDF==="function"&&esLibroPDF(LIBROS.find(x=>x.id===m[2])||await DB.get("libros",m[2]).catch(()=>null)))m[1]="pdf";
@@ -110,7 +111,7 @@ async function ruta(){
   if(m&&m[1]==="pdf"){if(tok!==ruta0)return;cerrarLector();$("#resumen").hidden=true;if(VP.id!==m[2]||document.getElementById("visor-pdf").hidden)await abrirVisorPDF(m[2]);return}
   if(R&&(!m||m[1]!=="resumen")){R=null}
   if(!m){
-    cerrarLector();$("#resumen").hidden=true;$("#biblio").hidden=false;
+    cerrarLector();$("#resumen").hidden=true;const vuelve=$("#biblio").hidden;$("#biblio").hidden=false;if(vuelve)sitioVuelve(SITIO.get(sitioK()));
     try{await renderBiblio();if(TRAS_RUTA){const i=TRAS_RUTA;TRAS_RUTA=null;hojaSinArchivo(i)}}catch(e){$("#estante").innerHTML='<div class="vacio"><h2>No se puede usar el almacenamiento</h2><p>Este navegador no deja guardar libros aquí. Prueba a abrir la app desde Safari, fuera de la navegación privada.</p></div>'}
     $("#biblio").focus({preventScroll:true});return;
   }

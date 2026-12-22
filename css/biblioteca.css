@@ -9,7 +9,7 @@
 #lateral{display:none}
 #vista{flex:1;min-width:0;padding:env(safe-area-inset-top) max(1rem,env(safe-area-inset-right)) calc(5.6rem + env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left))}
 .cab{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:1rem 0 .7rem;flex-wrap:wrap}
-.cab h1{margin:0;font:700 2.1rem/1.1 "New York",ui-serif,Georgia,serif;letter-spacing:-.01em;min-width:0;overflow-wrap:anywhere}
+.cab h1{margin:0;font:700 2.1rem/1.1 "New York",ui-serif,Georgia,serif;letter-spacing:-.01em;min-width:0;overflow-wrap:break-word}
 .cab-b{display:flex;gap:.5rem;align-items:center}
 .btn.redondo{border-radius:22px;font-size:1.15rem;letter-spacing:.05em}
 #pestanas{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;justify-content:space-around;background:color-mix(in srgb,var(--bg) 90%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--line);padding:3px max(.5rem,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 3px) max(.5rem,env(safe-area-inset-left))}
@@ -57,13 +57,13 @@
 .vacio .grande{font-size:3rem}
 .vacio ol{text-align:left;max-width:30rem;margin:1rem auto;padding-left:1.4rem;line-height:1.5}
 /* estantería: portadas con su forma, alineadas abajo y con sombra */
-#estante{--mn:140px;display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--mn),1fr));gap:1.5rem 1.1rem;align-items:end;padding-top:.4rem}
+#estante{--mn:140px;display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--mn),1fr));gap:1.5rem 1.1rem;align-items:start;padding-top:.4rem}   /* 3.23: start: la caja de la portada mide siempre igual, así quedan a la misma altura aunque un título ocupe dos renglones */
 @media(min-width:900px){#estante{gap:2.2rem 1.6rem}}
 @media(min-width:1200px){#estante{--mn:168px;gap:2.4rem 2rem}}
 #estante[data-tam=s]{--mn:104px}#estante[data-tam=g]{--mn:176px}
 @media(min-width:1200px){#estante[data-tam=s]{--mn:128px}#estante[data-tam=g]{--mn:208px}}
 .lib{display:flex;flex-direction:column;min-width:0}
-.lib-p{border:0;padding:0;background:none;cursor:pointer;display:flex;align-items:flex-end;justify-content:center;width:100%;aspect-ratio:3/4.4;border-radius:4px}
+.lib-p{border:0;padding:0;background:none;cursor:pointer;display:flex;align-items:flex-end;justify-content:center;width:100%;aspect-ratio:3/4.4;min-height:0;border-radius:4px}
 .lib-p img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;border-radius:2px 4px 4px 2px;box-shadow:0 1px 2px rgba(0,0,0,.2),0 8px 18px rgba(0,0,0,.2)}
 .lib-p .falsa{aspect-ratio:2/3;height:100%;max-width:100%;border-radius:2px 4px 4px 2px;box-shadow:0 1px 2px rgba(0,0,0,.2),0 8px 18px rgba(0,0,0,.2)}
 .falsa{width:auto;display:flex;flex-direction:column;justify-content:space-between;padding:12% 10%;color:#fff;text-align:left;font-family:"New York",Georgia,serif}
@@ -72,7 +72,7 @@
 .falsa span[data-a]::after{content:attr(data-a)}
 .lib-t{display:none}
 .lib-i{display:flex;align-items:center;gap:.4rem;margin-top:.45rem;min-height:30px}
-.lib-e{font-size:.8rem;color:var(--mut);font-weight:600;white-space:nowrap}
+.lib-e{font-size:.8rem;color:var(--mut);font-weight:600;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .n-sub{font-size:.78rem;color:var(--mut);font-weight:600;margin-right:auto;display:inline-flex;align-items:center;gap:.25em;cursor:default}
 .n-sub svg.ic{width:1.25em;height:1.25em;stroke-width:1.8}
 .nuevo{display:inline-block;background:var(--nuevo);color:var(--nuevof);font-size:.68rem;font-weight:800;letter-spacing:.05em;padding:.2em .65em;border-radius:20px}
@@ -211,7 +211,7 @@
 /* cabecera en el móvil: una sola fila */
 @media(max-width:620px){
   .cab{flex-wrap:nowrap;padding-top:.8rem}
-  .cab h1{font-size:1.75rem}
+  .cab h1{font-size:min(1.75rem,7.2vw)}
   .cab-b{flex:none;gap:.4rem}
   #b-elegir{display:none}
 }
@@ -226,7 +226,14 @@
 /* Ordenar y ver: los criterios en dos columnas */
 .ord-g{display:grid;grid-template-columns:1fr 1fr;column-gap:.4rem}
 .ord-g>.hint{grid-column:1/-1}
-.mv-elegir{margin-bottom:.9rem}
+.acc4.mv-acc{grid-template-columns:repeat(auto-fit,minmax(5rem,1fr))}
+.mv-seg button{font-size:.88rem;white-space:nowrap;padding:0 .3em;min-width:0}
+html[data-fs=xg] .mv-seg button{font-size:.78rem}
+/* 3.23: Buscar sin nada escrito */
+.bt-vac{grid-column:1/-1}
+.bt-vac section{margin:1.1rem 0}
+.bt-vac .chips button{font-weight:500}
+.bt-vac .bt-h{margin:.2rem 0 .5rem}
 /* portadas más suaves en oscuro */
 [data-t=oscuro] .lib-p img,[data-t=oscuro] .lib-p .falsa{filter:brightness(.88)}
 

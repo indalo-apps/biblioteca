@@ -136,17 +136,17 @@
 .est-h{font-size:1.05rem;margin:1.3rem 0 .5rem}
 .est-bar{display:block;width:100%;height:auto;max-width:560px}
 .est-bar rect{fill:var(--ac)}.est-bar rect.cero{fill:var(--line)}
-.est-bar text{font:600 10px system-ui,sans-serif;fill:var(--fg);text-anchor:middle}
+.est-bar text{font:600 12px system-ui,sans-serif;fill:var(--fg);text-anchor:middle}
 .est-bar text.m{font-weight:500;fill:var(--mut)}
 .est-cal{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:.2rem}
-.est-cal svg{display:block;min-width:620px;width:100%;max-width:900px;height:auto}
+.est-cal svg{display:block;width:880px;height:auto}
 .est-cal circle{fill:var(--fg)}.est-cal circle.nada{fill:var(--line)}
-.est-cal text{font:500 9px system-ui,sans-serif;fill:var(--mut)}
+.est-cal text{font:500 12px system-ui,sans-serif;fill:var(--mut)}
 .est-ley{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;color:var(--mut);font-size:.8rem;margin:.3rem 0 0}
 .est-ley svg{width:16px;height:16px}.est-ley circle{fill:var(--fg)}
 .est-ley-t{flex-basis:100%}
 .est-libros{list-style:none;margin:.6rem 0 0;padding:0}
-.est-libros .fila-m{display:flex;align-items:center;gap:.8rem;width:100%;text-align:left;min-height:44px}
+.est-libros .fila-m{display:flex;align-items:center;gap:.8rem;width:100%;text-align:left;min-height:44px;border:0;background:none;padding:.35rem 0;color:inherit;cursor:pointer}
 .est-libros img,.est-libros i{width:36px;aspect-ratio:2/3;object-fit:cover;border-radius:3px;flex:none;display:block}
 .est-libros span{display:flex;flex-direction:column;min-width:0}.est-libros small{color:var(--mut)}
 .est-top{margin:0;padding-left:1.4rem}

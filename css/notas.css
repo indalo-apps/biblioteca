@@ -123,6 +123,8 @@
 .rel-otro{margin-top:.4rem}
 /* Notas con cuatro pestañas: caben en el iPhone (los números se ven en cada pestaña al abrirla) */
 .pest-notas{overflow-x:auto;scrollbar-width:none}
+/* 3.23: con la letra «Muy grande», las cuatro pestañas en dos filas para que se vean todas */
+@media(max-width:480px){html[data-fs=xg] .pest-notas{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line)}html[data-fs=xg] .pest-notas button{border:0}html[data-fs=xg] .pest-notas button:not([aria-pressed=true]){background:var(--card)}}
 .pest-notas button{flex:1 1 auto;padding:0 .4em;white-space:nowrap;font-size:.9rem}
 @media(max-width:440px){.pest-notas small{display:none}}
 /* 3.17 · Notas: filtros que se combinan, vistas, grupos plegables, elegir varios */
@@ -130,9 +132,13 @@
 .ng-res{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
 .ng-res .nt-cuenta{flex:1 1 12rem}
 .btn.mini{min-height:44px;font-size:.88rem;padding:0 .8em}
+.ng-pie{display:flex;flex-wrap:wrap;align-items:center;gap:0 .6rem;margin-bottom:.4rem}
+.ng-pie .ng-res{flex:1 1 9rem}
+.ng-pie .ng-acts{flex:none}
 .ng-acts{flex-wrap:wrap;gap:.4rem;margin:.2rem 0 .4rem}
 .ng-acts .btn small{opacity:.8;margin-left:.25em}
-.ng-acc{display:flex;flex-direction:column;gap:.55rem}
+.ng-acc{display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:.55rem}   /* 3.23: nowrap: heredaba «wrap» de .nt-acc y se salía de la pantalla del iPhone */
+.ng-acc>*{min-width:0;max-width:100%}
 .ng-sel{display:flex;flex-wrap:wrap;gap:.4rem}
 .ng-el{flex-direction:column;align-items:flex-start;justify-content:center;gap:0;min-height:48px;padding:.25rem .8rem;text-align:left;max-width:100%}
 .ng-el-k{font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)}

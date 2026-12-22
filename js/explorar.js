@@ -26,8 +26,13 @@ function gruposDe(tipo){
       const x=g.get(k);x.nombres.set(n,(x.nombres.get(n)||0)+1);if(!x.libros.includes(m))x.libros.push(m)}
   }
   return [...g.values()].map(x=>{const n=[...x.nombres.entries()].sort((a,b)=>b[1]-a[1])[0][0];
-    return {k:x.k,n,libros:x.libros,orden:tipo==="aut"?ORDEN.claveAutor({autor:n,idioma:(x.libros[0]||{}).idioma||"es"}):plano(n)}})
+    return {k:x.k,n,libros:x.libros,orden:tipo==="aut"?ordenAutor(n,x.libros):plano(n)}})
     .sort((a,b)=>a.orden.localeCompare(b.orden,"es",{numeric:true}));
+}
+// 3.23: si algún libro trae (o le has puesto en «Datos del libro») el autor para ordenar, vale para todos los de ese autor
+function ordenAutor(n,libros){
+  const c=libros.find(m=>/,/.test(m.autorOrden||"")&&autoresDe(m).length===1);
+  return ORDEN.claveAutor({autor:n,autorOrden:c?c.autorOrden:"",idioma:(libros[0]||{}).idioma||"es"});
 }
 const grupoDe=(tipo,k)=>gruposDe(tipo).find(x=>x.k===k)||null;
 const enAutor=(m,k)=>autoresDe(m).some(a=>claveNombre(a)===k);
@@ -112,9 +117,25 @@ function btCuerpo(k){
   return `<ul class="lista-m bt-l">${l.slice(0,vis).map(({m,en,i,f})=>
     `<li><button class="fila-m" data-btm="${esc(m.id)}"><span class="bq-t">${en==="t"?trozo(m.texto,i,f):`«${esc(corto(m.texto,70))}»<br>Nota: ${trozo(m.nota,i,f,40,60)}`}<small>${esc(titulo(m.libro))} · ${esc(fechaCorta(m.mod||m.fecha))}</small></span></button></li>`).join("")}</ul>${btMas(k,l.length,vis)}`;
 }
+/* 3.23: Buscar sin nada escrito: lo último que has buscado (en este dispositivo, «bib.buscadas») y atajos */
+const BT_REC=8,btRecientes=()=>{const l=store.get("bib.buscadas",[]);return Array.isArray(l)?l.filter(x=>typeof x==="string"&&x):[]};
+function btApunta(q){q=String(q||"").trim().replace(/\s+/g," ").slice(0,80);if(plano(q).length<3)return;
+  store.set("bib.buscadas",[q,...btRecientes().filter(x=>plano(x)!==plano(q))].slice(0,BT_REC))}
+const btLeyendo=()=>LIBROS.filter(m=>!m.terminado&&!esNuevo(m)&&!m.sinArchivo&&m.tipo!=="pdf").sort((a,b)=>(b.ultimo||0)-(a.ultimo||0))[0];
+function btVacio(){
+  const rec=btRecientes(),ley=btLeyendo(),duda=COLORES.find(c=>c.id==="rosa"),hay=NMARC.size>0;
+  const fila=(at,ic,t,s)=>`<button class="sub-b" ${at}><span data-i="${ic}"></span><span class="sub-t"><b>${esc(t)}</b>${s?`<small>${esc(s)}</small>`:""}</span><span class="sub-f" aria-hidden="true">›</span></button>`;
+  return `<div class="bt-vac"><p class="hint">Busca el título o el autor de un libro, o una palabra de tus subrayados, tus notas, tus cuadernos o del texto de tus libros.</p>
+    ${rec.length?`<section aria-labelledby="bt-rh"><div class="ini-h"><h2 class="bt-h" id="bt-rh">Búsquedas recientes</h2><button class="btn mini" data-btrec0>Borrar</button></div><div class="chips envuelve">${rec.map(q=>`<button data-btrec="${esc(q)}">${esc(corto(q,40))}</button>`).join("")}</div></section>`:""}
+    ${hay||ley?`<section aria-labelledby="bt-ah"><h2 class="bt-h" id="bt-ah">Ir directamente a</h2><div class="idx">${ley?fila(`data-btir="libro"`,"lupa","Buscar en el libro que lees",ley.titulo):""}${hay?(duda?fila(`data-btir="duda"`,"notas","Subrayados de «"+duda.nombre+"»","De todos los libros"):"")+fila(`data-btir="nota"`,"lapiz","Subrayados con nota","De todos los libros")+fila(`data-btir="esencial"`,"esencial","Esenciales","Los que has marcado como imprescindibles"):""}</div></section>`:""}</div>`;
+}
+function btIr(k){
+  if(k==="libro"){const m=btLeyendo();if(!m)return;BUSCA_EN={libro:m.id,q:""};location.hash="#leer/"+m.id;return}
+  ngPonFiltro(k==="duda"?{tipos:["rosa"]}:k==="nota"?{conNota:true}:{fijadas:true});NG.sel=null;NG.pest="res";store.set("bib.ng-pest","res");irVista("notas");
+}
 async function pintaBuscarTodo(cont,q,libros,mk){
   const qq=q.trim();
-  if(plano(qq).replace(/\s+/g,"").length<2){BT_R=null;cont.innerHTML=`<div class="vacio"><p>Escribe arriba qué buscar: el título o el autor de un libro, o una palabra de tus subrayados, tus notas, tus cuadernos o del texto de tus libros.</p></div>`;return}
+  if(plano(qq).replace(/\s+/g,"").length<2){BT_R=null;cont.innerHTML=btVacio();iconos(cont);return}
   const tok=++BT.tok;clearTimeout(BT.t);
   const re=reBusca(qq),ids=new Set(LIBROS.map(l=>l.id)),ms=(await DB.todos("marcas")).filter(m=>ids.has(m.libro));if(tok!==BT.tok)return;
   const t=[],n=[];for(const m of ms){re.lastIndex=0;const tx=String(m.texto||""),no=String(m.nota||"");
@@ -168,7 +189,11 @@ function pintaTexto(res,fin,sin){
   return html;
 }
 // pinta los libros con el mismo aspecto que en el estante (la función la pone app.js)
+document.getElementById("b-buscar").addEventListener("change",e=>btApunta(e.target.value));   // al terminar de escribir (Buscar, o tocar un resultado)
 document.getElementById("estante").addEventListener("click",e=>{
+  const rq=e.target.closest("[data-btrec]");if(rq){const i=document.getElementById("b-buscar");FILTRO.q=i.value=rq.dataset.btrec;btApunta(FILTRO.q);pintaEstante();return}
+  if(e.target.closest("[data-btrec0]")){store.set("bib.buscadas",[]);pintaEstante();document.getElementById("b-buscar").focus({preventScroll:true});return}
+  const ai=e.target.closest("[data-btir]");if(ai)return btIr(ai.dataset.btir);
   const ix=e.target.closest("[data-idx]");if(ix){irVista(ix.dataset.idx,ix.dataset.k);return}
   const bm=e.target.closest("[data-btm]");if(bm){DB.get("marcas",bm.dataset.btm).then(m=>{if(m)ngIr(m)});return}
   const mas=e.target.closest("[data-btmas]");if(mas&&BT_R){const k=mas.dataset.btmas,c=document.getElementById("bt-"+k);BT_R.max[k]+=BT_TANDA[k]*2;

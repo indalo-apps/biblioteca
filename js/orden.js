@@ -17,14 +17,32 @@ function claveTitulo(m){
   const re=new RegExp("^(?:(?:"+pal.join("|")+")\\s+"+(apo.length?"|(?:"+apo.join("|")+")['’]\\s*":"")+")");
   return t.replace(re,"").replace(/^[\s"'«“‘]+/,"")||t;
 }
-/* Autor por apellido: el «file-as» del EPUB si lo trae («Garfield, Simon»); si no, se deduce:
-   en español, con tres palabras o más, desde la segunda («García Márquez»); en los demás, la última («Garfield»). */
-const PART=new Set(["de","del","la","las","los","y","van","von","der","den","da","di","du","le","dos","das","mc","mac"]);
+/* Autor por apellido: el «file-as» del EPUB si lo trae de verdad («Garfield, Simon»; muchos repiten el nombre tal cual,
+   y ese no vale); si no, se deduce (3.23). Las partículas en minúscula no cuentan: «Sergio del Molino» va en la M.
+   - Nombre de pila extranjero («Henry David Thoreau»): la última palabra, sea cual sea el idioma del libro (traducciones).
+   - Nombre español, o libro en español: se saltan los nombres de pila y las iniciales del medio («Ana María Matute»,
+     «Nassim Nicholas Taleb») y quedan los apellidos («García Márquez»).
+   - En los demás, la última palabra.
+   Fuera de PILA a propósito los que también son apellido: Martín, Alonso, Vicente, Tomás, Ramón… */
+const PART=new Set(["de","del","la","las","los","y","e","van","von","der","den","ter","ten","da","di","do","du","le","dos","das","af","av","zu","al","el","ibn","bin"]);
+const PILA_ES=new Set("ana maria jose juan luis carlos antonio javier francisco manuel miguel angel jesus pedro pablo rafael fernando alberto alejandro eduardo enrique ignacio joaquin julio mario ricardo roberto sergio carmen isabel elena teresa pilar rosa laura marta lucia cristina beatriz mercedes concepcion dolores josefa irene almudena camilo gabriel gonzalo gustavo jaime jorge andres arturo emilio federico felix guillermo hector ivan leopoldo octavio oscar ruben salvador victor xavier jordi josep joan pere montserrat nuria eva sara raquel silvia monica patricia sonia susana veronica esther gloria lola belen rocio inmaculada mar cesar esteban eugenio agustin benito diego domingo lorenzo".split(" "));
+const PILA_EX=new Set("adam alan albert alexander alfred alice allan allen amy andrew ann anna anne anthony arthur barbara benjamin bernard bertrand bill bob brian bruce catherine charles charlotte christian christine christopher claude clive cormac daniel dale dan dave donald dorothy douglas edgar edward elizabeth emily eric erich ernest eugene francis frank franz frederick friedrich fyodor george gilbert graham hans harold harper harry heinrich helen henry herbert herman hermann howard hugh immanuel jack jacques james jane jean jeffrey jennifer jerome jerry jim joe john jonathan joseph joyce judith julian julia jules karen karl kate katherine kenneth kurt lawrence leo leonard lewis louis louise ludwig malcolm margaret mark martha mary matthew max michael mihaly neil nicholas nick noam noah oliver patrick paul peter philip pierre ralph raymond rebecca rene richard robert robin roger ronald rudolf rudyard russell ruth samuel sarah sigmund simone stephen steven stefan stuart susan sylvia ted terry theodor theodore thomas tim timothy toni truman umberto ursula virginia vladimir walter wilhelm will william wolfgang david luther ellen marie".split(" "));
+const COMPUESTO=/^(.*\S)\s+((?:conan doyle|garcia lorca|vaughan williams|lloyd george|lloyd wright|bulwer lytton|burke harris|carter brown))$/;
+const ENTERO=/^(varios autores|vv\.? ?aa\.?|aa\.? ?vv\.?|anonimo|sun tzu|sun zi|lao tse|lao tzu|laozi|mao zedong|marco aurelio|leonardo da vinci|(san|santa|santo|saint|fray|sor|papa) .+)$/;
 function claveAutor(m){
-  if(m.autorOrden&&m.autorOrden.trim())return fold(m.autorOrden);
-  const a=String(m.autor||"").split(/,|;|\s+y\s+|\s+and\s+|\s+&\s+/)[0].trim();if(!a)return "";
+  const ao=String(m.autorOrden||"").trim(),junta=s=>fold(s).replace(/[\s.]+/g," ").trim();
+  if(ao&&(ao.includes(",")||!/\s/.test(ao)||junta(ao)!==junta(m.autor)))return fold(ao);
+  const todo=String(m.autor||"").trim(),inv=todo.match(/^([^,;]+),\s*([^,;]+)$/);
+  if(inv&&(!/\s/.test(inv[1].trim())||!/\s/.test(inv[2].trim())))return fold(inv[1].trim()+", "+inv[2].trim());   // «Garfield, Simon»: ya viene por apellido
+  const a=todo.split(/,|;|\s+y\s+|\s+and\s+|\s+&\s+/)[0].trim();if(!a)return "";
+  const fa=junta(a);if(ENTERO.test(fold(a))||ENTERO.test(fa))return fold(a);
+  const cp=fa.match(COMPUESTO);if(cp)return cp[2]+", "+cp[1];
   const p=a.split(/\s+/);if(p.length===1)return fold(a);
-  let i;if(/^(es|ca|gl|eu)/.test(m.idioma||"es")&&p.length>=3)i=1;else{i=p.length-1;while(i>1&&PART.has(fold(p[i-1])))i--}
+  const part=w=>w===w.toLowerCase()&&PART.has(fold(w)),ini=w=>/^(\p{L}\.)+$/u.test(w)||/^\p{Lu}$/u.test(w),u=p.length-1,f=p.map(fold);
+  const esp=!PILA_EX.has(f[0])&&(PILA_ES.has(f[0])||/^(es|ca|gl|eu)/.test(m.idioma||"es"));
+  let i=u;
+  if(esp){i=1;while(i<u&&(part(p[i])||ini(p[i])||PILA_ES.has(f[i])||PILA_EX.has(f[i])||(i===1&&/^(juan|jose|luis)$/.test(f[0])&&/^(ramon|vicente|tomas)$/.test(f[1]))))i++}
+  else while(i>1&&!part(p[i-1])&&PART.has(f[i-1]))i--;   // «Ursula K. Le Guin», con mayúscula: es parte del apellido
   return fold(p.slice(i).join(" ")+", "+p.slice(0,i).join(" "));
 }
 const empezado=m=>!m.terminado&&(m.prog>0||(m.pos&&(m.pos.cap>0||m.pos.off>0)));

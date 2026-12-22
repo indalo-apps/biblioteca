@@ -28,7 +28,20 @@ async function renderBiblio(){
   avisoCopia(n,ant);avisoSinArchivo();if(typeof nubeAvisoBiblio==="function")nubeAvisoBiblio();
   pintaEstante();
 }
-function irVista(v,col){
+/* 3.23: cada lista recuerda por dónde ibas. Al cerrar un libro, un PDF o el resumen se vuelve al mismo sitio, y también al
+   cambiar de sección (barra de abajo o lateral) y volver. Tocar la sección en la que ya estás lleva arriba.
+   Lo que se pinta después (Notas e Inicio se terminan de pintar con datos de la base) no lo mueve: se comprueba durante un
+   segundo, y se deja en cuanto tocas la pantalla, la rueda o una tecla. */
+const SITIO=new Map();let sitioTok=0;
+const sitioK=()=>FILTRO.vista+"|"+FILTRO.col+(FILTRO.vista==="notas"?"|"+(NG.pest||"res"):"");
+function sitioGuarda(){if(!$("#biblio").hidden)SITIO.set(sitioK(),Math.round(scrollY))}
+function sitioVuelve(y){
+  const tok=++sitioTok;let n=0;if(!y)return;
+  const paso=()=>{if(tok!==sitioTok||$("#biblio").hidden)return;if(Math.abs(scrollY-y)>2)scrollTo(0,y);if(++n<12)setTimeout(paso,80)};paso();
+}
+["pointerdown","touchstart","wheel","keydown"].forEach(t=>addEventListener(t,()=>{sitioTok++},{capture:true,passive:true}));
+function irVista(v,col,o){
+  sitioGuarda();const antes=sitioK();
   if(SEL.on){SEL.on=false;SEL.ids.clear();document.body.classList.remove("eligiendo");$("#barra-sel").hidden=true}
   const deVg=FILTRO.vista==="vg";
   FILTRO.vista=v;FILTRO.col=CON_CLAVE.includes(v)?(col||""):"";
@@ -37,7 +50,7 @@ function irVista(v,col){
   store.set("bib.filtro",v==="vg"?F0():FILTRO.f);
   if(v!=="buscar"){FILTRO.q="";$("#b-buscar").value=""}
   store.set("bib.vista",v);store.set("bib.col",FILTRO.col);
-  pintaEstante();scrollTo(0,0);
+  pintaEstante();scrollTo(0,0);sitioVuelve(o&&o.sitio&&sitioK()!==antes?SITIO.get(sitioK()):0);
   if(v==="buscar")setTimeout(()=>$("#b-buscar").focus({preventScroll:true}),60);
 }
 function pintaNav(){
@@ -60,6 +73,7 @@ function pintaNav(){
   });
   const bc=$("#b-cols"),lib=["todo","para-leer","terminados","col","carp","vg","autores","series","aut","ser"].includes(FILTRO.vista),arriba=FILTRO.col.split(SEP)[0];
   bc.hidden=!lib||!LIBROS.length||SEL.on;
+  const bcX=bc.scrollLeft;
   bc.innerHTML=[`<button data-col="" aria-pressed="${FILTRO.vista==="todo"}">Todo</button>`,`<button data-v="para-leer" aria-pressed="${FILTRO.vista==="para-leer"}">Para leer</button>`,`<button data-v="terminados" aria-pressed="${FILTRO.vista==="terminados"}">Terminados</button>`,`<button data-v="autores" aria-pressed="${v==="autores"||v==="aut"}"><span data-i="persona"></span>Autores</button>`,...(LIBROS.some(m=>m.serie)?[`<button data-v="series" aria-pressed="${v==="series"||v==="ser"}"><span data-i="serie"></span>Series</button>`]:[]),
     ...propias.filter(c=>!COL.nivel(c)).map(c=>`<button data-col="${esc(c)}" aria-pressed="${FILTRO.vista==="col"&&arriba===c}">${esc(c)}</button>`),
     ...vgs.map(g=>`<button data-vg="${esc(g.id)}" aria-pressed="${FILTRO.vista==="vg"&&FILTRO.col===g.id}"><span data-i="filtro"></span>${esc(g.n)}</button>`),
@@ -67,6 +81,9 @@ function pintaNav(){
     ...carps.filter(c=>!COL.nivel(c)).map(c=>`<button data-carp="${esc(c)}" aria-pressed="${FILTRO.vista==="carp"&&arriba===c}"><span data-i="carpeta"></span>Carpeta ${esc(c)}</button>`)].join("");
   latPliega();
   iconos($("#lateral"));iconos(bc);
+  // 3.23: la fila se queda donde estaba y el elegido se ve entero
+  bc.scrollLeft=bcX;const be=bc.querySelector("[aria-pressed=true]");
+  if(be&&!bc.hidden){const r=be.getBoundingClientRect(),c=bc.getBoundingClientRect(),m=36;if(c.width&&r.right>c.right-m)bc.scrollLeft+=r.right-c.right+m;else if(c.width&&r.left<c.left+m)bc.scrollLeft+=r.left-c.left-m}
 }
 /* 3.12: grupos de la barra lateral que se pliegan (solo en este dispositivo, «bib.lat-pleg»). Por año y Carpeta de libros
    empiezan plegados. Un grupo con lo que estás viendo dentro se enseña abierto aunque esté plegado. */
@@ -105,8 +122,8 @@ $("#lateral").addEventListener("click",e=>{const b=e.target.closest("[data-lg]")
   if(p[b.dataset.lg]&&caja&&caja.querySelector(".lat-i.on")){b.setAttribute("aria-expanded","true");caja.hidden=false;toast("Se queda abierto mientras estés en una de sus colecciones");return}
   latPliega()});
 const VACIO=()=>`<div class="vacio"><div class="grande" aria-hidden="true"><span data-i="libros"></span></div><h2>Tu biblioteca está vacía</h2>
-  <p>Añade un libro en formato <b>EPUB</b> desde la app Archivos de tu móvil (o arrástralo aquí en el ordenador). Se queda guardado solo en este dispositivo.</p>
-  <ol><li>Toca <b>Añadir libro</b>.</li><li>Elige el archivo (EPUB, PDF, TXT, Markdown o cómic CBZ).</li><li>Ábrelo y, para subrayar, <b>mantén el dedo sobre una palabra y arrastra</b>. Para elegir el color, toca el centro de la página y luego <b>Subrayar</b>.</li></ol></div>`;
+  <p>Añade tus libros desde la app Archivos de tu móvil (o arrástralos aquí en el ordenador). Valen <b>EPUB, PDF, TXT, Markdown y cómics CBZ</b>, y se quedan guardados solo en este dispositivo.</p>
+  <ol><li>Toca <b>Añadir libro</b>.</li><li>Elige el archivo.</li><li>Ábrelo y, para subrayar, <b>mantén el dedo sobre una palabra y arrastra</b>. Para elegir el color, toca el centro de la página y luego <b>Subrayar</b>.</li></ol></div>`;
 // 2.38: el autor va como contenido de CSS: así lo que se lee en la portada coincide con el nombre del botón («Abrir «título», de autor»)
 const portadaFalsa=m=>`<div class="falsa" aria-hidden="true" style="background:${colorDe(m.id)}"><b>${esc(m.titulo)}</b><span data-a="${esc(m.autor||"")}"></span></div>`;
 /* 2.38: con cientos de libros, crear todas las portadas a la vez tardaba más de medio segundo en el iPhone. En la biblioteca,
@@ -219,6 +236,7 @@ function pintaEstante(){
   $("#b-filtro").classList.toggle("act",nf>0&&v!=="vg");$("#b-filtro-n").textContent=nf&&v!=="vg"?nf:"";
   $("#b-filtro").setAttribute("aria-label",nf&&v!=="vg"?`Filtrar, ${nf} filtro${nf===1?"":"s"} puesto${nf===1?"":"s"}`:"Filtrar");
   $("#filtro-res").innerHTML="";pintaSub();
+  $("#aviso-copia").hidden=v==="notas"||v==="buscar";   // 3.23: el recordatorio de copia, solo donde están los libros
   ini.hidden=v!=="inicio";cont.hidden=v==="inicio";
   if(v==="inicio"){cont.innerHTML="";pintaInicio();return}
   ini.innerHTML="";
@@ -267,8 +285,12 @@ function menuVista(btn){
   const ops2=()=>`<option value="">Nada más</option>`+grupos.map(gr=>`<optgroup label="${esc(gr)}">${ORDEN.L.filter(o=>o.g===gr&&o.k!==FILTRO.orden).map(o=>`<option value="${o.k}"${o.k===FILTRO.orden2?" selected":""}>${esc(o.t)}</option>`).join("")}</optgroup>`).join("");
   const hijas=enCol?COL.hijas(coleccionesDe(),FILTRO.col).length:0;
   const hayElegir=VISTAS_LIB.includes(FILTRO.vista)&&LIBROS.length>0;
-  const h=abrirHoja("Ordenar y ver",`${hayElegir?`<button class="btn block mv-elegir" data-vx2="elegir"><span data-i="terminado"></span>Elegir varios libros</button>`:""}${hayElegir&&typeof abrirLimpieza==="function"?`<button class="btn block mv-elegir" data-vx2="limpiar"><span data-i="escoba"></span>Limpiar la biblioteca</button>`:""}${VISTAS_LIB.includes(FILTRO.vista)&&typeof abrirArticulo==="function"?`<button class="btn block mv-elegir" data-vx2="articulo"><span data-i="web"></span>Añadir un artículo de la web</button>`:""}<div class="hint" id="mv-c">Ver como</div><div class="seg" role="group" aria-labelledby="mv-c"><button data-como="titulos" aria-pressed="${FILTRO.como==="titulos"}"><span data-i="rejilla"></span> Con títulos</button><button data-como="rejilla" aria-pressed="${FILTRO.como==="rejilla"}"><span data-i="rejilla"></span> Solo portadas</button><button data-como="lista" aria-pressed="${FILTRO.como==="lista"}"><span data-i="vlista"></span> Lista</button></div>
-    <div class="hint" id="mv-t" style="margin-top:.8rem">Tamaño de las portadas</div><div class="seg" role="group" aria-labelledby="mv-t"><button data-tam="s" aria-pressed="${TAM_P()==="s"}">Pequeñas</button><button data-tam="m" aria-pressed="${TAM_P()==="m"}">Medianas</button><button data-tam="g" aria-pressed="${TAM_P()==="g"}">Grandes</button></div>
+  // 3.23: primero lo de ver; las acciones, en una fila aparte
+  const enLib=VISTAS_LIB.includes(FILTRO.vista),bAcc=(k,ic,t,l)=>`<button class="btn" data-vx2="${k}" aria-label="${l}"><span data-i="${ic}"></span>${t}</button>`;
+  const acc=(hayElegir?bAcc("elegir","terminado","Elegir varios","Elegir varios libros"):"")+(hayElegir&&typeof abrirLimpieza==="function"?bAcc("limpiar","escoba","Limpiar","Limpiar la biblioteca"):"")+(enLib&&typeof abrirArticulo==="function"?bAcc("articulo","web","Artículo web","Artículo web: añadirlo como libro"):"");
+  const h=abrirHoja("Ordenar y ver",`<div class="hint" id="mv-c">Ver como</div><div class="seg mv-seg" role="group" aria-labelledby="mv-c"><button data-como="titulos" aria-pressed="${FILTRO.como==="titulos"}">Con títulos</button><button data-como="rejilla" aria-pressed="${FILTRO.como==="rejilla"}">Solo portadas</button><button data-como="lista" aria-pressed="${FILTRO.como==="lista"}">Lista</button></div>
+    <div class="hint" id="mv-t" style="margin-top:.8rem">Tamaño de las portadas</div><div class="seg mv-seg" role="group" aria-labelledby="mv-t"><button data-tam="s" aria-pressed="${TAM_P()==="s"}">Pequeñas</button><button data-tam="m" aria-pressed="${TAM_P()==="m"}">Medianas</button><button data-tam="g" aria-pressed="${TAM_P()==="g"}">Grandes</button></div>
+    ${acc?`<div class="hint" id="mv-a" style="margin-top:.8rem">Con tus libros</div><div class="acc4 mv-acc" role="group" aria-labelledby="mv-a">${acc}</div>`:""}
     <div class="hint" id="mv-s" style="margin-top:.8rem">Sentido</div><div class="seg mini" role="group" aria-labelledby="mv-s" id="mv-sen">${sentido(FILTRO.orden,"asc")}</div>
     <h3 id="mv-o">Ordenar por</h3>
     ${grupos.map((gr,i)=>`<div class="ord-g" role="group" aria-labelledby="mv-g${i}"><div class="hint" id="mv-g${i}">${esc(gr)}</div>${ORDEN.L.filter(o=>o.g===gr).map(o=>`<button class="ord-b" data-ord="${o.k}" aria-pressed="${FILTRO.orden===o.k}"><span class="ord-v" aria-hidden="true">✓</span>${esc(o.t)}</button>`).join("")}</div>`).join("")}
@@ -350,7 +372,7 @@ function nuevaColeccion(padre){
   });
 }
 document.querySelectorAll("#lateral,#pestanas").forEach(n=>n.addEventListener("click",e=>{const b=e.target.closest("[data-nav]");if(!b)return;
-  if(b.dataset.nav==="nueva-col")return nuevaColeccion();irVista(b.dataset.nav,b.dataset.ncol)}));
+  if(b.dataset.nav==="nueva-col")return nuevaColeccion();irVista(b.dataset.nav,b.dataset.ncol,{sitio:true})}));
 $("#b-buscar").addEventListener("input",e=>{FILTRO.q=e.target.value;pintaEstante()});
 $("#b-vista").addEventListener("click",e=>menuVista(e.currentTarget));
 $("#b-filtro").addEventListener("click",e=>menuFiltro(e.currentTarget));
@@ -406,7 +428,7 @@ async function opcionesLibro(id,btn){
     ${ubicHtml(m,true)}${lnDondeHtml(m)}
     <div class="lista-b"><button class="btn block primario" data-x="leer">${m.sinArchivo?(lnPuedeBajar(m.id)?"Bajar de tu nube y leer":"Elegir el archivo para leerlo"):esNuevo(m)?"Empezar a leer":"Seguir leyendo"}</button>
     <div class="acc4" role="group" aria-label="Acciones del libro">
-    <button class="btn" data-x="resumen" aria-label="Resumen de subrayados (${n})"><span data-i="resumen"></span>Resumen${n?` <small>${n}</small>`:""}</button>
+    <button class="btn" data-x="resumen" aria-label="Resumen${n?` ${n} subrayado${n===1?"":"s"}`:" de subrayados"}"><span data-i="resumen"></span>Resumen${n?` <small>${n}</small>`:""}</button>
     ${m.terminado?"":`<button class="btn" data-x="paraleer" aria-pressed="${!!m.paraLeer}" aria-label="${m.paraLeer?"Para leer: quitar de «Para leer»":"Para leer: añadir a «Para leer»"}"><span data-i="paraleer"></span>Para leer</button>`}
     <button class="btn" data-x="terminado" aria-pressed="${!!m.terminado}" aria-label="${m.terminado?"Terminado: marcar como no terminado":"Terminado: marcar como terminado"}"><span data-i="terminado"></span>Terminado</button>
     <button class="btn" data-x="cols" aria-label="Colecciones${(m.colecciones||[]).length?": "+esc(m.colecciones.join(", ")):""}"><span data-i="coleccion"></span>Colecciones${(m.colecciones||[]).length?` <small>${m.colecciones.length}</small>`:""}</button></div>
