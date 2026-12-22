@@ -113,11 +113,16 @@ class Lector{
        Registro de parones del iPad de Carlos; fallos 185614, 228907 y 222654 de WebKit). Se decide en el primer movimiento del dedo */
     v.addEventListener("touchmove",e=>{
       const d=this.dz;if(d){d.nm++;if(!e.cancelable)d.nc++}
-      if(!this.continuo||!e.cancelable)return;
-      if(this.g&&this.g.m!=="off"&&this.g.a!=null){e.preventDefault();if(d)d.sub=true;return}
+      if(!this.continuo||(!e.cancelable&&!d))return;
+      if(e.cancelable&&this.g&&this.g.m!=="off"&&this.g.a!=null){e.preventDefault();if(d)d.sub=true;return}
       if(!d||e.touches.length!==1)return;
-      if(d.tope==null){const dy=e.touches[0].clientY-d.y;if(!dy)return;d.tope=dy>0?d.top<=1:d.top>=d.max-1}
-      if(d.tope)e.preventDefault();
+      const y=e.touches[0].clientY,t=e.timeStamp||performance.now();
+      if(d.tope==null){const dy=y-d.y;if(!dy)return;d.tope=dy>0?d.top<=1:d.top>=d.max-1;if(d.tope)this.llevaEmpieza(d,d.y,d.t)}
+      /* 3.23.1: el gesto anulado ya no deja el texto quieto: lo lleva la app. Antes, un solo píxel hacia abajo al apoyar el dedo en el
+         principio del capítulo anulaba el gesto entero y, aunque luego se subiera el dedo, el texto no se movía.
+         Y si Safari no responde (el dedo ha recorrido más de 24 px en más de 80 ms y el texto sigue en el mismo sitio), también lo lleva la app */
+      if(!d.lleva&&this.sinRespuesta(d,y,t)){d.resc=true;this.llevaEmpieza(d,y,t)}
+      if(d.lleva){if(e.cancelable)e.preventDefault();this.llevaSigue(d,y,t)}
     },{passive:false});
     /* 3.22.6: se apunta en el Registro de parones (Ajustes › Mantenimiento) cada deslizamiento que no mueve el texto pudiendo moverlo.
        Solo mira (escuchas pasivas): no cambia nada de cómo responde el dedo.
@@ -131,21 +136,23 @@ class Lector{
     if(vv)vv.addEventListener("scroll",()=>{if(this.continuo&&this.activo())otro("vista")},{passive:true});
     v.addEventListener("pointercancel",()=>{if(this.dz)this.dz.pc=1},{passive:true});
     v.addEventListener("pointerup",()=>{if(this.dz)this.dz.pu=1},{passive:true});
-    v.addEventListener("touchstart",e=>{const t=e.touches[0];
+    v.addEventListener("touchstart",e=>{const t=e.touches[0];this.llevaPara();
       this.dz=this.continuo&&e.touches.length===1?{y:t.clientY,top:v.scrollTop,max:v.scrollHeight-v.clientHeight,t:performance.now(),sub:this.modo!=="off",
         nm:0,nc:0,pc:0,pu:0,otros:[],wy:Math.round(window.scrollY),sobre:nom(e.target),lapiz:t.touchType==="stylus"}:null},{passive:true});
     v.addEventListener("touchcancel",()=>{this.dz=null},{passive:true});
-    v.addEventListener("touchend",e=>{const d=this.dz;this.dz=null;if(!d||d.sub||!this.continuo||e.touches.length||!e.changedTouches.length||typeof diagGuarda!=="function")return;
+    v.addEventListener("touchend",e=>{const d=this.dz;this.dz=null;if(d&&!d.sub&&this.continuo&&!e.touches.length&&e.changedTouches.length)this.llevaSuelta(d,e.changedTouches[0].clientY,e.timeStamp||performance.now());
+      if(!d||d.sub||!this.continuo||e.touches.length||!e.changedTouches.length||typeof diagGuarda!=="function")return;
       const dy=e.changedTouches[0].clientY-d.y,mov=v.scrollTop-d.top,podia=dy<0?d.top<d.max-3:d.top>3;
       if(Math.abs(dy)<=60||!podia)return;
-      const falla=Math.abs(mov)<3;
+      if(d.lleva&&!d.resc)return;   // anulado por ser contra el borde y llevado por la app: no es un fallo
+      const falla=!!d.resc||Math.abs(mov)<3;
       if(!falla&&!this.dzFallo)return;   // los que responden solo se apuntan una vez, justo después de un fallo
       this.dzFallo=falla;
       const ahora=performance.now(),seg=x=>x?((ahora-x)/1000).toFixed(1).replace(".",",")+" s":"nunca",doc=document.documentElement;
       let ta="";try{ta=getComputedStyle(v).touchAction+"/"+getComputedStyle(v).overflowY}catch(_){}
       const app=(navigator.standalone===true)||matchMedia("(display-mode: standalone)").matches;
       diagGuarda({t:Date.now(),tipo:falla?"dedo":"dedo-ok",ms:Math.round(ahora-d.t),en:"lector",
-        que:`dedo ${Math.round(dy)} px, texto ${Math.round(mov)} px · posición ${Math.round(d.top)} de ${Math.round(d.max)}${d.top<2?" (principio)":d.top>d.max-2?" (final)":""}${this.cargando?" · cargando capítulo":""}`+
+        que:`${d.resc?"lo mueve la app · ":""}dedo ${Math.round(dy)} px, texto ${Math.round(mov)} px · posición ${Math.round(d.top)} de ${Math.round(d.max)}${d.top<2?" (principio)":d.top>d.max-2?" (final)":""}${this.cargando?" · cargando capítulo":""}`+
           ` · ${d.pc?"pan":"sin pan"}${d.pu?"+up":""} · movs ${d.nm}${d.nc?" ("+d.nc+" no anulables)":""}${d.lapiz?" · lápiz":""} · sobre ${d.sobre}`+
           ` · página ${Math.round(window.scrollY)}${d.wy!==Math.round(window.scrollY)?" (antes "+d.wy+")":""} de ${doc.scrollHeight-window.innerHeight}${vv?" · vista "+Math.round(vv.offsetTop)+"/"+Math.round(vv.pageTop)+" "+Math.round(vv.height)+"de"+window.innerHeight:""}`+
           ` · se movió: ${d.otros.join(", ")||"nada"}${this.scO&&!d.otros.length?" (antes: "+this.scO.n+" hace "+seg(this.scO.t)+")":""} · capítulo cargado hace ${seg(this.tCap)} · ${app?"app":"Safari"} · ${ta} · ${document.getElementById("lector").className||"-"}`})},{passive:true});
@@ -155,6 +162,35 @@ class Lector{
     document.addEventListener("selectionchange",()=>{if(!this.activo())return;const s=getSelection();if(s&&!s.isCollapsed)s.removeAllRanges()});
   }
   activo(){return !document.getElementById("lector").hidden}
+  /* ---------- 3.23.1: la app lleva el texto cuando Safari no lo hace ----------
+     d es el gesto (this.dz). «lleva»: posición que ha puesto la app; «ms»: últimos movimientos, para la inercia al soltar.
+     Si el texto aparece en un sitio que la app no ha puesto, Safari ha vuelto a responder y se le devuelve el gesto. */
+  sinRespuesta(d,y,t){
+    const dy=y-d.y;if(d.sub||d.devuelto||Math.abs(dy)<24||t-d.t<80||Math.abs(this.view.scrollTop-d.top)>=1)return false;
+    return dy<0?d.top<d.max-1:d.top>1;
+  }
+  llevaEmpieza(d,y,t){d.lleva=true;d.pos=this.view.scrollTop;d.yu=y;d.ms=[[t,y]]}
+  llevaPon(d,p){const v=this.view,max=v.scrollHeight-v.clientHeight;d.pos=Math.max(0,Math.min(max,p));v.scrollTop=d.pos;d.puesto=v.scrollTop;return d.pos>0&&d.pos<max}
+  llevaSigue(d,y,t){
+    if(d.puesto!=null&&Math.abs(this.view.scrollTop-d.puesto)>2&&!d.tope){d.lleva=false;d.devuelto=true;return}
+    this.llevaPon(d,d.pos-(y-d.yu));d.yu=y;d.ms.push([t,y]);while(d.ms.length>2&&t-d.ms[0][0]>100)d.ms.shift();
+  }
+  llevaSuelta(d,y,t){
+    if(d.lleva){const a=d.ms[0],vel=t-d.ms[d.ms.length-1][0]<80&&t>a[0]?(a[1]-y)/Math.max(16,t-a[0]):0;this.inercia(vel);return}
+    // un deslizamiento tan rápido que no dio tiempo a verlo: si un momento después el texto sigue quieto, sale con la velocidad del dedo
+    const dy=y-d.y,ms=t-d.t;if(Math.abs(dy)<40||ms>400||d.devuelto||!(dy<0?d.top<d.max-1:d.top>1))return;
+    this.llT=setTimeout(()=>{if(this.continuo&&this.activo()&&!this.cargando&&Math.abs(this.view.scrollTop-d.top)<1){const x={};x.pos=d.top;this.llevaPon(x,d.top-dy);this.inercia(-dy/Math.max(16,ms))}},130);
+  }
+  inercia(vel){
+    if(Math.abs(vel)<.05)return;vel=Math.max(-5,Math.min(5,vel));
+    const x={pos:this.view.scrollTop},cap=this.cap;let ant=performance.now();
+    const paso=ahora=>{this.llR=0;const dt=Math.min(40,Math.max(1,ahora-ant));ant=ahora;
+      if(!this.continuo||!this.activo()||this.cargando||this.cap!==cap||(x.puesto!=null&&Math.abs(this.view.scrollTop-x.puesto)>2))return;
+      const sigue=this.llevaPon(x,x.pos+vel*dt);vel*=Math.pow(.998,dt);
+      if(sigue&&Math.abs(vel)>.02)this.llR=requestAnimationFrame(paso)};
+    this.llR=requestAnimationFrame(paso);
+  }
+  llevaPara(){clearTimeout(this.llT);if(this.llR){cancelAnimationFrame(this.llR);this.llR=0}}
   // 3.22: en desplazamiento continuo la posición se apunta 140 ms después de pararse; al cerrar o salir de la app se apunta ya
   alDia(){if(!this.continuo||!this.tok||this.cap<0)return;clearTimeout(this.st);this.st=0;this.pag=this.pagScroll();this.emitir(true)}
 
