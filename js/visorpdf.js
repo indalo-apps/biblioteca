@@ -706,6 +706,18 @@ function vpLetra(r,x,y){
   if(!mejor||dm>60)return -1;
   const f=(x-mejor.x0)/Math.max(1,mejor.x1-mejor.x0);return mejor.ini+Math.max(0,Math.min(mejor.fin-mejor.ini,Math.round(f*(mejor.fin-mejor.ini))));
 }
+// 3.23.2: al arrastrar, la letra del renglón en el que está el dedo, también en el blanco de la derecha (ver finRenglon, en fluido.js)
+function vpLetraFin(r,x,y){
+  if(r.finK!==r.geo){
+    const rs=r.geo.map(g=>({g,r:{left:g.x0,right:g.x1,top:g.y0,bottom:g.y1}}));
+    // hasta dónde llega un renglón corto: lo que ocupan los de al lado que empiezan a su altura o antes (sin saltar a otra columna)
+    finRenglon(rs,a=>{const h=a.bottom-a.top;let m=a.right;
+      for(const {r:q} of rs)if(q.left<a.right&&q.right>a.left&&Math.abs(q.top-a.top)<h*4)m=Math.max(m,q.right);return m});
+    r.finR=rs;r.finK=r.geo}
+  const c=cajaDe(r.finR,x,y);if(!c)return -1;const g=c.g;
+  if(Math.max(g.y0-y,0,y-g.y1)>60)return -1;
+  return g.ini+Math.max(0,Math.min(g.fin-g.ini,Math.round((x-g.x0)/Math.max(1,g.x1-g.x0)*(g.fin-g.ini))));
+}
 const vpLetraP=ch=>/[\p{L}\p{N}'’\-]/u.test(ch||"");
 function vpAjusta(t,a,b){if(a>b)[a,b]=[b,a];
   while(a>0&&vpLetraP(t[a-1])&&vpLetraP(t[a]))a--;while(b<t.length&&vpLetraP(t[b-1])&&vpLetraP(t[b]))b++;
@@ -872,7 +884,7 @@ function vpEnlazaSub(s){
   const pagDe=e=>tx()?vtPagDe(e):vpPagDe(e);
   // 3.7: con el dedo, la letra se coge un poco por encima del punto de contacto (fluido.js)
   const pto=e=>({clientX:e.clientX,clientY:dedoY(e),target:e.target,pointerType:e.pointerType});
-  const letra=(e,pg,r)=>{e=pto(e);if(tx())return vtLetra(e,pg.i);const [x,y]=vpPunto(e,pg);return vpLetra(r,x,y)};
+  const letra=(e,pg,r,arr)=>{e=pto(e);if(tx())return vtLetra(e,pg.i,arr);const [x,y]=vpPunto(e,pg);return (arr?vpLetraFin:vpLetra)(r,x,y)};
   let raf=0,lpN=0;
   // el pellizco (pdfmas.js) cancela lo que hubiera empezado un dedo
   VP.cancelaGesto=()=>{clearTimeout(lp);lpN++;ESPERA.quita();if(raf){cancelAnimationFrame(raf);raf=0}if(auto){clearInterval(auto);auto=0}
@@ -909,7 +921,7 @@ function vpEnlazaSub(s){
       if(rects&&n===lpN&&!g)ESPERA.muestra(rects,PREF.lector.color||VP.color,largo)})();
     const cancela=ev=>{if(Math.hypot(ev.clientX-x0,ev.clientY-y0)>10){clearTimeout(lp);lpN++;ESPERA.quita();z.removeEventListener("pointermove",cancela)}};
     z.addEventListener("pointermove",cancela);z.addEventListener("pointerup",()=>{clearTimeout(lp);lpN++;ESPERA.quita();z.removeEventListener("pointermove",cancela)},{once:true})},true);
-  const mueve=e=>{if(!g)return;const k=letra(e,g.pg,g.r);if(k<0)return;g.b=k;
+  const mueve=e=>{if(!g)return;const k=letra(e,g.pg,g.r,true);if(k<0)return;g.b=k;
     const [a,b]=vpAjusta(g.r.t,g.a,g.b);vpPrev(g,{ini:a,fin:b,color:g.color,borrar:g.borrar});};
   // 3.7: como mucho una vez por imagen
   z.addEventListener("pointermove",e=>{if(!g||e.pointerId!==g.id)return;e.preventDefault();g.y=e.clientY;g.ult=e;

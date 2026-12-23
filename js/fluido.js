@@ -11,6 +11,21 @@ const DEDO_Y=9;
 // las piezas van dentro del lector que está abierto, para que tengan sus colores (claro, oscuro, sepia…)
 const capaFija=()=>document.querySelector("#lector:not([hidden])")||document.querySelector("#visor-pdf:not([hidden])")||document.body;
 const enCapa=el=>{const c=capaFija();if(el.parentNode!==c)c.appendChild(el);return el};
+/* 3.23.2: al arrastrar, el blanco que queda a la derecha del final de un renglón es de ese renglón. Antes ganaba la palabra más
+   cercana: en el último renglón (corto) de un párrafo, con el dedo a la derecha del final, era una del párrafo siguiente.
+   rs: cajas [{r,…}] en el orden del texto; der(r): hasta dónde llega el renglón de esa caja. Pone en cada una x1, su borde derecho. */
+function finRenglon(rs,der){
+  rs.forEach((c,k)=>{const r=c.r,s=rs[k+1]&&rs[k+1].r,sigue=s&&s.left>=r.left&&Math.abs((s.top+s.bottom)-(r.top+r.bottom))<(r.bottom-r.top);
+    c.x1=sigue?r.right:Math.max(r.right,der(r))});
+  return rs;
+}
+// la caja que corresponde a un punto: primero el renglón (con su blanco) y, a igualdad, la palabra más cercana
+function cajaDe(rs,x,y){
+  let mejor=null,md=1e12;
+  for(const c of rs){const r=c.r,dy=Math.max(r.top-y,0,y-r.bottom),dx=Math.max(r.left-x,0,x-c.x1),real=Math.max(r.left-x,0,x-r.right),d=dx*dx+4*dy*dy+real*1e-3;
+    if(d<md){md=d;mejor=c}}
+  return mejor;
+}
 const dedoY=e=>e.clientY-(e.pointerType==="touch"?DEDO_Y:0);
 function vibra(){
   try{if(navigator.vibrate&&navigator.vibrate(8))return}catch(_){}
