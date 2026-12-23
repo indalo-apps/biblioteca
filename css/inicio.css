@@ -11,7 +11,7 @@
 .ini-c{flex:none;width:132px;scroll-snap-align:start;display:flex;flex-direction:column}
 .ini-c.g{width:168px}
 @media(min-width:900px){.ini-c{width:150px}.ini-c.g{width:200px}}
-.ini-c .lib-p{aspect-ratio:2/3}
+.ini-c .lib-p{aspect-ratio:2/3;--fw:100%}
 .ini-m{display:flex;align-items:flex-start;gap:.2rem;margin-top:.55rem;min-width:0}
 .ini-m div{flex:1;min-width:0}
 .ini-m b{display:block;font-size:.9rem;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
@@ -62,7 +62,8 @@
 .fila-sl{align-items:stretch;gap:.9rem}
 .ini-sl{flex:none;width:min(86vw,26rem);scroll-snap-align:start;display:flex;gap:1rem;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:.9rem;align-items:stretch}
 .fila-sl .ini-sl:only-child{width:min(100%,34rem)}
-.ini-sl .lib-p{width:92px;flex:none;aspect-ratio:2/3;align-items:center}
+.ini-sl .lib-p{width:92px;height:138px;flex:none;align-self:center;aspect-ratio:auto;--fw:100%}   /* 3.23.2: alto fijo: con la portada fuera del flujo, Safari lo dejaba en nada */
+.ini-sl .lib-p img{top:0;margin:auto}
 .ini-sl-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:.35rem}
 .ini-sl-t .ini-m{margin-top:0}
 .ini-sl-t .ini-m b{font-size:1rem}
@@ -71,7 +72,7 @@
 .ini-sl-p .barra-p{height:6px;border-radius:3px;margin:0}
 .ini-sl-p small{font-size:.8rem;color:var(--mut);font-weight:600}
 .ini-sl-b{align-self:flex-start;min-height:40px;padding:0 1.1em;border-radius:20px}
-@media(min-width:900px){.ini-sl{width:26rem}.ini-sl .lib-p{width:104px}}
+@media(min-width:900px){.ini-sl{width:26rem}.ini-sl .lib-p{width:104px;height:156px}}
 /* Objetivos en el iPhone: una tarjeta debajo de otra, sin cortar las frases */
 @media(max-width:699px){
   .obj{grid-template-columns:1fr;gap:.6rem}
