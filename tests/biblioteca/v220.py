@@ -39,6 +39,7 @@ with tempfile.TemporaryDirectory() as d:
             print(f"== {ancho}×{alto} ==")
             ctx = b.new_context(bypass_csp=True, viewport={"width": ancho, "height": alto}); pg = ctx.new_page()
             ctx.route("https://openlibrary.org/**", ruta); ctx.route("https://covers.openlibrary.org/**", ruta)
+            ctx.route("https://catalogo.bne.es/**", lambda r: r.abort())   # 3.25: ni la Biblioteca Nacional
             ctx.route("https://itunes.apple.com/**", lambda r: r.abort())   # 2.33: Apple Books no entra en esta prueba
             pg.on("pageerror", lambda e: ok(False, "error de página: " + str(e)))
             pg.goto(URL); pg.wait_for_timeout(700)
@@ -68,7 +69,7 @@ with tempfile.TemporaryDirectory() as d:
                     v = pg.evaluate("()=>axe.run('#sheet',{runOnly:['wcag2a','wcag2aa','wcag21aa','wcag22aa','best-practice']}).then(r=>r.violations.map(v=>v.id+': '+v.nodes.slice(0,2).map(n=>n.target.join(' ')).join(' | ')))")
                     ok(not v, f"axe sin avisos en Datos del libro ({tema}) {v}")
                 pg.emulate_media(color_scheme="light")
-            pg.click("#ed-olr [data-olk]"); pg.wait_for_function("()=>document.querySelector('#ed-img img')", timeout=10000)
+            pg.click("#ed-olr [data-olk]"); pg.click("#sheet [data-e=todo]"); pg.wait_for_function("()=>document.querySelector('#ed-img img')", timeout=10000)
             ok(pg.input_value("#ed-autor") == "Gabriel García Márquez" and pg.input_value("#ed-anio") == "1967" and pg.input_value("#ed-editorial") == "Cátedra", "rellena autor, año y editorial")
             pg.click("#sheet [data-e=guardar]"); pg.wait_for_timeout(400)
             m = pg.evaluate(f"()=>DB.get('libros','{lid}')")

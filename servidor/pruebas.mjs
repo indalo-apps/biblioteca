@@ -39,6 +39,8 @@ r=await fetch(B+"/articulo?u="+encodeURIComponent("https://ejemplo.org/"),{heade
 r=await fetch(B+"/articulo?u="+encodeURIComponent("http://localhost/x"),{headers:H(tk)});ok(r.status===400,"artículo de una dirección local: 400");
 r=await fetch(B+"/articulo?u="+encodeURIComponent("http://192.168.1.10/"),{headers:H(tk)});ok(r.status===400,"artículo de una red privada: 400");
 r=await fetch(B+"/articulo?u=ftp%3A%2F%2Fejemplo.org",{headers:H(tk)});ok(r.status===400,"artículo que no es http(s): 400");
+r=await fetch(B+"/bne?isbn=9788430628452",{headers:{Origin:"http://localhost:8123"}});ok(r.status===401,"Biblioteca Nacional sin clave: 401");
+r=await fetch(B+"/bne?isbn=123",{headers:H(tk)});ok(r.status===400,"Biblioteca Nacional sin ISBN bueno ni título: 400");
 r=await fetch(B+"/articulo?u=hola",{headers:H(tk)});ok(r.status===400,"dirección no válida: 400");
 r=await fetch(B+"/info",{method:"OPTIONS",headers:{Origin:"https://indalo-apps.github.io","Access-Control-Request-Method":"GET"}});ok(r.status===204&&/X-Nueva/.test(r.headers.get("access-control-allow-headers")),"preflight");
 // 2.22: límite de intentos por IP y cambio de clave
