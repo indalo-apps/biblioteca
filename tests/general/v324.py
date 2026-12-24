@@ -74,7 +74,7 @@ with sync_playwright() as p:
     pg.evaluate("i=>DB.del('archivos',i)", i); pg.evaluate("i=>{location.hash='#leer/'+i}", i); pg.wait_for_timeout(1200)
     ok("su archivo no está en este dispositivo" in pg.inner_text("#sheet"), "9 · si falta el archivo, sale la hoja para ponerlo")
     pg.evaluate("()=>cerrarHoja(true)"); pg.set_input_files("#f-libro", EP); pg.wait_for_timeout(1500); ok(pg.evaluate("async i=>!!(await DB.get('archivos',i))&&!(await DB.get('libros',i)).sinArchivo", i), "9 · y añadirlo otra vez lo arregla")
-    r = pg.evaluate("""async i=>{abrirCuaderno(i,null,{cierre:true});await sleep(200);const f=document.querySelector('#cua-fin'),c=()=>f.dispatchEvent(new Event('change',{bubbles:true}));f.value='2026-01-15';c();c();document.querySelector('[data-cv="4"]').click();await sleep(500);cerrarHoja(true);await sleep(200);const m=await DB.get('libros',i);return [new Date(m.terminado).getMonth(),m.cua.v]}""", i)
+    r = pg.evaluate("""async i=>{await DB.parche(i,m=>{m.terminado=Date.now()});await abrirCuaderno(i,null,{cierre:true});await sleep(300);const f=document.querySelector('#cua-fin'),c=()=>f.dispatchEvent(new Event('change',{bubbles:true}));f.value='2026-01-15';c();c();document.querySelector('[data-cv="4"]').click();await sleep(500);cerrarHoja(true);await sleep(200);const m=await DB.get('libros',i);return [new Date(m.terminado).getMonth(),m.cua.v]}""", i)
     ok(r == [0, 4], f"ficha de cierre: dos cambios muy seguidos no se pisan ({r})")
     r = pg.evaluate("()=>{COPIA_PARTE.v=1000;return exportarCopia(true).then(()=>document.querySelector('#sheet').innerText)}"); ok("Copia" in r or r == "", "11 · con un libro no se parte")
     pg.evaluate("()=>{cerrarHoja(true);COPIA_PARTE.v=0}")
