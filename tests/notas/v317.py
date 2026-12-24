@@ -212,8 +212,9 @@ with sync_playwright() as p:
         ok(pg.evaluate("()=>{NG.sinRep=true;return ngVisibles().every(m=>!repVeces(m.id))}"), "filtro «Sin repasar»")
         pg.evaluate("()=>{ngPonFiltro({});ngPinta()}")
 
+        # la tanda del día se fijó al empezar, antes de ver ninguno: se elige de nuevo (según la fecha, podía llevar uno ya visto aquí)
         print("  -- Inicio: Repaso de hoy --")
-        pg.evaluate("()=>irVista('inicio')"); pg.wait_for_selector(".ini-rep"); pg.wait_for_timeout(300)
+        pg.evaluate("()=>{store.set('bib.rep-hoy',{});irVista('inicio')}"); pg.wait_for_selector(".ini-rep"); pg.wait_for_timeout(300)
         c1 = pg.evaluate("()=>INI_C.map(m=>m.id)")
         ok(len(c1) == 5, f"cinco para hoy ({c1})")
         ok(all(pg.evaluate("ids=>ids.map(repVeces)", c1)[i] <= 1 for i in range(5)), "salen antes los que menos has visto")

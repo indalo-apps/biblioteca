@@ -61,10 +61,10 @@ with sync_playwright() as p:
             if h: T(cdp, "touchStart", h[0], h[1]); T(cdp, "touchEnd"); pg.wait_for_timeout(500)
             ok(h is not None and not pg.evaluate("()=>$('#sheet').hidden"), "un toque en un tirador abre la hoja del subrayado")
             pg.evaluate("()=>cerrarHoja(true)"); pg.wait_for_timeout(300)
-        # tocar fuera quita los tiradores sin pasar de página
+        # tocar en el centro, fuera del subrayado, solo quita los tiradores (3.26: en los lados, además, pasa página)
         pg.evaluate("()=>lector.ponAsas(lector.marcas[0])"); p0 = pg.evaluate("()=>lector.pag")
-        T(cdp, "touchStart", 370, 420); T(cdp, "touchEnd"); pg.wait_for_timeout(500)
-        ok(not pg.evaluate("()=>!!lector.asas") and pg.evaluate("()=>lector.pag") == p0, "un toque fuera quita los tiradores y no pasa de página")
+        T(cdp, "touchStart", 196, 130); T(cdp, "touchEnd"); pg.wait_for_timeout(500)
+        ok(not pg.evaluate("()=>!!lector.asas") and pg.evaluate("()=>lector.pag") == p0, "un toque en el centro quita los tiradores y no pasa de página")
         # borde: en modo Subrayar, al llegar al borde se ve la barra que se llena y luego pasa de página
         pg.evaluate("()=>{lector.modo='sub'}"); ft = fichas(pg); a = c(ft[30]["r"][0]); p0 = pg.evaluate("()=>lector.pag")
         T(cdp, "touchStart", a[0], a[1]); T(cdp, "touchMove", a[0] + 40, a[1]); T(cdp, "touchMove", 384, a[1]); pg.wait_for_timeout(150)
