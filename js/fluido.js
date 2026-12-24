@@ -11,7 +11,7 @@ const DEDO_Y=9;
 // las piezas van dentro del lector que está abierto, para que tengan sus colores (claro, oscuro, sepia…)
 const capaFija=()=>document.querySelector("#lector:not([hidden])")||document.querySelector("#visor-pdf:not([hidden])")||document.body;
 const enCapa=el=>{const c=capaFija();if(el.parentNode!==c)c.appendChild(el);return el};
-/* 3.23.2: al arrastrar, el blanco que queda a la derecha del final de un renglón es de ese renglón. Antes ganaba la palabra más
+/* 3.23.3: al arrastrar, el blanco que queda a la derecha del final de un renglón es de ese renglón. Antes ganaba la palabra más
    cercana: en el último renglón (corto) de un párrafo, con el dedo a la derecha del final, era una del párrafo siguiente.
    rs: cajas [{r,…}] en el orden del texto; der(r): hasta dónde llega el renglón de esa caja. Pone en cada una x1, su borde derecho. */
 function finRenglon(rs,der){

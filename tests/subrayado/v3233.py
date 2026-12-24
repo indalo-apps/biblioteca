@@ -1,7 +1,7 @@
 # © 2026 Carlos Moreno Otto. Todos los derechos reservados.
-# Pruebas de la 3.23.2: subrayar hasta el final de un párrafo no se pasa al párrafo siguiente, con el dedo a la derecha
+# Pruebas de la 3.23.3: subrayar hasta el final de un párrafo no se pasa al párrafo siguiente, con el dedo a la derecha
 # del último renglón o en el hueco; y sí se puede seguir al siguiente metiendo el dedo en él. Páginas, continuo y dos páginas, y PDF.
-#   python3 -m http.server 8123 &   y   python3 tests/subrayado/v3232.py
+#   python3 -m http.server 8123 &   y   python3 tests/subrayado/v3233.py
 import os, sys
 from playwright.sync_api import sync_playwright
 URL = os.environ.get("URL", "http://localhost:8123/")

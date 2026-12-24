@@ -606,7 +606,7 @@ class Lector{
       if(d<md){md=d;mejor=f.i}}}
     return mejor==null?null:{i:mejor,d:Math.sqrt(md)};
   }
-  /* 3.23.2: la palabra hasta la que llega el dedo al arrastrar (desde la ficha «ancla»).
+  /* 3.23.3: la palabra hasta la que llega el dedo al arrastrar (desde la ficha «ancla»).
      · El blanco a la derecha del final de un renglón es de ese renglón (finRenglon, en fluido.js).
      · Para entrar en otro párrafo hay que meter el dedo en su renglón (un tercio de su alto): rozarlo, o quedarse en el hueco
        entre los dos, no cuenta. */

@@ -706,7 +706,7 @@ function vpLetra(r,x,y){
   if(!mejor||dm>60)return -1;
   const f=(x-mejor.x0)/Math.max(1,mejor.x1-mejor.x0);return mejor.ini+Math.max(0,Math.min(mejor.fin-mejor.ini,Math.round(f*(mejor.fin-mejor.ini))));
 }
-// 3.23.2: al arrastrar, la letra del renglón en el que está el dedo, también en el blanco de la derecha (ver finRenglon, en fluido.js)
+// 3.23.3: al arrastrar, la letra del renglón en el que está el dedo, también en el blanco de la derecha (ver finRenglon, en fluido.js)
 function vpLetraFin(r,x,y){
   if(r.finK!==r.geo){
     const rs=r.geo.map(g=>({g,r:{left:g.x0,right:g.x1,top:g.y0,bottom:g.y1}}));

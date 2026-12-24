@@ -242,7 +242,7 @@ function vtLetra(e,i,arr){
   const x=document.elementFromPoint(e.clientX,e.clientY),sp=x&&x.closest?x.closest("[data-o]"):null;
   const de=s=>+s.dataset.o+Math.ceil(s.textContent.length/2);
   if(sp&&sec.contains(sp)&&!sp.classList.contains("vt-s"))return de(sp);
-  // 3.23.2: al arrastrar, el blanco de la derecha es de su renglón
+  // 3.23.3: al arrastrar, el blanco de la derecha es de su renglón
   if(arr){const R=sec.getBoundingClientRect(),rs=[];
     for(const s of sec.querySelectorAll(".vt-c [data-o]:not(.vt-s)"))for(const r of s.getClientRects())rs.push({s,r});
     const c=cajaDe(finRenglon(rs,()=>R.right),e.clientX,e.clientY);return c&&Math.max(c.r.top-e.clientY,0,e.clientY-c.r.bottom)<60?de(c.s):-1}
