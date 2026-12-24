@@ -267,11 +267,11 @@ function pintaEstante(){
   const tok=++pintaTok,ficha=m=>fichaLibro(m,datoLibro(ord,m)),n0=SEL.on||libros.length<=TANDA_1*2?libros.length:TANDA_1;
   fichaN=0;cont.innerHTML=libros.slice(0,n0).map(ficha).join("");fichaN=-1e9;diferirPortadas(cont);setTimeout(revisaPortadasPDF,600);
   if(n0<libros.length){let i=n0;const sigue=()=>{if(tok!==pintaTok)return;
-    const t=performance.now();let h="";while(i<libros.length&&performance.now()-t<12){fichaN=PORT_YA+1;h+=ficha(libros[i++])}
-    fichaN=-1e9;cont.insertAdjacentHTML("beforeend",h);diferirPortadas(cont);if(i<libros.length)setTimeout(sigue,0)};setTimeout(sigue,0)}
+    let h="";for(let k=0;k<TANDA&&i<libros.length;k++){fichaN=PORT_YA+1;h+=ficha(libros[i++])}
+    fichaN=-1e9;cont.insertAdjacentHTML("beforeend",h);diferirPortadas(cont);if(i<libros.length)luego(sigue)},luego=f=>requestAnimationFrame(()=>setTimeout(f,0));luego(sigue)}
   if(SEL.on)selPinta();
 }
-const TANDA_1=60;let pintaTok=0;
+const TANDA_1=60,TANDA=48;let pintaTok=0;
 const datoLibro=(ord,m)=>[ORDEN.dato(ord,m),FILTRO.orden2?ORDEN.dato(FILTRO.orden2,m):""].filter(Boolean).join(" · ");
 function fichaLibro(m,dt){const n=NMARC.get(m.id)||0,el=SEL.on&&SEL.ids.has(m.id);
     const boton=SEL.on?`<button class="lib-p${lnClase(m)}" data-abrir="${esc(m.id)}" aria-pressed="${el}" aria-label="${esc("Elegir «"+m.titulo+"»"+(m.autor?", de "+m.autor:""))}">${portadaHtml(m,fichaN++>=PORT_YA)}<span class="chk" aria-hidden="true">✓</span></button>`
