@@ -237,11 +237,15 @@ function vtPagDe(e){let el=e.target&&e.target.closest?e.target.closest(".vp-tx")
   if(!el){const x=document.elementFromPoint(e.clientX,e.clientY);el=x&&x.closest?x.closest(".vp-tx"):null}
   return el&&VP.els.get(+el.dataset.p)===el&&el.dataset.ok?{i:+el.dataset.p,el}:null}
 // la letra (en el texto de la página) bajo el dedo: la mitad de la palabra, para que vpAjusta la coja entera
-function vtLetra(e,i){
+function vtLetra(e,i,arr){
   const sec=VP.els.get(i);if(!sec)return -1;
   const x=document.elementFromPoint(e.clientX,e.clientY),sp=x&&x.closest?x.closest("[data-o]"):null;
   const de=s=>+s.dataset.o+Math.ceil(s.textContent.length/2);
   if(sp&&sec.contains(sp)&&!sp.classList.contains("vt-s"))return de(sp);
+  // 3.23.3: al arrastrar, el blanco de la derecha es de su renglón
+  if(arr){const R=sec.getBoundingClientRect(),rs=[];
+    for(const s of sec.querySelectorAll(".vt-c [data-o]:not(.vt-s)"))for(const r of s.getClientRects())rs.push({s,r});
+    const c=cajaDe(finRenglon(rs,()=>R.right),e.clientX,e.clientY);return c&&Math.max(c.r.top-e.clientY,0,e.clientY-c.r.bottom)<60?de(c.s):-1}
   let mejor=null,dm=1e9;
   // una palabra partida al final de la línea (guiones) tiene dos cajas: se mira cada una
   for(const s of sec.querySelectorAll(".vt-c [data-o]:not(.vt-s)"))for(const c of s.getClientRects()){

@@ -606,6 +606,29 @@ class Lector{
       if(d<md){md=d;mejor=f.i}}}
     return mejor==null?null:{i:mejor,d:Math.sqrt(md)};
   }
+  /* 3.23.3: la palabra hasta la que llega el dedo al arrastrar (desde la ficha «ancla»).
+     · El blanco a la derecha del final de un renglón es de ese renglón (finRenglon, en fluido.js).
+     · Para entrar en otro párrafo hay que meter el dedo en su renglón (un tercio de su alto): rozarlo, o quedarse en el hueco
+       entre los dos, no cuenta. */
+  hasta(x,y,ancla){
+    const fs=this.fichas();if(!fs.length)return null;
+    if(this.ptR!==fs){
+      const cols=this.raiz?[...this.raiz.getClientRects()]:[];
+      const der=r=>{const m=(r.left+r.right)/2,c=cols.find(q=>m>=q.left&&m<=q.right);return c?c.right:r.right};
+      this.ptC=finRenglon(fs.flatMap(f=>f.r.map(r=>({i:f.i,r}))),der);this.ptR=fs;
+    }
+    const cs=this.ptC,c=cajaDe(cs,x,y);if(!c)return null;
+    if(ancla==null)return {i:c.i};
+    const bl=i=>this.bk[this.tok.n[i]],b=bl(c.i);
+    if(b===bl(ancla)||c.i===ancla)return {i:c.i};
+    const baja=c.i>ancla,r=c.r,alto=r.bottom-r.top;
+    if((baja?y-r.top:r.bottom-y)>=alto/3)return {i:c.i};
+    // solo en el primer renglón del párrafo (o en el último, si se sube): si no, el dedo ya está dentro
+    const suyas=cs.filter(q=>bl(q.i)===b),borde=baja?suyas[0]:suyas[suyas.length-1];
+    if(Math.abs(borde.r.top-r.top)>alto/2)return {i:c.i};
+    const otras=cs.filter(q=>baja?q.i<borde.i&&q.i>=ancla:q.i>borde.i&&q.i<=ancla);
+    const o=otras.length&&cajaDe(otras,x,y);return {i:o?o.i:c.i};
+  }
   dentro(x,y,max=14){ // ¿hay una palabra justo bajo el dedo (a menos de 14 px)?
     const h=this.cercano(x,y);return h&&h.d<=max?h:null;
   }
@@ -672,7 +695,7 @@ class Lector{
   }
   actualizaSel(){
     const g=this.g;if(!g||g.a==null||!this.tok||!this.tok.len)return;
-    const h=this.cercano(g.x,g.ty!=null?g.ty:g.y);if(!h)return;
+    const h=this.hasta(g.x,g.ty!=null?g.ty:g.y,g.asa?g.fijo:g.a);if(!h)return;
     let i0,i1;
     if(g.asa){i0=g.asa==="ini"?Math.min(h.i,g.fijo):g.fijo;i1=g.asa==="ini"?g.fijo:Math.max(h.i,g.fijo)}
     else{i0=Math.min(g.a,h.i);i1=Math.max(g.a,h.i)}
