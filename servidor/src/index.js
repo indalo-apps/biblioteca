@@ -173,6 +173,9 @@ async function atiende(req, env) {
   // así que lo pide este servidor y le pasa el HTML tal cual; la app saca el texto y lo guarda en el dispositivo. Solo con la clave.
   if (ruta === "/articulo" && req.method === "GET") return traeArticulo(url.searchParams.get("u") || "");
 
+  // 3.25: fichas del catálogo de la Biblioteca Nacional de España, para «Datos del libro» (el navegador no deja pedirlas desde la app)
+  if (ruta === "/bne" && req.method === "GET") return traeBNE(url.searchParams);
+
   if (ruta === "/info" && req.method === "GET") {
     const e = await env.DB.prepare(`SELECT (SELECT v FROM estado WHERE id = 1) AS v, (SELECT fecha FROM estado WHERE id = 1) AS fecha,
       (SELECT MAX(v) FROM versiones) AS pv, (SELECT v FROM config WHERE k = 'partes') AS partes, (SELECT COUNT(*) FROM config WHERE k = 'clave2') AS c2`).first();
@@ -488,6 +491,36 @@ async function traeArticulo(u) {
     trozos.push(value); }
   const o = new Uint8Array(n); let p = 0; for (const t of trozos) { o.set(t, p); p += t.byteLength; }
   return new Response(o, { headers: { "Content-Type": "application/octet-stream", "X-Url": r.url || dir.toString(), "X-Tipo": tipo || "text/html", "Cache-Control": "no-store" } });
+}
+
+// ── Biblioteca Nacional de España (3.25) ─────────────────────────────────────────────────────────────
+// Solo a su catálogo y solo con ISBN, o con título y autor. Devuelve el MARCXML tal cual (varias respuestas, separadas por \0).
+const BNE = "https://catalogo.bne.es/view/sru/34BNE_INST", MAX_BNE = 1_500_000;
+function consultasBNE(p) {
+  const isbns = (p.get("isbn") || "").toUpperCase().split(",").map(x => x.replace(/[^0-9X]/g, "")).filter(x => /^(97[89]\d{10}|\d{9}[\dX])$/.test(x)).slice(0, 3);
+  if (isbns.length) return { todas: isbns.map(i => "alma.isbn=" + i) };
+  const c = s => '"' + s.replace(/[^\p{L}\p{N}\s'.,-]/gu, " ").replace(/\s+/g, " ").trim() + '"';
+  const titulo = c((p.get("titulo") || "").slice(0, 150)), autor = c((p.get("autor") || "").slice(0, 100));
+  if (titulo === '""') return null;
+  return autor === '""' ? { todas: ["alma.title all " + titulo] } : { todas: [`alma.title all ${titulo} and alma.creator all ${autor}`], luego: "alma.title all " + titulo };
+}
+async function pideBNE(cql) {
+  const r = await fetch(`${BNE}?version=1.2&operation=searchRetrieve&recordSchema=marcxml&maximumRecords=20&query=${encodeURIComponent(cql)}`,
+    { signal: AbortSignal.timeout(10000), headers: { "Accept": "application/xml,text/xml", "User-Agent": "Biblioteca/3.25 (+https://indalo-apps.github.io/biblioteca/)" } });
+  if (!r.ok) throw new Error("BNE " + r.status);
+  const t = await r.text();
+  if (t.length > MAX_BNE || !/searchRetrieveResponse/.test(t.slice(0, 2000))) throw new Error("BNE: respuesta rara");
+  return t;
+}
+async function traeBNE(p) {
+  const q = consultasBNE(p);
+  if (!q) return error(400, "consulta", "Falta el ISBN o el título.");
+  try {
+    const l = await Promise.all(q.todas.map(pideBNE));
+    // algunas fichas de la BNE no llevan autor: si con él salen pocas, también solo por el título
+    if (q.luego && +((/<(?:\w+:)?numberOfRecords>(\d+)</.exec(l[0]) || [])[1] || 0) < 3) l.push(await pideBNE(q.luego));
+    return new Response(l.join("\0"), { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+  } catch (e) { return error(502, "bne", "La Biblioteca Nacional no contesta ahora."); }
 }
 
 // ── Borrar un libro de los que quedaron (con sus partes, si era grande) ──────────────────────────────

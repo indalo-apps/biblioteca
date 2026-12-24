@@ -131,6 +131,34 @@ async function soloMeta(datos){
   const cont=xml(await Z.texto("META-INF/container.xml"));if(!cont)return null;
   const opf=xml(await Z.texto(at(hijos(cont,"rootfile")[0],"full-path")));return opf?leerMeta(opf):null;
 }
+/* 3.25: los ISBN que salen en el texto (página de créditos: al principio o al final), cuando la ficha del EPUB no lo trae.
+   Solo los que cumplen su cifra de control; primero los de la edición digital. Como mucho, tres. */
+function isbnVale(x){
+  if(/^97[89]\d{10}$/.test(x))return [...x].reduce((s,c,i)=>s+ +c*(i%2?3:1),0)%10===0;
+  if(/^\d{9}[\dX]$/.test(x))return [...x].reduce((s,c,i)=>s+(c==="X"?10:+c)*(10-i),0)%11===0;
+  return false;
+}
+function isbnsDe(texto){
+  const res=new Map(),sep="[ \\u00a0.\\-\\u2010-\\u2015]?";
+  const mira=(re,pide)=>{let m;while((m=re.exec(texto))){
+    const x=m[2].toUpperCase().replace(/[^0-9X]/g,"");if(!isbnVale(x))continue;
+    const i=m.index+m[1].length,li=texto.lastIndexOf("\n",i)+1,antes=texto.slice(Math.max(li,i-45),i),fin=texto.indexOf("\n",i),tras=texto.slice(i+m[2].length,Math.min(fin<0?texto.length:fin,i+m[2].length+25));
+    if(pide&&!/ISBN/i.test(antes))continue;
+    const p=(/ISBN/i.test(antes)?1:0)+(/digital|e-?pub|e-?book|electr[oó]n/i.test(antes+" "+tras)?2:0)-(/original|obra completa|o\.\s?c\./i.test(antes+" "+tras)?2:0);
+    if(!res.has(x)||res.get(x)<p)res.set(x,p)}};
+  mira(new RegExp("(^|[^\\d])(97[89](?:"+sep+"\\d){10})(?!\\d)","g"),false);
+  mira(new RegExp("(^|[^\\d])(\\d(?:"+sep+"\\d){8}"+sep+"[\\dXx])(?![\\dXx])","g"),true);
+  return [...res].sort((a,b)=>b[1]-a[1]).map(x=>x[0]).slice(0,3);
+}
+async function isbnTexto(datos){
+  const Z=new Zip(await (typeof zipDe==="function"?zipDe(datos):JSZip.loadAsync(datos))),cont=xml(await Z.texto("META-INF/container.xml"));if(!cont)return [];
+  const ruta=at(hijos(cont,"rootfile")[0],"full-path"),opf=xml(await Z.texto(ruta));if(!opf)return [];
+  const man=new Map(hijos(opf,"item").map(i=>[at(i,"id"),unir(ruta,at(i,"href"))])),sp=hijos(opf,"itemref").map(r=>man.get(at(r,"idref"))).filter(Boolean);
+  let t="";for(const h of new Set([...sp.slice(0,8),...sp.slice(-5)])){
+    const x=await Z.texto(h);if(!x)continue;const y=x.length>240000?x.slice(0,120000)+"\n"+x.slice(-120000):x;
+    t+="\n"+y.replace(/[\r\n]+/g," ").replace(/<br\b[^>]*>|<\/?(?:p|div|li|h[1-6]|td|tr|section|blockquote)\b[^>]*>/gi,"\n").replace(/<[^>]*>/g,"").replace(/&nbsp;|&#160;|&#xa0;/gi," ").replace(/&#(?:8209|8208|8211|173);|&(?:ndash|shy);|\u00ad/gi,"-")}
+  return isbnsDe(t);
+}
 /* 3.24: libro con protección (DRM). «encryption.xml» también lo usan libros normales para sus tipos de letra: eso no cuenta */
 async function conDRM(Z){
   const d=xml(await Z.texto("META-INF/encryption.xml"));if(!d)return false;
@@ -323,6 +351,6 @@ async function importar(datos,alProgreso){
   return {libro,meta:libro.meta,longs,pl:pl.length>=5?pl:[],toc:libro.toc.map(({label,cap,off,nivel})=>({label,cap,off:off||0,nivel})),limpieza:LIMPIEZA};
 }
 
-return {abrir,soloMeta,capitulo,portada,textoNodos,posicionDeId,importar,paginasImpresas,LIMPIEZA,limpiaAutor};
+return {abrir,soloMeta,isbnTexto,isbnsDe,capitulo,portada,textoNodos,posicionDeId,importar,paginasImpresas,LIMPIEZA,limpiaAutor};
 })();
 const limpiaAutor=EPUB.limpiaAutor;   // 2.36: también para las fichas que llegan de otros dispositivos

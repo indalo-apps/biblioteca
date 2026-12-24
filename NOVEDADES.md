@@ -4,6 +4,12 @@ Historial técnico de cada versión: qué se cambió, en qué archivo y con qué
 
 Desde la 3.12 el código de la app está en `js/`, los iconos en `iconos/` y las pruebas en carpetas por tema dentro de `tests/`; las entradas anteriores citan los archivos por su nombre, sin la carpeta.
 
+- **Datos del libro (3.25, `js/datos.js`, `epub.js`, `css/hojas.css` y `servidor/src/index.js`; prueba `tests/biblioteca/v325.py`):**
+  - *ISBN del texto:* `EPUB.isbnTexto` lee los ocho primeros y los cinco últimos capítulos y saca hasta tres ISBN con la cifra de control buena, primero el de la edición digital. Solo si la ficha del EPUB no lo trae. No en los PDF.
+  - *Biblioteca Nacional:* protocolo SRU, MARCXML (`leeMARC`). Va por la ruta nueva `/bne` del servidor (solo a su catálogo, con la clave); sin sincronización se intenta directamente. Hay fichas sin autor: si con autor salen menos de tres, se pide también solo por título. Buscar por título devuelve traducciones: se ordenan por parecido e idioma.
+  - *Open Library:* se pide la edición (`editions`), no solo la obra.
+  - *Comparar:* `propuesta` y `compara`. Lo que le falta al elegido se completa con otro resultado del mismo libro; año y editorial, solo si es el mismo ISBN. Marcar pone el valor en el formulario y desmarcar lo devuelve.
+  - *Autor:* `autorNatural` («Baker, Joanne» → «Joanne Baker»). Con dos palabras o más a cada lado de la coma no se toca, salvo que coincida con «Autor para ordenar».
 - **Puntos 1 a 5 de la auditoría de la 3.24 (3.24.1, `js/cuadernos.js`, `wiki.js`, `leer.js`, `notas.js`, `paneles.js` y `app.js`; prueba `tests/notas/v3241.py`):**
   - *Cuadernos:* `cdUne(l,c)` fusiona elemento a elemento. Cada elemento lleva `u` (último cambio; si falta, `a`), el título `tu`, la descripción `du`, y el cuaderno apunta lo quitado en `q` (id del elemento → fecha; se olvida a los 400 días). De cada elemento gana el cambio más reciente; lo que solo tiene el cuaderno más viejo se queda si no está en `q` y su `a` es posterior a `FUS_ERA` (24-12-2026: antes no se apuntaba lo quitado, y un dispositivo sin abrir desde hace meses devolvería lo que ya se quitó). Si el resultado lleva algo que el más reciente no tenía, `mod` sube en 1, para que lo acepten los dispositivos sin actualizar. Antes ganaba entero el último cambio: la regla «más lo que el otro añadió después» no se cumplía nunca, y la prueba de `v311` comprobaba un caso imposible.
   - *Wikipedia:* `wkUne(l,w)`, igual con los `refs` de cada artículo; los quitados van en `rq` (id del subrayado → fecha).

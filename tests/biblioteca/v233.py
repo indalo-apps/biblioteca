@@ -49,6 +49,7 @@ with tempfile.TemporaryDirectory() as d:
             PEDIDAS.clear(); OL_CAIDA[0] = False; AB_CAIDA[0] = False
             ctx = b.new_context(bypass_csp=True, viewport={"width": ancho, "height": alto}); pg = ctx.new_page()
             for h in ("https://openlibrary.org/**", "https://covers.openlibrary.org/**", "https://itunes.apple.com/**", "https://*.mzstatic.com/**", "https://malo.example/**"): ctx.route(h, ruta)
+            ctx.route("https://catalogo.bne.es/**", lambda r: r.abort())
             pg.on("pageerror", lambda e: ok(False, "error de página: " + str(e)))
             pg.goto(URL); pg.wait_for_timeout(700)
             pg.set_input_files("#f-libro", r); pg.wait_for_function("()=>DB.todos('libros').then(l=>l.length===1)", timeout=30000); pg.wait_for_timeout(500)
@@ -60,8 +61,7 @@ with tempfile.TemporaryDirectory() as d:
             abre(); pg.click("#sheet [data-e=ol]"); pg.wait_for_selector("#ed-olr [data-olk]")
             filas = pg.eval_on_selector_all("#ed-olr [data-olk]", "l=>l.map(b=>b.innerText)")
             ok(len(filas) == 2, f"un resultado de Open Library y uno de Apple Books (los de portada rara o sin portada no salen): {len(filas)}")
-            ok("Open Library · datos, sin portada" in filas[0] and "Apple Books · solo la portada" in filas[1], "cada resultado dice de dónde viene y qué trae")
-            ok("Apple Books traen solo la portada" in pg.inner_text("#ed-ole"), "el aviso lo explica")
+            ok("Open Library" in filas[0] and "con portada" not in filas[0] and "Apple Books · con portada" in filas[1], "cada resultado dice de dónde viene y qué trae")
             ab = [u for u in PEDIDAS if "itunes.apple.com" in u]
             ok(len(ab) == 1 and "entity=ebook" in ab[0] and "country=es" in ab[0] and "cien%20anos" in ab[0] and "9788437604947" not in ab[0], "a Apple va solo el título y el autor, en la tienda de España")
             ok(any("isbn=9788437604947" in u for u in PEDIDAS), "a Open Library sigue yendo el ISBN")
@@ -76,12 +76,12 @@ with tempfile.TemporaryDirectory() as d:
                 pg.emulate_media(color_scheme="light")
 
             print("  -- Open Library sin portada, luego la de Apple Books --")
-            pg.click("#ed-olr [data-olk='0']"); pg.wait_for_timeout(300)
-            ok(pg.input_value("#ed-autor") == "Gabriel García Márquez" and not pg.evaluate("()=>!!document.querySelector('#ed-img img')"), "el de Open Library pone los datos y no hay portada")
-            ok("Apple Books" in pg.inner_text("#toast"), "avisa de que la portada está en los de Apple Books")
-            pg.click("#ed-olr [data-olk='1']"); pg.wait_for_function("()=>document.querySelector('#ed-img img')", timeout=10000)
+            pg.click("#ed-olr [data-olk='0']"); pg.wait_for_selector("#ed-cmp [data-cmp]")
+            ok("Apple Books" in pg.inner_text("#ed-cmp li:has([data-cmp=portada])"), "la portada que le falta sale de Apple Books, y lo dice")
+            for x in ("titulo", "autor", "portada"): pg.check(f"#ed-cmp [data-cmp={x}]")
+            pg.wait_for_function("()=>document.querySelector('#ed-img img')", timeout=10000)
             ok(any("mzstatic.com" in u and u.endswith("/600x600bb.jpg") for u in PEDIDAS), "pide la portada grande (600 px)")
-            ok(pg.input_value("#ed-titulo") == "Cien años de soledad" and pg.input_value("#ed-autor") == "Gabriel García Márquez", "el de Apple Books no toca el título ni el autor")
+            ok(pg.input_value("#ed-titulo") == "Cien años de soledad" and pg.input_value("#ed-autor") == "Gabriel García Márquez", "título y autor, los de Open Library")
             pg.click("#sheet [data-e=guardar]"); pg.wait_for_timeout(400)
             m = pg.evaluate(f"()=>DB.get('libros','{lid}')")
             ok(m["titulo"] == "Cien años de soledad" and m["ed"]["p"].startswith("data:image/jpeg"), "guarda los datos de Open Library con la portada de Apple Books")
@@ -90,12 +90,12 @@ with tempfile.TemporaryDirectory() as d:
             print("  -- si falla una de las dos --")
             OL_CAIDA[0] = True
             abre(); pg.click("#sheet [data-e=ol]"); pg.wait_for_selector("#ed-olr [data-olk]")
-            ok(pg.locator("#ed-olr [data-olk]").count() == 1 and "Open Library no ha respondido" in pg.inner_text("#ed-ole"), "sin Open Library salen los de Apple Books y se dice")
+            ok(pg.locator("#ed-olr [data-olk]").count() == 1 and "Sin respuesta de Open Library" in pg.inner_text("#ed-ole"), "sin Open Library salen los de Apple Books y se dice")
             OL_CAIDA[0] = False; AB_CAIDA[0] = True
-            pg.click("#sheet [data-e=ol]"); pg.wait_for_function("()=>/Apple Books no ha respondido/.test(document.getElementById('ed-ole').textContent)", timeout=10000)
+            pg.click("#sheet [data-e=ol]"); pg.wait_for_function("()=>/Sin respuesta de Apple Books/.test(document.getElementById('ed-ole').textContent)", timeout=10000)
             ok(pg.locator("#ed-olr [data-olk]").count() == 1 and "Open Library" in pg.inner_text("#ed-olr"), "sin Apple Books salen los de Open Library y se dice")
             OL_CAIDA[0] = True
-            pg.click("#sheet [data-e=ol]"); pg.wait_for_function("()=>/Ni Open Library ni Apple Books/.test(document.getElementById('ed-ole').textContent)", timeout=10000)
+            pg.click("#sheet [data-e=ol]"); pg.wait_for_function("()=>/Ninguna de las fuentes/.test(document.getElementById('ed-ole').textContent)", timeout=10000)
             ok(pg.locator("#ed-olr [data-olk]").count() == 0, "si fallan las dos, aviso y lista vacía")
             pg.evaluate("()=>cerrarHoja(true)")
             ctx.close()
