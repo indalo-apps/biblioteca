@@ -25,7 +25,7 @@ const lnPl=(n,s,p)=>n.toLocaleString("es-ES")+" "+(n===1?s:p);
 
 /* ---------- La llave (en su propia base, «biblioteca-llave»; la CryptoKey no se puede sacar) ---------- */
 const LNK={db:null,
-  abre(){if(this.db)return Promise.resolve(this.db);return new Promise((ok,no)=>{const r=indexedDB.open("biblioteca-llave",1);r.onupgradeneeded=()=>r.result.createObjectStore("k");r.onsuccess=()=>{this.db=r.result;ok(this.db)};r.onerror=()=>no(r.error)})},
+  abre(){return idbAbre("biblioteca-llave",1,d=>d.createObjectStore("k"))},
   async op(modo,fn){const d=await this.abre();return new Promise((ok,no)=>{const t=d.transaction("k",modo),q=fn(t.objectStore("k"));let r;if(q)q.onsuccess=()=>{r=q.result};t.oncomplete=()=>ok(r);t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)})}
 };
 async function lnDeriva(clave){
@@ -287,7 +287,7 @@ async function lnAjustesAccion(x,h,b){
   const est=t=>{const e=h.querySelector("#ln-est");if(e)e.textContent=t};
   if(x==="ln-activar"){
     const clave=h.querySelector("#ln-clave").value;if(!clave){est("Escribe tu clave.");return}
-    if((await nubeToken(clave))!==NUBE.conf.token){est("Esa no es la clave de tu biblioteca (la de la sincronización).");h.querySelector("#ln-clave").focus();return}
+    if(!(NUBE.conf.tk===2?await nubeTokenDe(clave)===NUBE.conf.token:await nubeToken(clave)===NUBE.conf.token)){est("Esa no es la clave de tu biblioteca (la de la sincronización).");h.querySelector("#ln-clave").focus();return}
     b.disabled=true;est("Preparando la llave…");
     if(!(await lnLlaveDeClave(clave))){est("Este navegador no ha podido preparar la llave.");b.disabled=false;return}
     try{await lnRefresca()}catch(e){}

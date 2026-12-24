@@ -142,13 +142,14 @@ async function compruebaClave(req, env) {
     return json({ error: "demasiados", texto: `Demasiados intentos con una clave equivocada. Espera ${min} minuto${min === 1 ? "" : "s"} y vuelve a probar.` }, 429, { "Retry-After": String(min * 60) });
   }
   const h = await sha256("biblioteca-servidor:" + t);
-  let fila = await env.DB.prepare("SELECT v FROM config WHERE k = 'clave'").first();
-  if (!fila) {
+  // 3.24: «clave2», la huella nueva (sale de la llave lenta): vale igual que la de antes mientras se pasan todos los dispositivos
+  let filas = (await env.DB.prepare("SELECT v FROM config WHERE k IN ('clave', 'clave2')").all()).results;
+  if (!filas.length) {
     if (req.headers.get("X-Nueva") !== "1") return error(401, "sin-clave", "Esta biblioteca aún no tiene clave.");
     await env.DB.prepare("INSERT OR IGNORE INTO config (k, v) VALUES ('clave', ?)").bind(h).run();
-    fila = await env.DB.prepare("SELECT v FROM config WHERE k = 'clave'").first();
+    filas = (await env.DB.prepare("SELECT v FROM config WHERE k = 'clave'").all()).results;
   }
-  if (iguales(fila.v, h)) {
+  if (filas.map(f => iguales(f.v, h)).some(Boolean)) {
     if (cuenta) await env.DB.prepare("DELETE FROM intentos WHERE ip = ?").bind(ip).run();
     return null;
   }
@@ -174,10 +175,10 @@ async function atiende(req, env) {
 
   if (ruta === "/info" && req.method === "GET") {
     const e = await env.DB.prepare(`SELECT (SELECT v FROM estado WHERE id = 1) AS v, (SELECT fecha FROM estado WHERE id = 1) AS fecha,
-      (SELECT MAX(v) FROM versiones) AS pv, (SELECT v FROM config WHERE k = 'partes') AS partes`).first();
+      (SELECT MAX(v) FROM versiones) AS pv, (SELECT v FROM config WHERE k = 'partes') AS partes, (SELECT COUNT(*) FROM config WHERE k = 'clave2') AS c2`).first();
     const { results } = await env.DB.prepare("SELECT id, tam FROM libros ORDER BY fecha").all();
     // v y fecha: el estado de un solo documento (dispositivos de antes de la 2.24); pv: la versión del estado partido
-    return json({ v: e.v || 0, fecha: e.fecha || 0, libros: results, partes: e.partes !== null, pv: e.pv || 0 });
+    return json({ v: e.v || 0, fecha: e.fecha || 0, libros: results, partes: e.partes !== null, pv: e.pv || 0, clave2: e.c2 ? 1 : 0 });
   }
 
   // Estado partido (2.24): los paquetes que han cambiado desde la versión «desde» (todos si desde=0 o es muy vieja)
@@ -291,8 +292,22 @@ async function atiende(req, env) {
     let j = null;
     try { j = await req.json(); } catch (e) {}
     if (!j || !/^[0-9a-f]{64}$/.test(j.nuevo || "")) return error(400, "nuevo", "Falta la clave nueva.");
-    await env.DB.prepare("UPDATE config SET v = ? WHERE k = 'clave'").bind(await sha256("biblioteca-servidor:" + j.nuevo)).run();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE config SET v = ? WHERE k = 'clave'").bind(await sha256("biblioteca-servidor:" + j.nuevo)),
+      env.DB.prepare("DELETE FROM config WHERE k = 'clave2'"),
+    ]);
     return json({ ok: true });
+  }
+  // 3.24: apunta la huella nueva de la misma clave, sin quitar la de antes. Si ya hay otra distinta, no se cambia
+  if (ruta === "/clave2" && req.method === "PUT") {
+    let j = null;
+    try { j = await req.json(); } catch (e) {}
+    if (!j || !/^[0-9a-f]{64}$/.test(j.nuevo || "")) return error(400, "nuevo", "Falta la huella nueva.");
+    const h = await sha256("biblioteca-servidor:" + j.nuevo);
+    const esYa = await env.DB.prepare("SELECT 1 AS x FROM config WHERE k = 'clave' AND v = ?").bind(h).first();
+    if (!esYa) await env.DB.prepare("INSERT OR IGNORE INTO config (k, v) VALUES ('clave2', ?)").bind(h).run();
+    const f = await env.DB.prepare("SELECT 1 AS x FROM config WHERE k IN ('clave', 'clave2') AND v = ?").bind(h).first();
+    return f ? json({ ok: true }) : error(409, "otra", "Ya hay otra huella nueva.");
   }
 
   // Historial: lista de versiones guardadas (la más nueva primero) y cada una entera

@@ -234,3 +234,14 @@
 .ng-cab:has(> .ng-acc:not([hidden])){position:static}
 /* 3.21: consultado en la web (señal en las listas) */
 .cq-ic{display:inline-flex;flex:none}.cq-ic .ic{width:16px;height:16px}
+
+/* 3.24: Notas con el párrafo al lado (pantallas anchas) */
+.ng-lado{display:none}
+@media(min-width:1120px){
+  #estante.notas:has(> .ng-lado){position:relative;max-width:1240px;padding-right:calc(clamp(300px,34%,440px) + 1.6rem)}
+  #estante.notas>.ng-lado{display:block;position:absolute;top:0;right:0;bottom:0;width:clamp(300px,34%,440px)}
+  .ng-lado-c{position:sticky;top:1rem;max-height:calc(100dvh - 2rem);overflow:auto;padding:1rem 1.1rem;background:var(--card);border:1px solid var(--line);border-radius:14px}
+  .ng-lado-t{margin:0;font-size:1.05rem}
+  .ng-lado-c .par-t{margin:.6rem 0}
+  .ng-lado-n{display:flex;gap:.45rem;align-items:flex-start;white-space:pre-line}
+}

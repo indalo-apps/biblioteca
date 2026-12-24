@@ -176,7 +176,7 @@ async function cambiaMarcas(ids,fn){
     const vieja=lista.map(m=>({...m}));
     const nueva=lista.map(m=>({...m})).map(m=>ids2.has(m.id)?fn(m):m).filter(Boolean);
     await fijarMarcas(cap,nueva);if(lector.cap===cap)lector.setMarcas(nueva);
-    partes.push({cap,vieja});
+    partes.push({cap,vieja,nueva});
   }
   return partes;
 }
@@ -321,7 +321,9 @@ function seccionSub(){
     <p class="hint">La velocidad, el Apple Pencil y los colores valen en todos los libros. La intensidad, la forma, las esquinas y el grosor, en los EPUB, los textos y Markdown; en los PDF y los cómics el subrayado es siempre una franja de color.</p>
     <div class="hint" id="aa-sc">Colores</div>
     <div class="aa-cols" role="group" aria-labelledby="aa-sc">${COLORES.map(c=>`<label><input type="color" data-scol="${c.id}" value="${c.css}" aria-label="Color de «${c.nombre}»">${esc(c.nombre)}</label>`).join("")}</div>
-    <button class="btn" data-sreset="1" ${Object.keys(S.cols).length?"":"disabled"}>Volver a los colores de siempre</button>
+    <div class="fila aa-colb"><button class="btn" data-sclaro="1">Colores por claridad</button>
+    <button class="btn" data-sreset="1" ${Object.keys(S.cols).length?"":"disabled"}>Volver a los colores de siempre</button></div>
+    <p class="hint">«Colores por claridad»: del más claro al más oscuro, para distinguirlos aunque no se vea bien la diferencia de color.</p>
     <p class="hint">Estos ajustes se sincronizan con tus otros dispositivos.</p>
   </section>`;
 }
@@ -340,6 +342,7 @@ function enlazaSub(caja){
     else if(d.sg!=null){cambia(s=>{s.grosor=+d.sg});marca("sg",d.sg)}
     else if(d.sv){cambia(s=>{s.vel=d.sv});marca("sv",d.sv)}
     else if(d.sl){cambia(s=>{s.lapiz=d.sl});marca("sl",d.sl)}
+    else if(d.sclaro){cambia(s=>{s.cols=Object.assign({},s.cols,COLS_CLARIDAD)});caja.querySelectorAll("[data-scol]").forEach(i=>{i.value=COLORES.find(c=>c.id===i.dataset.scol).css});toast("Colores por claridad")}
     else if(d.sreset){cambia(s=>{s.cols={}});caja.querySelectorAll("[data-scol]").forEach(i=>{i.value=COLORES.find(c=>c.id===i.dataset.scol).css});toast("Colores de siempre")}
   });
   const rng=caja.querySelector("#aa-sint");

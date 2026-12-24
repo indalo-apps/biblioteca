@@ -24,6 +24,29 @@ async function nubeToken(clave){
   const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("biblioteca·"+clave));
   return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,"0")).join("");
 }
+/* 3.24: la huella que se envía al servidor sale de la llave lenta (PBKDF2, 310.000 vueltas), no de un SHA-256 de la clave: quien viera
+   los datos del servidor ya no podría probar claves deprisa. Cada dispositivo con la llave (Libros en tu nube) pasa solo a la huella
+   nueva; la de antes se sigue aceptando hasta que todos la tengan (nubePasaHuella). */
+async function nubeHuella(llave){
+  const te=new TextEncoder(),iv=new Uint8Array(await crypto.subtle.digest("SHA-256",te.encode("biblioteca·huella·iv"))).slice(0,12);
+  const c=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:te.encode("huella-de-la-clave")},llave,te.encode("biblioteca·huella·2"));
+  return [...new Uint8Array(await crypto.subtle.digest("SHA-256",c))].map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+const nubeTokenDe=async clave=>nubeHuella((await lnDeriva(clave)).llave);
+const HUELLA_DIAS=14;   // días con todos los dispositivos ya en la huella nueva antes de retirar la de antes
+async function nubePasaHuella(info){
+  const conf=NUBE.conf;if(!conf)return;
+  if(conf.tk!==2){
+    if(!LN.llave)await lnCargaLlave();if(!LN.llave)return;
+    const t=await nubeHuella(LN.llave),r=await nubePide("/clave2",{metodo:"PUT",cuerpo:JSON.stringify({nuevo:t}),cabeceras:{"Content-Type":"application/json"}});
+    if(!r.ok||NUBE.conf!==conf)return;
+    conf.token=t;conf.tk=2;conf.tkT=Date.now();nubeGuarda();dispMarca(true);NUBE.sucio=true;store.set("bib.nube-sucio",1);return;
+  }
+  // todos los dispositivos vistos en los últimos 60 días la tienen: la de antes deja de valer
+  if(!info.clave2||Date.now()-(conf.tkT||0)<HUELLA_DIAS*864e5)return;
+  if(Object.entries(dispsTodos()).some(([id,x])=>id!==DISP_ID&&x.tk!==2&&Date.now()-(+x.t||0)<60*864e5))return;
+  await nubePide("/clave",{metodo:"PUT",cuerpo:JSON.stringify({nuevo:conf.token}),cabeceras:{"Content-Type":"application/json"}});
+}
 async function nubePide(ruta,o={},conf=NUBE.conf){
   const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),o.espera||30000);
   try{
@@ -59,10 +82,14 @@ function jsonEstable(v){
   if(Array.isArray(v))return "["+v.map(x=>x===undefined?"null":jsonEstable(x)).join(",")+"]";
   return "{"+Object.keys(v).sort().filter(k=>v[k]!==undefined).map(k=>JSON.stringify(k)+":"+jsonEstable(v[k])).join(",")+"}";
 }
-// estado entero (el de datosCopia) → Map(clave → texto)
-function npPartir(j){
+// estado entero (el de datosCopia) → Map(clave → texto). 3.24: npPartirA hace lo mismo a ratos cortos, para no parar la pantalla mientras se lee
+function npPartir(j){const g=npPartirG(j);let r;while(!(r=g.next()).done);return r.value}
+async function npPartirA(j){const g=npPartirG(j);let r,t=performance.now();
+  while(!(r=g.next()).done)if(performance.now()-t>10){await new Promise(ok=>setTimeout(ok,0));t=performance.now()}
+  return r.value}
+function* npPartirG(j){
   const out=new Map(),d=new Map(),ix=new Map(),en=(m,k,f)=>{if(!m.has(k))m.set(k,f());return m.get(k)};
-  const base={};for(const k of Object.keys(j))if(!["libros","marcas","fecha","vocab","vocabBorr","wiki","wikiBorr"].includes(k))base[k]=j[k];
+  yield;const base={};for(const k of Object.keys(j))if(!["libros","marcas","fecha","vocab","vocabBorr","wiki","wikiBorr"].includes(k))base[k]=j[k];
   out.set("base",jsonEstable(base));
   // 3.9: las consultas de Wikipedia van en el mismo paquete que el vocabulario (el servidor solo admite base, vocab, d: e i:)
   const hayW=(j.wiki&&j.wiki.length)||(j.wikiBorr&&Object.keys(j.wikiBorr).length);
@@ -70,8 +97,8 @@ function npPartir(j){
   for(const l of j.libros||[]){const f={},i={};for(const k of Object.keys(l))(NP_INDICE.includes(k)?i:f)[k]=l[k];
     en(d,npD(l.id),()=>({libros:{},marcas:[]})).libros[l.id]=f;en(ix,npI(l.id),()=>({}))[l.id]=i}
   for(const m of j.marcas||[])en(d,npD(m.libro),()=>({libros:{},marcas:[]})).marcas.push(m);
-  for(const [k,v] of d){v.marcas.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);out.set(k,jsonEstable(v))}
-  for(const [k,v] of ix)out.set(k,jsonEstable(v));
+  for(const [k,v] of d){yield;v.marcas.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);out.set(k,jsonEstable(v))}
+  for(const [k,v] of ix){yield;out.set(k,jsonEstable(v))}
   return out;
 }
 // Map(clave → texto) → estado entero, como el de datosCopia (para fusionarDatos y «Recuperar lo perdido»)
@@ -98,9 +125,7 @@ async function npDesempaqueta(buf){
 }
 // copia de los paquetes del servidor, en este dispositivo («__pv»: la versión del servidor a la que corresponden)
 const NPC={db:null,
-  abre(){if(this.db)return Promise.resolve(this.db);
-    return new Promise((ok,no)=>{const r=indexedDB.open("biblioteca-nube",1);r.onupgradeneeded=()=>r.result.createObjectStore("c",{keyPath:"k"});
-      r.onsuccess=()=>{this.db=r.result;ok(this.db)};r.onerror=()=>no(r.error)})},
+  abre(){return idbAbre("biblioteca-nube",1,d=>d.createObjectStore("c",{keyPath:"k"}))},
   async todo(){const d=await this.abre();const l=await new Promise((ok,no)=>{const q=d.transaction("c").objectStore("c").getAll();q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
     const m=new Map();let pv=0;for(const x of l){if(x.k==="__pv")pv=+x.t||0;else m.set(x.k,x.t)}return {m,pv}},
   async guarda(cambios,pv,todoNuevo){const d=await this.abre(),t=d.transaction("c","readwrite"),s=t.objectStore("c");
@@ -121,19 +146,25 @@ async function npSube(local,serv,v,legado){
 }
 
 // Llamada en cada cambio guardado (app.js › avisaCambio): sincroniza al rato
-function nubeCambio(){
+/* 3.24: la espera tiene tope. Un cambio de verdad (subrayar, anotar…) sube 15 s después del último y, si no paras, a los 30 s del primero.
+   Pasar página o los minutos leídos («lento») suben a los 3 minutos (o al salir) y nunca retrasan lo demás. */
+const NUBE_ESPERA={pronto:15000,tope:30000,lento:180000};
+function nubePrograma(ms){clearTimeout(NUBE.t);NUBE.prox=Date.now()+ms;NUBE.t=setTimeout(()=>nubeSincronizar(),ms)}
+function nubeCambio(lento){
   if(!nubeConectada()||NUBE.fusionando)return;
   NUBE.sucio=true;store.set("bib.nube-sucio",1);
-  clearTimeout(NUBE.t);NUBE.t=setTimeout(()=>nubeSincronizar(),15000);
+  const ahora=Date.now(),E=NUBE_ESPERA;
+  if(lento===true){if(!(NUBE.prox>ahora))nubePrograma(E.lento)}
+  else{NUBE.desde=NUBE.desde||ahora;nubePrograma(Math.max(300,Math.min(E.pronto,NUBE.desde+E.tope-ahora)))}
   nubeChips();
 }
 
 function nubeSincronizar(manual){
   if(!nubeConectada())return Promise.resolve(null);
   if(NUBE.corre)return NUBE.corre;
-  clearTimeout(NUBE.t);
+  clearTimeout(NUBE.t);NUBE.prox=0;NUBE.desde=0;
   // si ha fallado, se reintenta cada vez más despacio (15 s, 30 s, 1 min… hasta 5 min) para no gastar batería sin cobertura
-  NUBE.corre=nubeVuelta(manual).finally(()=>{NUBE.corre=null;if(NUBE.sucio&&nubeConectada()){clearTimeout(NUBE.t);NUBE.t=setTimeout(()=>nubeSincronizar(),Math.min(300000,15000*Math.pow(2,NUBE.fallos)))}});
+  NUBE.corre=nubeVuelta(manual).finally(()=>{NUBE.corre=null;if(NUBE.sucio&&nubeConectada())nubePrograma(NUBE.fallos||NUBE.desde?Math.min(300000,15000*Math.pow(2,NUBE.fallos)):NUBE_ESPERA.lento)});
   return NUBE.corre;
 }
 async function nubeVuelta(manual){
@@ -183,13 +214,13 @@ async function nubeVuelta(manual){
       if(conPartes&&!info.partes){
         // primer dispositivo con la 2.24: pasa el estado a paquetes (antes, una copia automática por si acaso)
         await segCopia("antes");
-        const s=await npSube(npPartir(await datosCopia()),new Map(),0,info.v);
+        const s=await npSube(await npPartirA(await datosCopia()),new Map(),0,info.v);
         if(!s){NUBE.sucio=true;continue}                    // otro se adelantó: volver a empezar, ya con paquetes
         await NPC.guarda(s.cambios,s.v,true);conf.pv=s.v;v=info.v;
       }
       else if(conPartes){
         if(sucio||!conf.pv){
-          const s=await npSube(npPartir(await datosCopia()),np.m,np.pv);
+          const s=await npSube(await npPartirA(await datosCopia()),np.m,np.pv);
           if(!s){NUBE.sucio=true;continue}
           if(s.v!==np.pv)await NPC.guarda(s.cambios,s.v,false);
           conf.pv=s.v;
@@ -206,6 +237,7 @@ async function nubeVuelta(manual){
       pend=false;if(!NUBE.sucio)store.set("bib.nube-sucio",0);NUBE.fallos=0;nubeFallo(null);
       conf.v=v;nubeGuarda();store.set("bib.nube-ultima",Date.now());
       nubeAviso(nubeTextoEstado());
+      if(info.clave2!==undefined)await nubePasaHuella(info).catch(()=>{});   // 3.24
       if(typeof lnTrasSincro==="function")setTimeout(lnTrasSincro,cambioAqui?1500:200);   // 3.15: libros en tu nube
       if(cambioAqui){await renderBiblio();if(typeof carpCambio==="function")carpCambio()}
       const pl=(n,s,p)=>n+" "+(n===1?s:p),partes=[];
@@ -284,11 +316,12 @@ async function nubeLibrosEstado(){
 }
 const nubeMB=n=>(n/1048576).toLocaleString("es-ES",{maximumFractionDigits:1})+" MB";
 async function nubeVerLibros(){
-  const h=abrirHoja("Libros en tu servidor",`<p class="hint" role="status">Mirando qué hay en tu servidor…</p><div id="nl"></div>`,`<button class="btn primario block" data-cerrar="1">Cerrar</button>`);
+  const h=abrirHoja("Libros de antes de la 2.9",`<p class="hint" role="status">Mirando qué hay en tu servidor…</p><div id="nl"></div>`,`<button class="btn primario block" data-cerrar="1">Cerrar</button>`);
   const cont=h.querySelector("#nl"),est=h.querySelector("[role=status]");
   let lista;
   try{lista=await nubeLibrosEstado()}catch(e){est.textContent=e.name==="AbortError"||e instanceof TypeError?"No se llega al servidor. Comprueba la conexión.":(e.message||"No se ha podido consultar el servidor.");return}
-  if(!lista.length){est.textContent="✓ Tu servidor no guarda ningún libro: solo los subrayados, las notas, los marcadores y la página. Está limpio.";return}
+  if(!lista.length){const nn=typeof lnLista==="function"?Object.keys(lnLista()).length:0;
+    est.textContent="✓ No queda ninguno de los libros que se subían sin cifrar antes de la 2.9. Está limpio."+(nn?` Los de «Libros en tu nube» (${nn===1?"1 libro":nn.toLocaleString("es-ES")+" libros"}, cifrados) son otra cosa: siguen ahí y no se tocan.`:"");return}
   const listos=lista.filter(x=>x.aqui),faltan=lista.filter(x=>!x.aqui);
   est.textContent="Desde la 2.9 los libros ya no hacen falta en el servidor. Estos siguen ahí, ocupando sitio. Solo se pueden borrar los que ya tienes en este dispositivo, comprobados uno a uno; así nunca te quedas sin ellos.";
   cont.innerHTML=`<ul class="lista-n">${lista.map(x=>`<li><b>${esc(x.titulo||"Libro que no está en este dispositivo")}</b> · ${nubeMB(x.tam)}<br><span class="hint">${x.aqui?"✓ Lo tienes aquí, idéntico: se puede borrar del servidor.":"Aún no lo tienes aquí: no se borra. Tócalo en la biblioteca y elige su archivo (o «Bajarlo de tu servidor») y vuelve."}</span></li>`).join("")}</ul>
@@ -322,13 +355,13 @@ async function nubeVerLibros(){
 /* ---------- Ajustes › Sincronizar entre dispositivos ---------- */
 function nubeAjustesHTML(){
   const titulo=`<h3>Sincronizar entre dispositivos</h3>`;
-  if(nubeConectada())return titulo+`<p class="hint">Tus subrayados, notas, marcadores y por dónde vas son los mismos en todos los dispositivos conectados con tu clave. Los libros no se suben: cada dispositivo usa el archivo que tú le das (de iCloud Drive, por ejemplo), y los que no tiene salen en gris hasta que eliges su archivo.</p>
+  if(nubeConectada())return titulo+`<p class="hint">Tus subrayados, notas, marcadores y por dónde vas son los mismos en todos los dispositivos conectados con tu clave. ${typeof LN!=="undefined"&&LN.llave&&!LN.sinR2?"Los archivos de los libros van aparte, cifrados: están en «Libros en tu nube».":"Los archivos de los libros van aparte: con «Libros en tu nube» se guardan cifrados en tu servidor y se bajan solos; sin activarlo, en cada dispositivo eliges tú el archivo (de iCloud Drive, por ejemplo)."}</p>
     <p class="nube-est" id="n-est" role="status">${esc(NUBE.corre?NUBE.estado||"Sincronizando…":NUBE.estado&&!/^✓/.test(NUBE.estado)?NUBE.estado:nubeTextoEstado())}</p>
     ${nubeEstadoHTML()}
     <div class="fila"><button class="btn" data-x="n-ya"><span data-i="sincro"></span>Sincronizar ahora</button><button class="btn" data-x="n-salir">Desconectar este dispositivo</button></div>
-    <button class="btn block" data-x="n-libros" style="margin-top:8px">${icono("escoba")}Libros que aún guarda tu servidor</button>
+    <button class="btn block" data-x="n-libros" style="margin-top:8px">${icono("escoba")}Limpiar los libros de antes de la 2.9</button>
     ${nubeClaveHTML()}`;
-  return titulo+`<p class="hint">Ten los mismos subrayados, notas, marcadores y página en el iPhone, el iPad y el Mac, sin subir los libros: cada dispositivo los coge de iCloud Drive o de donde los tengas. Se guardan en tu propio servidor de Cloudflare, protegidos con una clave que solo sabes tú. Pon la misma clave en cada dispositivo.</p>
+  return titulo+`<p class="hint">Ten los mismos subrayados, notas, marcadores y página en el iPhone, el iPad y el Mac. Después, si quieres, puedes guardar también los libros, cifrados. Se guardan en tu propio servidor de Cloudflare, protegidos con una clave que solo sabes tú. Pon la misma clave en cada dispositivo.</p>
     <label class="hint" for="n-clave">Clave de tu biblioteca. Si es el primer dispositivo, elige una de ${CLAVE_MIN} caracteres o más: por ejemplo, cuatro palabras que recuerdes («gato negro sobre libros»).</label>
     <input type="password" id="n-clave" autocomplete="current-password" autocapitalize="off" spellcheck="false" minlength="8">
     <p class="nube-est" id="n-est" role="status"></p>
@@ -354,11 +387,14 @@ async function nubeAjustesAccion(x,h,b){
     if(clave.length<8){est("La clave tiene que tener al menos 8 caracteres.");h.querySelector("#n-clave").focus();return}
     if(!/^https:\/\/[^\s/]+\.[^\s/]+|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?/.test(url)){est("La dirección del servidor no es válida.");return}
     if(!navigator.onLine){est("Sin conexión: conéctate a internet para enlazar este dispositivo.");return}
-    const conf={url,token:await nubeToken(clave),v:0,lc:clave.length>=CLAVE_MIN?1:0},b=h.querySelector("[data-x=n-conectar],[data-x=n-nueva]");
+    let conf={url,token:"",v:0,lc:clave.length>=CLAVE_MIN?1:0};const b=h.querySelector("[data-x=n-conectar],[data-x=n-nueva]");
     est("Conectando…");b.disabled=true;
     try{
-      const r=await nubePide("/info",{cabeceras:x==="n-nueva"?{"X-Nueva":"1"}:{}},conf);
-      if(!r.ok){const e=await nubeError(r);
+      conf.token=await nubeTokenDe(clave);conf.tk=2;conf.tkT=Date.now();
+      let r=await nubePide("/info",{cabeceras:x==="n-nueva"?{"X-Nueva":"1"}:{}},conf),e0=r.ok?null:await nubeError(r);
+      // una biblioteca conectada antes de la 3.24: el servidor aún solo conoce la huella de antes
+      if(e0&&e0.codigo==="clave"){const c1={...conf,token:await nubeToken(clave)};delete c1.tk;delete c1.tkT;const r1=await nubePide("/info",{},c1);if(r1.ok){r=r1;conf=c1;e0=null}else e0=await nubeError(r1)}
+      if(e0){const e=e0;
         if(e.codigo==="sin-clave"){
           // 2.23: la clave de una biblioteca nueva, más larga (la dirección del servidor es pública)
           if(clave.length<CLAVE_MIN){est(`Es el primer dispositivo que conectas, así que esta clave será la de tu biblioteca. Usa una de ${CLAVE_MIN} caracteres o más: por ejemplo, cuatro palabras que recuerdes.`);h.querySelector("#n-clave").focus();return}
@@ -397,11 +433,11 @@ async function nubeCambiaClave(h){
   if(!navigator.onLine){est("Sin conexión: hace falta internet para cambiar la clave.");return}
   const b=h.querySelector("[data-x=n-clave-cambia]");b.disabled=true;est("Cambiando…");
   try{
-    const nuevo=await nubeToken(c1);
-    if(nuevo===NUBE.conf.token){est("Es la misma clave que ya tienes.");return}
+    const nuevo=await nubeTokenDe(c1);
+    if(nuevo===NUBE.conf.token||await nubeToken(c1)===NUBE.conf.token){est("Es la misma clave que ya tienes.");return}
     const r=await nubePide("/clave",{metodo:"PUT",cuerpo:JSON.stringify({nuevo}),cabeceras:{"Content-Type":"application/json"}});
     if(!r.ok)throw await nubeError(r);
-    NUBE.conf.token=nuevo;NUBE.conf.lc=1;nubeGuarda();if(typeof lnLlaveDeClave==="function")await lnLlaveDeClave(c1);
+    NUBE.conf.token=nuevo;NUBE.conf.tk=2;NUBE.conf.tkT=Date.now();NUBE.conf.lc=1;nubeGuarda();if(typeof lnLlaveDeClave==="function")await lnLlaveDeClave(c1);
     cerrarHoja(true);abrirAjustes();toast("Clave cambiada. Vuelve a conectar tus otros dispositivos con la clave nueva.");
   }catch(e){est(e.codigo==="clave"?"La clave de este dispositivo ya no vale: vuelve a conectarlo antes de cambiarla.":e.name==="AbortError"||e instanceof TypeError?"No se llega al servidor. Comprueba la conexión.":e.message)}
   finally{b.disabled=false}
@@ -432,13 +468,13 @@ function dispMarca(forzar){
   if(!nubeConectada())return false;
   const d=dispsTodos(),y=d[DISP_ID],n=dispNombre(),ahora=Date.now();
   if(!forzar&&y&&y.n===n&&y.ver===VERSION&&ahora-(+y.t||0)<DISPS_CADA)return false;
-  d[DISP_ID]={n,t:ahora,ver:VERSION};store.set("bib.disps",d);return true;
+  d[DISP_ID]={n,t:ahora,ver:VERSION,...(NUBE.conf.tk===2?{tk:2}:{})};store.set("bib.disps",d);return true;
 }
 function dispsFusiona(l,b){
   const d=dispsTodos(),bo=store.get("bib.disps-borr",{});let c=false;
   if(b&&typeof b==="object")for(const [id,ts] of Object.entries(b))if(+ts>(bo[id]||0)){bo[id]=+ts;c=true}
   if(l&&typeof l==="object")for(const [id,x] of Object.entries(l)){if(!x||!(+x.t>0)||id===DISP_ID)continue;
-    if(!d[id]||+x.t>(+d[id].t||0)){d[id]={n:String(x.n||"").slice(0,30)||"Dispositivo",t:+x.t,ver:String(x.ver||"").slice(0,12)};c=true}}
+    if(!d[id]||+x.t>(+d[id].t||0)){d[id]={n:String(x.n||"").slice(0,30)||"Dispositivo",t:+x.t,ver:String(x.ver||"").slice(0,12),...(x.tk===2?{tk:2}:{})};c=true}}
   for(const id of Object.keys(d))if(id!==DISP_ID&&bo[id]&&bo[id]>=(+d[id].t||0)){delete d[id];c=true}
   if(c){store.set("bib.disps",d);store.set("bib.disps-borr",bo)}
 }

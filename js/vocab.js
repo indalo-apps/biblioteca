@@ -9,7 +9,7 @@
 "use strict";
 const VOC={lista:store.get("bib.voc-lista","es"),q:"",abierta:null,max:200};
 const vocTodas=()=>{const v=store.get("bib.vocab",[]);return Array.isArray(v)?v:[]};
-const vocGuarda=(l,sinAviso)=>{store.set("bib.vocab",l);if(!sinAviso)avisaCambio()};
+const vocGuarda=(l,sinAviso)=>{const ok=store.set("bib.vocab",l);if(ok&&!sinAviso)avisaCambio();return ok};
 const vocId=w=>"v:"+plano(String(w||"").trim()).replace(/\s+/g," ").slice(0,60);
 const vocNombre=k=>k==="en"?"Inglés":"Castellano";
 const vocListaDe=idioma=>String(idioma||"es").slice(0,2).toLowerCase()==="en"?"en":"es";
@@ -30,7 +30,7 @@ function fraseDe(cap,ini,fin){
   let x=0;for(let i=ri-1;i>=0;i--){if(/[.!?…]/.test(t[i])&&/\s/.test(t[i+1]||" ")){x=i+1;break}}
   let y=t.length;for(let i=rf;i<t.length;i++){if(/[.!?…]/.test(t[i])){let k=i+1;while(/[.!?…»”")]/.test(t[k]||""))k++;if(k>=t.length||/\s/.test(t[k])){y=k;break}}}
   while(x<ri&&/\s/.test(t[x]))x++;
-  const f=t.slice(x,y).replace(/\s+/g," ").trim();
+  const f=sinBlandos(t.slice(x,y)).replace(/\s+/g," ").trim();
   return f?{frase:f.length>400?corto(f,400):f,fi:base+x,ff:base+y}:null;
 }
 // o (3.2, PDF): {meta: el libro, frase: {frase, fi, ff}}; sin o, el libro abierto en el lector de EPUB
@@ -42,7 +42,7 @@ function vocAnadir(w,m,o){
   const f=(o.meta?o.frase:fraseDe(m.cap,m.ini,m.fin))||{frase:m.texto,fi:m.ini,ff:m.fin};
   const v={id,w,lista:vocListaDe(B.idioma),frase:f.frase,libro:B.id,titulo:B.titulo||"",cap:m.cap,ini:m.ini,fin:m.fin,fi:f.fi,ff:f.ff,fecha:ahora,mod:ahora,def:"",tra:"",auto:"",caja:0,prox:0};
   const b=store.get("bib.vocab-borr",{});if(b[id]){delete b[id];store.set("bib.vocab-borr",b)}
-  l.push(v);vocGuarda(l);
+  l.push(v);if(!vocGuarda(l))return;   // 3.24: sin sitio, ya sale el aviso
   toast(`«${w}» guardada en Vocabulario · ${vocNombre(v.lista)}`);
   if(v.lista==="en")vocDefinicion(id);
 }

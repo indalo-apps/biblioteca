@@ -22,15 +22,7 @@ async function segComprime(t){if(typeof CompressionStream!=="function")return ne
 async function segDescomprime(b){const u=new Uint8Array(b);
   if(u[0]===0x1f&&u[1]===0x8b)return await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
   return new TextDecoder().decode(u)}
-function segAbre(){
-  if(SEG.db)return Promise.resolve(SEG.db);
-  return new Promise((ok,no)=>{
-    if(!window.indexedDB){no(new Error("sin indexedDB"));return}
-    const r=indexedDB.open("biblioteca-copias",1);
-    r.onupgradeneeded=()=>{r.result.createObjectStore("copias",{keyPath:"t"})};
-    r.onsuccess=()=>{SEG.db=r.result;ok(SEG.db)};r.onerror=()=>no(r.error);
-  });
-}
+const segAbre=()=>idbAbre("biblioteca-copias",1,d=>{d.createObjectStore("copias",{keyPath:"t"})});
 function segTx(modo,fn){return segAbre().then(d=>new Promise((ok,no)=>{const t=d.transaction("copias",modo),s=t.objectStore("copias");let res;
   const q=fn(s);if(q)q.onsuccess=()=>{res=q.result};t.oncomplete=()=>ok(res);t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)}))}
 const segLista=async()=>((await segTx("readonly",s=>s.getAll()))||[]).sort((a,b)=>b.t-a.t);
