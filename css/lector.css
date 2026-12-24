@@ -117,8 +117,14 @@
 #lt-cinta{position:absolute;top:0;right:calc(env(safe-area-inset-right) + 18px);width:16px;height:30px;background:var(--ac);clip-path:polygon(0 0,100% 0,100% 100%,50% 74%,0 100%);pointer-events:none}
 #lector[data-ld=oscuro] #lt-cinta,#lector[data-lt=silencio] #lt-cinta{background:#e58b82}
 /* volver tras un salto */
-#lt-volver{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 34px);z-index:4;display:flex;gap:2px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:24px;box-shadow:0 4px 16px rgba(0,0,0,.22);padding:2px;white-space:nowrap}
-#lt-volver .btn{border:0;background:none;border-radius:22px;font-size:.9rem}
+#lt-volver{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(max(env(safe-area-inset-bottom),6px) - 3px);z-index:4;display:flex;align-items:center;height:42px;background:var(--bg);color:var(--fg);box-shadow:0 0 0 1px var(--line);border-radius:22px;white-space:nowrap}   /* 3.25: en el renglón del número de página */
+#lt-volver[hidden],#lt-volver .vv-b[hidden]{display:none}
+#lt-volver .vv-b{display:flex;align-items:center;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+#vv-n{font-size:.85rem;font-weight:700;font-variant-numeric:tabular-nums;min-width:3.2em;text-align:center}
+#lt-volver.busca [data-a=volver] [data-i]{display:none}
+#lt-volver .btn:disabled{opacity:.35}
+#lector.con-volver #lt-run-bot{visibility:hidden}
+#lt-volver .btn{border:0;background:none;border-radius:22px;font-size:.9rem;min-height:44px;padding-top:0;padding-bottom:0}
 #lector.chrome #lt-volver,#lector.marcando #lt-volver{display:none}
 /* ---------- 2.0: barra del lector como en Libros ---------- */
 .pill{display:flex;align-items:center;background:color-mix(in srgb,var(--lfg) 6%,var(--lbg));border:1px solid var(--raya);border-radius:23px;padding:0 2px;flex:none}
@@ -326,8 +332,9 @@ input[type=range]{accent-color:var(--ac)}
 .aa-caras{font-size:.78rem;color:var(--mut);line-height:1.3}
 
 /* ---------- 2.29: flechas « » para saltar de capítulo, a los lados del número de página ---------- */
-.lt-capb{position:absolute;z-index:4;bottom:calc(env(safe-area-inset-bottom) + 10px - 14px);width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:none;border:0;border-radius:22px;padding:0;color:var(--lmut);cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-.lt-capb svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* 3.25: con zona segura abajo (iPhone, iPad), el botón baja hasta 14 px y se separa del texto; el dibujo sigue en su sitio */
+.lt-capb{--bj:min(14px,env(safe-area-inset-bottom));position:absolute;z-index:4;bottom:calc(env(safe-area-inset-bottom) - 4px - var(--bj));width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:none;border:0;border-radius:22px;padding:0;color:var(--lmut);cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.lt-capb svg{transform:translateY(calc(-1*var(--bj)));width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .lt-capb:active{background:color-mix(in srgb,var(--lfg) 9%,transparent);color:var(--lfg)}
 .lt-capb:focus-visible{outline:2px solid var(--foco);outline-offset:-2px}
 #lt-capant{left:max(.35rem,env(safe-area-inset-left))}
@@ -446,4 +453,18 @@ input[type=range]{accent-color:var(--ac)}
 #lt-cols math[display=block]{display:block math;margin:.6em auto;overflow:hidden}
 #lt-cols math annotation,#lt-cols math annotation-xml{display:none}
 #lt-cols table.ancha{display:block;max-width:100%;overflow:hidden;cursor:zoom-in}
-#lt-cols table.ancha::after{content:"La tabla sigue: tócala para verla entera";display:block;padding:.45em .6em;font:600 .8rem/1.3 system-ui,-apple-system,sans-serif;text-align:left;text-indent:0;border:1px solid currentColor;border-radius:8px;margin-top:.35em;box-sizing:border-box}
+#lt-cols table.ancha::before{content:"⤢ Tabla ancha: tócala para verla entera";display:block;padding:.45em .6em;font:600 .8rem/1.3 system-ui,-apple-system,sans-serif;text-align:left;text-indent:0;border:1px solid currentColor;border-radius:8px;margin-bottom:.35em;box-sizing:border-box}   /* 3.25: arriba, donde se ve al llegar */
+
+/* 3.25: el aviso del subrayado, arriba cuando abajo taparía lo recién subrayado */
+.toast.alto,.en-lector .toast.alto,#lector.marcando~.toast.alto{top:calc(env(safe-area-inset-top) + 2.9rem);bottom:auto}
+/* 3.25: Aa en el móvil es una hoja baja y sin velo: se ve el texto cambiar encima */
+@media(max-width:699px){
+  .sheet-bg:has(>.sheet.aa){background:none}
+  .sheet.aa{max-height:50dvh;box-shadow:0 -8px 30px rgba(0,0,0,.28),0 0 0 1px var(--line)}
+  .sheet.aa .temas{display:flex;overflow-x:auto;scroll-snap-type:x proximity;gap:.6rem;padding:4px 4px 8px;margin:0 -4px}
+  .sheet.aa .tema{flex:0 0 5.6rem;scroll-snap-align:center}
+}
+/* 3.25: buscar en el libro: el último resultado visto (grosor y texto, no solo color) */
+#bq-r .fila-m[aria-current]{box-shadow:inset 4px 0 0 var(--ac);padding-left:.8rem}
+.enl-d{overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+.toast.sub-av:not(.con-col){padding-top:.1rem;padding-bottom:.1rem}

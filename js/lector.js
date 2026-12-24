@@ -52,12 +52,39 @@ function subFondo(id,s,oscuro){
   if(id==="linea"||(s.forma==="linea"&&c))return rgbaHex(hex,Math.min(1,.62+.1*s.int));
   const a=(SUB_ALFA[id]||[.5,.34])[oscuro?1:0];return rgbaHex(hex,Math.min(.92,a*(c?m:1)));
 }
+/* 3.25: en oscuro, cada subrayado se pinta para el fondo y la letra de su tema: el relleno, tan fuerte como deja leer la letra
+   (4,5 de contraste con ella, hasta 3 con el fondo), y debajo un filo con el color fuerte, que siempre llega a 3. El filo va de más
+   claro a más oscuro (Importante, Duda, Idea y Dato), para distinguirlos sin depender del color */
+const FILO_OSC={amarillo:"#ffe27a",rosa:"#ff8fb1",verde:"#4aa35c",azul:"#3f78d8",linea:"#e8645f"};
+const SUB_CONTR=[1.9,2.4,3,3.4,3.8];
+const lumR=c=>{const f=v=>(v/=255)<=.03928?v/12.92:((v+.055)/1.055)**2.4;return .2126*f(c[0])+.7152*f(c[1])+.0722*f(c[2])};
+const contr=(a,b)=>{const x=lumR(a),y=lumR(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+const rgbHexa=h=>{const n=parseInt(h.slice(1),16);return [n>>16&255,n>>8&255,n&255]};
+const mezcla=(a,b,k)=>a.map((v,i)=>v*k+b[i]*(1-k));
+function rellenoOsc(hex,bg,fg,meta){const c=rgbHexa(hex);let a=0;for(let k=.04;k<=1;k+=.02){const m=mezcla(c,bg,k);if(contr(m,bg)>meta||contr(fg,m)<4.5)break;a=k}return rgbaHex(hex,a)}
+function filoOsc(hex,bg){const c=rgbHexa(hex);let m=c;for(let k=0;k<=1&&contr(m,bg)<3.05;k+=.04)m=mezcla([255,255,255],c,k);return `rgb(${m.map(Math.round).join(",")})`}
+function temasOscuros(){
+  const out=[],e=document.createElement("div"),num=v=>{const m=(v||"").match(/[\d.]+/g);return m&&m.slice(0,3).map(Number)};e.hidden=true;
+  e.style.cssText="background-color:var(--lbg);color:var(--lfg);transition:none";document.body.appendChild(e);
+  ["original","silencio","papel","negrita","calma","enfocado"].forEach(t=>["oscuro","claro"].forEach(d=>{if(d==="claro"&&t!=="silencio")return;
+    e.dataset.lt=t;e.dataset.ld=d;const cs=getComputedStyle(e),bg=num(cs.backgroundColor),fg=num(cs.color);
+    if(bg&&fg&&lumR(bg)<lumR(fg))out.push({s:`#lector[data-lt=${t}]${d==="oscuro"?"[data-ld=oscuro]":":not([data-ld=oscuro])"} #lt-cols `,bg,fg})}));
+  e.remove();return out;
+}
+function cssOscuro(s){
+  let t="";temasOscuros().forEach(o=>COLORES.forEach(c=>{
+    const filo=filoOsc(s.cols[c.id]||FILO_OSC[c.id],o.bg);
+    t+=c.id==="linea"||s.forma==="linea"?`${o.s}.hm-${c.id}{background:${filo}}\n`
+      :`${o.s}.hm-${c.id}{background:${rellenoOsc(c.css,o.bg,o.fg,SUB_CONTR[s.int])};box-shadow:inset 0 -.11em 0 ${filo}}\n`}));
+  return t;
+}
 function cssSub(s){
   const sel=(k,dark)=>dark?`#lector[data-ld=oscuro] #lt-cols .hm-${k},#lector[data-lt=silencio] #lt-cols .hm-${k}`:`#lt-cols .hm-${k}`;
   const ids=[...COLORES.map(c=>c.id),"borrar","busca"];let t="";
   ids.forEach(k=>{t+=`${sel(k)}{background:${subFondo(k,s,false)}}\n${sel(k,1)}{background:${subFondo(k,s,true)}}\n`});
   const r=s.esq==="recta"?"1px":(s.forma==="media"?".18em":".24em");
   t+=`#lt-cols .hm{border-radius:${r}}\n#lt-cols .hm.hm-l{border-radius:${s.esq==="recta"?"0":"1em"}}\n`;
+  try{t+=cssOscuro(s)}catch(_){}
   return t;
 }
 // muestra en Aa: el mismo aspecto sobre un texto suelto
@@ -104,10 +131,12 @@ class Lector{
     this.simple=true;
     this.sub=normSub(null);this.subEl=document.createElement("style");this.subEl.id="estilo-subrayado";document.head.appendChild(this.subEl);this.subEl.textContent=cssSub(this.sub);
     const v=this.view;
-    v.addEventListener("pointerdown",e=>this.abajo(e));
-    v.addEventListener("pointermove",e=>this.mueve(e));
-    v.addEventListener("pointerup",e=>this.arriba(e));
-    v.addEventListener("pointercancel",e=>this.cancela(e));
+    // 3.25: se escucha en toda la pantalla y no solo en la columna de texto: los márgenes también pasan página y sacan las barras
+    const st=this.stage;
+    st.addEventListener("pointerdown",e=>this.abajo(e));
+    st.addEventListener("pointermove",e=>this.mueve(e));
+    st.addEventListener("pointerup",e=>this.arriba(e));
+    st.addEventListener("pointercancel",e=>this.cancela(e));
     // Desplazamiento continuo: el capítulo se lee bajando con el dedo; al moverse se actualiza la página
     // 3.22: al pararse no se repintan los subrayados (van dentro del texto y se mueven con él)
     v.addEventListener("scroll",()=>{if(!this.continuo)return;this.pt=null;clearTimeout(this.st);this.st=setTimeout(()=>{this.st=0;if(this.continuo&&this.tok){this.pag=this.pagScroll();this.emitir(true)}},140)},{passive:true});
@@ -123,6 +152,7 @@ class Lector{
       if(e.cancelable&&this.g&&this.g.m!=="off"&&this.g.a!=null){e.preventDefault();if(d)d.sub=true;return}
       if(!d||e.touches.length!==1)return;
       const y=e.touches[0].clientY,t=e.timeStamp||performance.now();
+      if(!d.pasa&&!d.sub&&Math.abs(y-d.y)>24){d.pasa=true;if(this.cb.pasa)this.cb.pasa()}   // 3.25: al seguir leyendo, las barras se quitan
       if(d.tope==null){const dy=y-d.y;if(!dy)return;d.tope=dy>0?d.top<=1:d.top>=d.max-1;if(d.tope)this.llevaEmpieza(d,d.y,d.t)}
       /* 3.23.1: el gesto anulado ya no deja el texto quieto: lo lleva la app. Antes, un solo píxel hacia abajo al apoyar el dedo en el
          principio del capítulo anulaba el gesto entero y, aunque luego se subiera el dedo, el texto no se movía.
@@ -164,7 +194,7 @@ class Lector{
           ` · se movió: ${d.otros.join(", ")||"nada"}${this.scO&&!d.otros.length?" (antes: "+this.scO.n+" hace "+seg(this.scO.t)+")":""} · capítulo cargado hace ${seg(this.tCap)} · ${app?"app":"Safari"} · ${ta} · ${document.getElementById("lector").className||"-"}`})},{passive:true});
     this.cols.addEventListener("click",e=>{if(e.detail!==0)return;if(e.target.closest(".lt-sigcap"))this.irACap(this.cap+1,"ini");else if(e.target.closest(".lt-antcap"))this.irACap(this.cap-1,"fin")}); // con el teclado
     this.cols.addEventListener("keydown",e=>{const t=e.target;if(e.key==="Enter"&&t.matches&&t.matches("table.ancha")&&this.cb.tabla){e.preventDefault();this.cb.tabla(t)}});
-    ["selectstart","contextmenu","dragstart","gesturestart"].forEach(n=>v.addEventListener(n,e=>e.preventDefault()));
+    ["selectstart","contextmenu","dragstart","gesturestart"].forEach(n=>st.addEventListener(n,e=>e.preventDefault()));
     // Si el sistema llegara a seleccionar algo, se quita al instante (así no hay manijas ni menú)
     document.addEventListener("selectionchange",()=>{if(!this.activo())return;const s=getSelection();if(s&&!s.isCollapsed)s.removeAllRanges()});
   }
@@ -267,7 +297,10 @@ class Lector{
     const H=Math.floor(r.height-top-bot);
     this.dos=dos;this.W=Math.max(120,W);this.H=Math.max(160,H);this.gap=gap;this.VW=dos?2*this.W+gap:this.W;
     this.stride=dos?2*(this.W+gap):this.W+gap;
-    const v=this.view.style;v.left=izq+"px";v.top=top+"px";v.width=this.VW+"px";v.height=this.H+"px";
+    const v=this.view.style;v.top=top+"px";v.height=this.H+"px";
+    // 3.25: en desplazamiento continuo la caja que se desplaza ocupa todo el ancho (el margen va por dentro): se baja con el dedo desde cualquier sitio
+    if(this.pref.continuo){v.left="0px";v.width=Math.floor(r.width)+"px";this.izq=izq}else{v.left=izq+"px";v.width=this.VW+"px";this.izq=0}
+    this.cols.style.marginLeft=this.izq+"px";
     this.stage.classList.toggle("dos",dos);
   }
   maqueta(){
@@ -277,7 +310,7 @@ class Lector{
     this.continuo=!!this.pref.continuo;
     this.view.classList.toggle("continuo",this.continuo);
     if(this.continuo){c.transition="none";c.width=this.VW+"px";c.height="auto";c.columnWidth="auto";c.columnGap="normal";c.columns="auto";
-      const cw=this.view.clientWidth;if(cw&&cw<this.VW)c.width=cw+"px"}   // 3.22: clientWidth, sin la barra de desplazamiento
+      const cw=this.view.clientWidth-this.izq;if(cw>0&&cw<this.VW)c.width=cw+"px"}   // 3.22: clientWidth, sin la barra de desplazamiento
     else{c.columns="";c.transition="none";c.width=this.VW+"px";c.height=this.H+"px";c.columnWidth=this.W+"px";c.columnGap=this.gap+"px";this.view.scrollTop=0}
     c.setProperty("--vh",Math.floor(this.H*0.92)+"px");c.setProperty("--vw",this.W+"px");
     this.marcaAnchas();
@@ -650,6 +683,16 @@ class Lector{
     const h=this.cercano(x,y);return h&&h.d<=max?h:null;
   }
 
+  /* 3.25: qué hace un toque según dónde cae: -1 página anterior, 1 siguiente, 0 centro. Los lados son el 28 % de la pantalla y, si el
+     texto va en una columna estrecha (iPad o Mac con una página), también el borde de la columna */
+  zona(x){const s=this.stage.getBoundingClientRect(),v=this.view.getBoundingClientRect();
+    return x<Math.max(s.left+.28*s.width,v.left+.22*v.width)?-1:x>Math.min(s.right-.28*s.width,v.right-.22*v.width)?1:0}
+  /* 3.25: la llamada a una nota al pie mide unos 12 px: vale tocar cerca (hasta 16 px alrededor) */
+  notaCerca(x,y){let m=null,md=16;
+    for(const a of this.cols.querySelectorAll("a[data-nota],sup a"))for(const r of a.getClientRects()){
+      const d=Math.max(r.left-x,x-r.right,r.top-y,y-r.bottom,0);if(d<=md){md=d;m=a}}
+    return m}
+
   /* ---------- el dedo ---------- */
   /* Gestos:
      - modo lectura: toque a los lados = pasar; toque en el centro = barras; deslizar = la página sigue al dedo;
@@ -800,6 +843,7 @@ class Lector{
     // La página iba detrás del dedo: se pasa si se ha deslizado lo bastante (o rápido)
     if(g.arr){
       const v=dx/Math.max(1,Date.now()-g.t0);
+      if(Math.abs(dx)>42&&this.cb.pasa)this.cb.pasa();
       if(dx<-42||(dx<-14&&v<-0.35)){if(!(await this.sig()))this.mover(true)}
       else if(dx>42||(dx>14&&v>0.35)){if(!(await this.ant()))this.mover(true)}
       else this.mover(true);
@@ -814,24 +858,26 @@ class Lector{
     // 2.21: tocar una imagen (en el centro de la página, o en cualquier sitio con desplazamiento continuo) la amplía
     const im=el&&el.closest&&el.closest("#lt-cols img");
     if(im&&this.modo==="off"&&this.cb.imagen&&im.getBoundingClientRect().width>=40){
-      const st=this.stage.getBoundingClientRect(),f=(x-st.left)/st.width,ir=im.getBoundingClientRect();
+      const st=this.stage.getBoundingClientRect(),cen=this.continuo||!this.zona(x),ir=im.getBoundingClientRect();
       // 3.8: una imagen que llena la página (la portada) no se amplía con un toque, que sacaría siempre «ampliar» en vez de
       // las barras: un toque abre las barras como en cualquier página y dos toques seguidos la amplían
       const grande=!this.continuo&&ir.width*ir.height>=.4*st.width*st.height;
-      if(grande&&(this.continuo||(f>=0.28&&f<=0.72))){
+      if(grande&&cen){
         const ahora=Date.now();
         if(this._imT&&ahora-this._imT.t<380&&this._imT.im===im){this._imT=null;if(this.cb.centro)this.cb.centro();this.cb.imagen(im);return}
         this._imT={t:ahora,im};if(this.cb.centro)this.cb.centro();return}
-      if((this.continuo||(f>=0.28&&f<=0.72))&&this.cb.imagen(im))return}
+      if(cen&&this.cb.imagen(im))return}
     const tb=el&&el.closest&&el.closest("#lt-cols table.ancha");
-    if(tb&&this.modo==="off"&&this.cb.tabla&&!g.nada){const st=this.stage.getBoundingClientRect(),f=(x-st.left)/st.width,q=this.dentro(x,y);
-      if((this.continuo||(f>=.28&&f<=.72))&&!(q&&this.marcaEn(this.tok.s[q.i]))){this.cb.tabla(tb);return}}
+    if(tb&&this.modo==="off"&&this.cb.tabla&&!g.nada){const q=this.dentro(x,y);
+      if((this.continuo||!this.zona(x))&&!(q&&this.marcaEn(this.tok.s[q.i]))){this.cb.tabla(tb);return}}
     const h=this.dentro(x,y);
     if(h){const m=this.marcaEn(this.tok.s[h.i]);if(m){if(this.cb.toqueMarca)this.cb.toqueMarca(m);return}}
-    if(g.nada)return;   // 3.7: el toque que quita los tiradores no pasa página ni abre las barras
+    if(this.modo==="off"&&g.tipo!=="mouse"&&this.cb.enlace){const n=this.notaCerca(x,y);if(n){this.cb.enlace(n);return}}   // 3.25
+    const z=this.continuo?0:this.zona(x);
+    if(g.nada&&!z)return;   // 3.7: el toque que quita los tiradores no abre las barras; 3.25: en los lados sí pasa página
     if(this.modo!=="off")return;
     if(this.continuo){if(this.cb.centro)this.cb.centro();return}
-    const st=this.stage.getBoundingClientRect(),f=(x-st.left)/st.width;
-    if(f<0.28)this.ant();else if(f>0.72)this.sig();else if(this.cb.centro)this.cb.centro();
+    if(z){if(this.cb.pasa)this.cb.pasa();if(z<0)this.ant();else this.sig()}
+    else if(this.cb.centro)this.cb.centro();
   }
 }

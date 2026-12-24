@@ -57,8 +57,11 @@ function midePaginas(){
   const P=PREF.lector,k=[fsActual(),P.guiones!==false,P.lh,P.margen,P.fuente,P.tema,P.negrita,lector.W,lector.H,!!P.continuo,P.le||0,P.pe||0,lector.pref.pistas||0].join(",");
   if(L.cppK===k)return;
   const np=lector.npag*(lector.dos?2:1);
-  if(np>=3&&(L.longs[lector.cap]||0)>2500){L.cpp=L.longs[lector.cap]/np;L.cppK=k}
+  if(np>=3&&(L.longs[lector.cap]||0)>2500){L.cpp=L.longs[lector.cap]/np;L.cppK=k;return}
+  // 3.25: en la portada o en un capítulo corto, por las letras que caben: así el total de páginas no salta al llegar al primer capítulo largo
+  if(L.cppE!==k){const lh=parseFloat($("#lector").style.getPropertyValue("--lrh"))||32;L.cppE=k;L.cpp=Math.max(80,CPP_LLENO*lector.W/lector.anchoLetra()*lector.H/lh)}
 }
+const CPP_LLENO=.85;   // parte de la página que ocupan de verdad las letras (finales de párrafo, títulos…)
 const cpp=()=>L&&L.cpp||1500;
 const pagDe=(cap,off)=>Math.floor(((L.cum[cap]||0)+(off||0))/cpp())+1;
 // Página de la edición impresa (si el EPUB trae «page-list»): la última marca que queda antes del punto en que estás
@@ -73,6 +76,9 @@ const pagTotal=()=>Math.max(1,Math.ceil(L.total/cpp()));
 function alPagina(p){
   if(!L)return;
   if(typeof uvAlPasar==="function")uvAlPasar(p.cap+":"+p.pag);
+  const kp=p.cap+":"+p.pag;
+  if(kp!==AVISO_PAG)quitaAvisoSub();   // 3.25: el aviso del subrayado no se queda en la página siguiente
+  if(VOLVER&&VOLVER.k!==kp){VOLVER.k=kp;if(++VOLVER.n>5)quitaVolver()}   // 3.25: tras seguir leyendo cinco páginas, «Volver» se quita solo
   actLect=Date.now();
   L.pos={cap:p.cap,off:p.off};L.ultimo=Date.now();L.abierto=true;if(typeof DISP_ID!=="undefined"){L.posD=DISP_ID;L.posN=DISP}
   const fin=p.cap===L.nCap-1&&p.pag===p.npag-1;
@@ -91,7 +97,7 @@ function alPagina(p){
   $("#lt-titulo").textContent=L.titulo;
   if(!PROG.mov){const r=$("#lt-prog");r.value=fin?1000:Math.round(1000*(L.cum[p.cap]+p.off)/Math.max(1,L.total));r.setAttribute("aria-valuetext",`Página ${pg} de ${tot}, ${pct} %, ${lab}${tLib?`, quedan unos ${tLib} para acabar el libro`:""}`);
     // 3.5: barra por capítulos (nombre y número del capítulo arriba; lo que queda del capítulo y del libro abajo)
-    $("#lt-prog-t").textContent=$("#lector").classList.contains("fija")?`${imp?"Página "+imp+" de la edición impresa":"Página "+pg+" de "+tot}${tLib?" · libro: "+tLib:""}`:`${pct} % del libro${tLib?" · "+tLib:""}`;
+    $("#lt-prog-t").textContent=$("#lector").classList.contains("fija")?`${imp?"Página "+imp+" de la edición impresa":"Página "+pg+" de "+tot}${tLib?" · libro: "+tLib:""}`:`${pct} %${innerWidth<520&&tLib?"":" del libro"}${tLib?" · "+tLib:""}`;   // 3.25: más corto en el móvil, para que quepan los minutos del capítulo
     const ce=innerWidth<520,qc=fin?"Fin del libro":q>1?`Quedan ${q}${ce?"":" páginas"} en el capítulo`:q===1?`Queda 1${ce?"":" página"} en el capítulo`:ce?"Última del capítulo":"Última página del capítulo";
     $("#lt-cap-q").textContent=qc+(tCap&&!fin?` · ${tCap}`:"");
     pintaCapBarra(p.cap,p.off)}
@@ -116,16 +122,24 @@ $("#lt-prog").addEventListener("change",async e=>{if(!L)return;const p=posDeValo
 ["pointerup","pointercancel","blur"].forEach(n=>$("#lt-prog").addEventListener(n,()=>{setTimeout(()=>{if(!PROG.mov)$("#lt-globo").hidden=true},50)}));
 /* ---- saltos con vuelta: índice, búsqueda, marcapáginas, enlaces, deslizador ---- */
 let VOLVER=null;
-function setVolver(){if(!lector||lector.cap<0)return;VOLVER={cap:lector.cap,off:lector.offActual()};$("#lt-volver").hidden=false}
-function quitaVolver(){VOLVER=null;$("#lt-volver").hidden=true}
+function setVolver(){if(!lector||lector.cap<0)return;VOLVER={cap:lector.cap,off:lector.offActual(),n:0,k:"",res:false};pintaVolver()}
+function quitaVolver(){VOLVER=null;pintaVolver()}
+/* 3.25: va en el renglón del número de página (que se esconde mientras tanto), sin pisar el texto. Al venir de Buscar lleva además
+   el resultado anterior y el siguiente */
+function pintaVolver(){
+  const v=$("#lt-volver"),on=!!VOLVER,r=on&&VOLVER.res&&BUSQ.res.length>0&&BUSQ.k>=0;v.hidden=!on;$("#lector").classList.toggle("con-volver",on);
+  v.classList.toggle("busca",r);v.querySelector(".vv-t").textContent=r?"Volver":"Volver a donde estaba";v.querySelector(".vv-b").hidden=!r;
+  if(r){$("#vv-n").textContent=(BUSQ.k+1)+"/"+BUSQ.res.length;v.querySelector("[data-a=res-ant]").disabled=BUSQ.k<=0;v.querySelector("[data-a=res-sig]").disabled=BUSQ.k>=BUSQ.res.length-1}
+}
 let ultSalto=0; // un salto (índice, nota al pie, búsqueda…) a la última página no da el libro por terminado
 async function irA(cap,off,sinVolver){
   ultSalto=Date.now();
   if(!sinVolver)setVolver();
   if(cap===lector.cap)lector.irAOff(off);else await lector.irACap(cap,{off});
+  if(VOLVER){VOLVER.n=0;VOLVER.k=lector.cap+":"+lector.pag}
 }
 async function volver(){const v=VOLVER;quitaVolver();if(!v)return;await irA(v.cap,v.off,true)}
-$("#lt-volver").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;if(b.dataset.a==="volver")volver();else quitaVolver()});
+$("#lt-volver").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a;if(a==="volver")volver();else if(a==="res-ant")irRes(BUSQ.k-1);else if(a==="res-sig")irRes(BUSQ.k+1);else quitaVolver()});
 /* ---- marcapáginas ---- */
 function marcaAqui(){if(!L||!lector||lector.cap<0||!lector.tok)return null;return (L.marcadores||[]).find(x=>x.cap===lector.cap&&lector.paginaDe(x.off)===lector.pag)||null}
 /* Mapa en la barra de abajo (2.14): rayitas sobre el deslizador donde hay subrayados; más altas donde hay más.
@@ -182,9 +196,19 @@ async function textoNota(ruta,frag){
   const t=bl.textContent.replace(/\s+/g," ").trim();
   return t&&t.length<=1500?t:null;
 }
+// 3.25: un enlace a una web: se enseña a dónde va y se elige abrirlo o copiarlo (solo se abren http y https)
+function hojaEnlace(dir){
+  let u=null;try{u=new URL(dir)}catch(_){}
+  const web=u&&/^https?:$/.test(u.protocol),ver=/^mailto:/i.test(dir)?dir.slice(7).split("?")[0]:dir;
+  const h=abrirHoja("Enlace del libro",`${web?`<p><b>${esc(u.hostname)}</b></p>`:""}<p class="enl-d">${esc(ver)}</p>`,
+    `<div class="fila"><button class="btn" data-x="cop">Copiar</button>${web?`<a class="btn primario" data-x="abrir" href="${esc(u.href)}" target="_blank" rel="noopener noreferrer" style="margin-left:auto">Abrir en el navegador</a>`:""}</div>`);
+  h.addEventListener("click",async e=>{const x=e.target.closest("[data-x]");if(!x)return;
+    if(x.dataset.x==="cop"){const ok=await copiarTexto(ver);cerrarHoja();toast(ok?"Enlace copiado":"No se ha podido copiar")}
+    else setTimeout(()=>cerrarHoja(),0)});
+}
 async function seguirEnlace(a){
   ultSalto=Date.now();
-  if(a.dataset.ext){toast("Este enlace sale del libro y no se abre");return}
+  if(a.dataset.ext){hojaEnlace(a.dataset.ext);return}
   const ruta=a.dataset.ruta,frag=a.dataset.frag;
   if(esLlamadaNota(a)){
     const t=await textoNota(ruta,frag).catch(()=>null);
@@ -223,10 +247,12 @@ function crearLector(){
   lector=new Lector({stage:$("#lt-stage"),view:$("#lt-view"),cols:$("#lt-cols"),
     safe:()=>{const cs=getComputedStyle($("#lt-safe"));return {t:(parseFloat(cs.paddingTop)||0),r:parseFloat(cs.paddingRight)||0,b:parseFloat(cs.paddingBottom)||0,l:parseFloat(cs.paddingLeft)||0}},
     cb:{pagina:alPagina,marcasDe:cap=>MARC.get(cap)||[],aplicar:aplicarMarca,ajustar:ajustarMarca,toqueMarca:editarMarca,centro:()=>{if(!$("#lector").classList.contains("fija"))$("#lector").classList.toggle("chrome")},
+      pasa:()=>{if(!$("#lector").classList.contains("fija"))$("#lector").classList.remove("chrome")},   // 3.25: al pasar página se quitan las barras
       enlace:seguirEnlace,imagen:im=>typeof tocaImagen==="function"&&tocaImagen(im),tabla:verTabla,fin:()=>toast("Has llegado al final del libro"),
       aviso:(partes,borrar)=>borrar?toast("Subrayado borrado",{label:"Deshacer",fn:()=>restaurar(partes)}):avisoSub("Subrayado guardado",partes)}});
   lector.setSub(PREF.lector.sub);pintaColores();
-  $("#lt-view").addEventListener("pointerdown",()=>{actLect=Date.now()});
+  $("#lt-stage").addEventListener("pointerdown",()=>{actLect=Date.now()});
+  $("#lt-stage").addEventListener("pointerdown",e=>{if(!(e.target.closest&&e.target.closest(".asa")))quitaAvisoSub()},true);   // 3.25: al volver al texto, el aviso se quita
 }
 let TRAS_RUTA=null;   // libro sin archivo al que se quería entrar (desde una nota, un enlace…): al volver a la biblioteca se abre su hoja
 // 3.24: libro añadido cuando la app aún no sabía leer su juego de letras: se vuelven a contar sus capítulos con el texto bueno
@@ -332,7 +358,7 @@ async function ajustarMarca(cap,id,ini,fin){
   const guarda=fijarMarcas(cap,nueva);
   if(lector.cap===cap)lector.setMarcas(nueva);
   try{await guarda}catch(e){MARC.set(cap,vieja);pintaMapa();if(lector.cap===cap)lector.setMarcas(vieja);toast("No se ha podido cambiar el subrayado");return null}
-  toast("Subrayado cambiado",{label:"Deshacer",fn:()=>restaurar([{cap,vieja,nueva}])});
+  toast("Subrayado cambiado",{label:"Deshacer",fn:()=>restaurar([{cap,vieja,nueva}])});colocaAvisoSub(id);
   return {cap,vieja,nueva};
 }
 /* 2.32: el aviso «Subrayado guardado · Deshacer» trae los cuadraditos de los colores para cambiar al momento el subrayado recién hecho.
@@ -352,9 +378,27 @@ async function colorRecien(obj,color){
     const lista=(MARC.get(cap)||[]).map(m=>ids.has(m.id)?{...m,color}:{...m});
     await fijarMarcas(cap,lista);if(lector&&lector.cap===cap)lector.setMarcas(lista)}
 }
+/* 3.25: el aviso del subrayado se quita al tocar el texto o al pasar página, y sale arriba si abajo taparía lo recién subrayado */
+let AVISO_PAG="";
+function quitaAvisoSub(){const t=$("#toast");if(t.classList.contains("sub-av"))t.classList.remove("on")}
+function colocaAvisoSub(id){
+  const t=$("#toast");t.classList.add("sub-av");AVISO_PAG=lector?lector.cap+":"+lector.pag:"";
+  const m=id&&lector&&lector.marcas.find(x=>x.id===id);if(!m||m._i==null)return;
+  const y0=t.offsetTop-18,y1=t.offsetTop+t.offsetHeight+18,x0=(innerWidth-t.offsetWidth)/2,x1=innerWidth-x0;
+  let tapa=false;try{tapa=[...lector.rangoOff(m._i,m._f).getClientRects()].some(r=>r.width&&r.right>x0&&r.left<x1&&r.bottom>y0&&r.top<y1)}catch(_){}
+  t.classList.toggle("alto",tapa);
+}
+// 3.25: «Deshacer» lo dice y se puede volver atrás, por si se ha tocado sin querer
+async function deshaceSub(partes){
+  const caps=[...new Set(partes.map(p=>p.cap))],foto=c=>(MARC.get(c)||[]).map(m=>({...m}));
+  const antes=new Map(caps.map(c=>[c,foto(c)]));await restaurar(partes);
+  const re=caps.map(c=>({cap:c,vieja:antes.get(c),nueva:foto(c)}));
+  toast("Subrayado deshecho",{label:"Rehacer",fn:()=>restaurar(re)});colocaAvisoSub();
+}
 function avisoSub(msg,partes){
-  const des={label:"Deshacer",fn:()=>restaurar(partes)},obj=recienSub(partes);
-  if(!obj.length){toast(msg,des);return}
+  const des={label:"Deshacer",fn:()=>deshaceSub(partes)},obj=recienSub(partes);
+  // 3.25: en el modo Subrayar los colores ya están en la barra: solo «Deshacer»
+  if(!obj.length||$("#lector").classList.contains("marcando")){toast(msg,des);colocaAvisoSub(obj.length&&obj[obj.length-1].id);return}
   const caja=document.createElement("div");caja.className="toast-cols";caja.setAttribute("role","radiogroup");caja.setAttribute("aria-label","Color del subrayado");
   caja.innerHTML=COLORES.map(c=>`<button class="toast-col" role="radio" aria-checked="${c.id===obj[0].color}" data-tc="${c.id}" aria-label="${esc(c.nombre)}" title="${esc(c.nombre)}">${muestraCol(c)}</button>`).join("");
   caja.addEventListener("click",async e=>{const b=e.target.closest("[data-tc]");if(!b)return;
@@ -369,6 +413,7 @@ function avisoSub(msg,partes){
   toast(msg,des,ex);
   // 3.24: el nombre del color, escrito: no hay que fiarse solo del color
   const nom=document.createElement("b");nom.className="toast-nom";nom.textContent=" · "+colorInfo(obj[0].color).nombre;const t=$("#toast"),tx=t.firstChild;if(tx){const s=document.createElement("span");s.className="toast-msg";tx.replaceWith(s);s.append(tx,nom)}
+  colocaAvisoSub(obj[obj.length-1].id);
 }
 /* 3.18 (3.20: los botones se eligen en Aa): en el aviso «Subrayado guardado» también Wikipedia, el diccionario de la RAE y uno de inglés (Oxford Learner's).
    Wikipedia abre la hoja del subrayado y busca allí el artículo (así se guarda en Notas › Wikipedia, como siempre);
@@ -630,14 +675,23 @@ function abrirBuscar(ancla){
   const inp=h.querySelector("#bq");let t=null;
   inp.addEventListener("input",()=>{clearTimeout(t);t=setTimeout(()=>buscar(h,inp.value),350)});
   inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();clearTimeout(t);buscar(h,inp.value);inp.blur()}});
-  h.querySelector("#bq-r").addEventListener("click",async e=>{const b=e.target.closest("[data-k]");if(!b)return;const r=BUSQ.res[+b.dataset.k];cerrarHoja(true);$("#lector").classList.remove("chrome");
-    await irA(r.cap,r.ini);clearTimeout(buscaR);lector.busca={cap:r.cap,ini:r.ini,fin:r.fin};lector.pintar();
-    buscaR=setTimeout(()=>{if(lector){lector.busca=null;lector.pintar()}},6000)});
+  h.querySelector("#bq-r").addEventListener("click",async e=>{const b=e.target.closest("[data-k]");if(!b)return;const k=+b.dataset.k;cerrarHoja(true);$("#lector").classList.remove("chrome");await irRes(k,true)});
+  // 3.25: al volver a Buscar, la lista sale por el último resultado visto (y sin sacar el teclado, que la taparía)
+  const act=BUSQ.res.length&&BUSQ.k>=0;
   if(BUSQ.res.length)pintaRes(h);else if(BUSQ.q)buscar(h,BUSQ.q);
-  setTimeout(()=>inp.focus({preventScroll:true}),80);
+  if(act){const b=h.querySelector("[aria-current]");if(b)setTimeout(()=>{if(b.isConnected){b.scrollIntoView({block:"center"});b.focus({preventScroll:true})}},60)}
+  else setTimeout(()=>inp.focus({preventScroll:true}),80);
+}
+// 3.25: ir a un resultado; desde la página se pasa al anterior o al siguiente sin volver a la lista
+async function irRes(k,primera){
+  const r=BUSQ.res[k];if(!r)return;BUSQ.k=k;
+  await irA(r.cap,r.ini,!primera);if(VOLVER){VOLVER.res=true;pintaVolver()}
+  clearTimeout(buscaR);lector.busca={cap:r.cap,ini:r.ini,fin:r.fin};lector.pintar();
+  buscaR=setTimeout(()=>{if(lector){lector.busca=null;lector.pintar()}},6000);
+  if(!primera)anuncia(`Resultado ${k+1} de ${BUSQ.res.length}`);
 }
 async function buscar(h,q){
-  const tok=++buscaT;q=q.trim();BUSQ.q=q;BUSQ.res=[];
+  const tok=++buscaT;q=q.trim();BUSQ.q=q;BUSQ.res=[];BUSQ.k=-1;if(VOLVER&&VOLVER.res){VOLVER.res=false;pintaVolver()}
   const est=h.querySelector("#bq-e"),ul=h.querySelector("#bq-r");
   if(q.length<2){est.textContent=q?"Escribe al menos dos letras.":"";ul.innerHTML="";return}
   const reDe=busca2(q);
@@ -654,13 +708,14 @@ function pintaRes(h){
   const est=h.querySelector("#bq-e"),ul=h.querySelector("#bq-r"),n=BUSQ.res.length,sp=x=>x.replace(/\s+/g," ");
   est.textContent=n?(n>=300?"Más de 300 resultados (se muestran los 300 primeros).":n===1?"1 resultado.":n+" resultados."):"No aparece en el libro.";
   ul.innerHTML=BUSQ.res.map((r,k)=>{const t=TXT.get(r.cap).t,a=Math.max(0,r.ini-60),b=Math.min(t.length,r.fin+80);
-    return `<li><button class="fila-m" data-k="${k}"><span class="bq-t">${a>0?"…":""}${esc(sp(t.slice(a,r.ini)))}<mark>${esc(t.slice(r.ini,r.fin))}</mark>${esc(sp(t.slice(r.fin,b)))}${b<t.length?"…":""}<small>${esc(etiquetaPos(r.cap,r.ini))}</small></span><span class="nt-p">${pagDe(r.cap,r.ini)}</span></button></li>`}).join("");
+    return `<li><button class="fila-m" data-k="${k}"${k===BUSQ.k?' aria-current="true"':""}><span class="bq-t">${a>0?"…":""}${esc(sp(t.slice(a,r.ini)))}<mark>${esc(t.slice(r.ini,r.fin))}</mark>${esc(sp(t.slice(r.fin,b)))}${b<t.length?"…":""}<small>${esc(etiquetaPos(r.cap,r.ini))}${k===BUSQ.k?" · último visto":""}</small></span><span class="nt-p">${pagDe(r.cap,r.ini)}</span></button></li>`}).join("");
 }
 document.addEventListener("keydown",e=>{
   // 3.3: en una casilla o un botón de opción, Escape sí cierra la hoja (solo se queda en los campos de texto)
   if(e.target.closest&&e.target.closest("textarea,input:not([type=checkbox]):not([type=radio]):not([type=range])"))return;
   if(e.key==="Escape"){if(!$("#sheet").hidden)cerrarHoja();else if(!$("#lector").hidden)location.hash="";return}
   if($("#lector").hidden||!$("#sheet").hidden||!lector)return;
+  if(/^(Arrow|Page)|^ $/.test(e.key)&&lector.cb.pasa)lector.cb.pasa();   // 3.25
   if(e.key==="ArrowRight"||e.key==="PageDown"||(e.key===" "&&!e.shiftKey)){e.preventDefault();lector.sig()}
   else if(e.key==="ArrowLeft"||e.key==="PageUp"||(e.key===" "&&e.shiftKey)){e.preventDefault();lector.ant()}
   // 3.22: en desplazamiento continuo, ↓ y ↑ bajan o suben unos renglones, e Inicio y Fin van al principio y al final del capítulo

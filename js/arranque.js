@@ -63,7 +63,11 @@ function verNovedades(desde){
 const EN_WEB=/\.github\.io$/.test(location.hostname)||location.hostname==="localhost";
 let actPendiente=false;
 // Nunca se recarga con una ventana abierta, escribiendo, con el dedo sobre el texto ni con un libro a medio cargar
+// 3.25: ni leyendo: con un libro abierto se espera a salir de él, o a volver a la app después de diez minutos fuera
+let fueraDesde=0,vuelveLarga=0;
+const leyendoAhora=()=>document.body.classList.contains("en-lector")||(typeof VP!=="undefined"&&!!VP.id);
 function seguroRecargar(){
+  if(leyendoAhora()&&Date.now()-vuelveLarga>8000)return false;
   if(!$("#sheet").hidden)return false;
   const a=document.activeElement;if(a&&/^(TEXTAREA|INPUT)$/.test(a.tagName))return false;
   if(lector&&(lector.g||lector.cargando))return false;
@@ -82,7 +86,7 @@ async function buscarVersion(forzar){
   }catch(e){return null}
 }
 setInterval(()=>{if(actPendiente&&seguroRecargar()){actPendiente=false;recargar()}},3000);
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")buscarVersion();else guardarPos(true)});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){if(fueraDesde&&Date.now()-fueraDesde>600000)vuelveLarga=Date.now();buscarVersion()}else{fueraDesde=Date.now();guardarPos(true)}});
 setInterval(buscarVersion,90*1000);
 addEventListener("focus",()=>buscarVersion());addEventListener("pageshow",()=>buscarVersion());addEventListener("pagehide",()=>guardarPos(true));
 
@@ -106,6 +110,6 @@ addEventListener("focus",()=>buscarVersion());addEventListener("pageshow",()=>bu
   if(typeof abrirConArchivos==="function")abrirConArchivos();   // 3.4: abrir libros con doble clic en el ordenador
   if(typeof articuloInicial==="function")articuloInicial();   // 3.14: «?articulo=…» (el marcador del ordenador)
   migrarFichas().catch(()=>{}).then(migrarTam).catch(()=>{}).then(()=>carpInicio()).catch(()=>{}).then(migrarPortadas).then(migrarMeta).catch(()=>{}).then(migrarAutores).catch(()=>{}).then(migrarBlandos).catch(()=>{});
-  if(vista&&verCmp(VERSION,vista)>0)setTimeout(()=>verNovedades(vista),600);
+  if(vista&&verCmp(VERSION,vista)>0){const nov=()=>{if(leyendoAhora())addEventListener("hashchange",()=>setTimeout(nov,600),{once:true});else verNovedades(vista)};setTimeout(nov,600)}   // 3.25: no encima del libro
   buscarVersion();
 })();
