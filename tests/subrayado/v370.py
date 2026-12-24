@@ -63,7 +63,7 @@ with sync_playwright() as p:
             pg.evaluate("()=>cerrarHoja(true)"); pg.wait_for_timeout(300)
         # tocar en el centro, fuera del subrayado, solo quita los tiradores (3.25: en los lados, además, pasa página)
         pg.evaluate("()=>lector.ponAsas(lector.marcas[0])"); p0 = pg.evaluate("()=>lector.pag")
-        T(cdp, "touchStart", 196, 420); T(cdp, "touchEnd"); pg.wait_for_timeout(500)
+        T(cdp, "touchStart", 196, 130); T(cdp, "touchEnd"); pg.wait_for_timeout(500)
         ok(not pg.evaluate("()=>!!lector.asas") and pg.evaluate("()=>lector.pag") == p0, "un toque en el centro quita los tiradores y no pasa de página")
         # borde: en modo Subrayar, al llegar al borde se ve la barra que se llena y luego pasa de página
         pg.evaluate("()=>{lector.modo='sub'}"); ft = fichas(pg); a = c(ft[30]["r"][0]); p0 = pg.evaluate("()=>lector.pag")
