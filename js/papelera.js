@@ -4,10 +4,8 @@
    vuelve a su sitio en el libro y viaja a los demás dispositivos con la sincronización. */
 "use strict";
 const PAPEL=(()=>{
-  const DIAS=30,MAX=20000;let db=null,n=null;
-  const abre=()=>db||(db=new Promise((ok,ko)=>{const r=indexedDB.open("biblioteca-papelera",1);
-    r.onupgradeneeded=()=>{const s=r.result.createObjectStore("m",{keyPath:"pid"});s.createIndex("t","t")};
-    r.onsuccess=()=>ok(r.result);r.onerror=()=>{db=null;ko(r.error)}}));
+  const DIAS=30,MAX=20000;let n=null;
+  const abre=()=>idbAbre("biblioteca-papelera",1,d=>{const s=d.createObjectStore("m",{keyPath:"pid"});s.createIndex("t","t")});
   const fin=t=>new Promise((ok,ko)=>{t.oncomplete=ok;t.onerror=t.onabort=()=>ko(t.error)});
   async function todas(){
     const d=await abre(),lim=Date.now()-DIAS*864e5;
@@ -31,7 +29,7 @@ const PAPEL=(()=>{
     return ms;
   }
   async function cuenta(){if(n==null)try{await todas()}catch(e){n=0}return n}
-  return {todas,guarda,quita,recupera,cuenta,get n(){return n||0},DIAS};
+  return {todas:idbReintenta("biblioteca-papelera",todas),guarda:idbReintenta("biblioteca-papelera",guarda),quita:idbReintenta("biblioteca-papelera",quita),recupera,cuenta,get n(){return n||0},DIAS};
 })();
 setTimeout(()=>PAPEL.cuenta().catch(()=>{}),2500);
 

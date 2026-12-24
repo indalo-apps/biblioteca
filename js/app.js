@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["3.24",["🔄 Sincronización: lo que subrayas sube en medio minuto como mucho, también mientras lees; lo que llega de otro dispositivo se ve al momento en la página abierta; un libro quitado de una colección ya no vuelve a ella; y el objetivo de lectura es el mismo en todos.","🖍 Subrayar encima con otro color conserva la nota, las etiquetas y «esencial». «Deshacer» solo deshace lo tuyo. El aviso dice el nombre del color, y en Aa › Subrayado hay «Colores por claridad», que se distinguen de más claro a más oscuro. Los colores propios valen ya también en los PDF.","🛟 Más difícil perder nada: si el iPhone o el iPad cortan la conexión con los datos, la app la recupera sola; dos ventanas abiertas ya no se pisan; si no queda sitio, avisa; y un libro sin su archivo se puede volver a poner.","📖 Libros que antes fallaban: los EPUB antiguos se leen con sus tildes, los que tienen protección (DRM) avisan en vez de salir con símbolos, las fórmulas y los dibujos se ven bien, la búsqueda encuentra palabras con guiones ocultos y las tablas anchas se ven enteras al tocarlas.","📝 Notas, en pantallas anchas, enseña al lado el párrafo de cada subrayado. Un solo aviso cada vez en Inicio y Biblioteca.","💾 La copia completa con muchos libros se guarda en partes."]],
   ["3.23.3",["🖍 Subrayar hasta el final de un párrafo ya no se pasa al siguiente: el blanco que queda a la derecha del último renglón cuenta como ese renglón. Para seguir en el párrafo de abajo, mete el dedo en él; rozarlo no basta. También con los tiradores, el Apple Pencil y, en los PDF, en el blanco de la derecha."]],
   ["3.23.2",["📚 Portadas en su sitio en el iPad, el iPhone y Safari: las más altas ya no se salen por arriba ni tapan los botones o los datos de la fila anterior. Se ven enteras, un poco más estrechas, y todas alineadas."]],
   ["3.23.1",["📜 Desplazamiento continuo en el iPad: en el principio y en el final del capítulo el texto vuelve a seguir al dedo. Si al apoyarlo se movía un poco hacia el lado que no era, la app anulaba el gesto entero. Y si el iPad no mueve el texto, ahora lo mueve la propia app."]],
@@ -106,7 +107,36 @@ const NOVEDADES=[
 /* ===================== UTILIDADES ===================== */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{const j=JSON.stringify(v);if(localStorage.getItem(k)===j)return true;localStorage.setItem(k,j);return true}catch(e){return false}}};
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{const j=JSON.stringify(v);if(localStorage.getItem(k)===j)return true;localStorage.setItem(k,j);return true}catch(e){return storeLleno(k,v)}}};
+/* 3.24: sin sitio para los datos pequeños (vocabulario, cuadernos, Wikipedia, colecciones…). Antes se perdía el cambio sin decir nada.
+   Se tira lo que la app sabe rehacer (listas de la nube, índice de la carpeta, búsquedas recientes, registro de parones) y se prueba
+   otra vez; si aun así no cabe, se avisa y quien guardaba recibe «false». */
+const STORE_REHACE=["bib.ln-lista","bib.lp-lista","bib.carp-idx","bib.buscadas","bib.diag"];
+function storeLleno(k,v){
+  let j;try{j=JSON.stringify(v)}catch(e){return false}
+  for(const x of STORE_REHACE){if(x===k)continue;try{if(localStorage.getItem(x)==null)continue;localStorage.removeItem(x);localStorage.setItem(k,j);return true}catch(e){}}
+  if(!STORE_REHACE.includes(k)){clearTimeout(storeLleno.t);storeLleno.t=setTimeout(()=>avisoNoGuarda("No queda sitio en este dispositivo y lo último no se ha guardado."),40)}
+  return false;
+}
+function avisoNoGuarda(t){const a=document.getElementById("aviso-guardado");if(a){a.textContent="⚠ "+t+" Haz una copia en Ajustes › Copia de seguridad y libera sitio.";a.hidden=false}try{toast("⚠ "+t);toast.dura(6000)}catch(e){}}
+/* 3.24: conexiones con las bases de datos. Safari las corta a veces (sobre todo tras un rato en segundo plano) y la app se quedaba con la
+   conexión muerta: ni subrayados ni página se guardaban hasta cerrarla. Ahora se comprueba cada vez que se usa y, si está cortada, se abre otra. */
+const IDB_CON=new Map();
+function idbAbre(nombre,ver,sube){
+  const c=IDB_CON.get(nombre);
+  if(c){if(!c.db)return c.p;
+    try{c.db.transaction(c.db.objectStoreNames[0]);return Promise.resolve(c.db)}catch(e){IDB_CON.delete(nombre)}}
+  const n={db:null},fuera=()=>{if(IDB_CON.get(nombre)===n)IDB_CON.delete(nombre)};
+  n.p=new Promise((ok,no)=>{
+    if(!window.indexedDB){no(new Error("sin indexedDB"));return}
+    const r=indexedDB.open(nombre,ver);r.onupgradeneeded=()=>sube(r.result);
+    r.onsuccess=()=>{const d=r.result;n.db=d;d.onclose=fuera;d.onversionchange=()=>{d.close();fuera()};ok(d)};
+    r.onerror=()=>{fuera();no(r.error)}});
+  IDB_CON.set(nombre,n);n.p.catch(fuera);return n.p;
+}
+const idbCortada=e=>/^(InvalidStateError|UnknownError|AbortError|TransactionInactiveError)$/.test(e&&e.name||"");
+// repite una vez, con una conexión nueva, lo que falla porque la conexión se ha cortado
+const idbReintenta=(nombre,f)=>async(...a)=>{try{return await f(...a)}catch(e){if(!idbCortada(e))throw e;IDB_CON.delete(nombre);return f(...a)}};
 function verCmp(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0}
 const nuevoId=()=>"m"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -228,7 +258,30 @@ new MutationObserver(ms=>{if(colorBarra.r)return;if(!ms.some(x=>x.target.id==="l
 
 /* ===================== BASE DE DATOS (en este dispositivo) ===================== */
 // Cada cambio guardado se avisa a la sincronización (nube.js), que lo sube al rato si está conectada
-function avisaCambio(){if(typeof APIMP!=="undefined"&&APIMP.ocupado){APIMP.pend=true;return}if(typeof nubeCambio==="function")nubeCambio();if(typeof carpCambio==="function")carpCambio()}
+// lento (3.24): solo ha cambiado por dónde vas o los minutos leídos; sube, pero sin prisa y sin retrasar lo demás
+function avisaCambio(lento){if(typeof APIMP!=="undefined"&&APIMP.ocupado){APIMP.pend=true;return}if(typeof nubeCambio==="function")nubeCambio(lento===true);if(lento!==true&&typeof carpCambio==="function")carpCambio()}
+/* 3.24: dos ventanas de la app en el mismo ordenador se cuentan lo que guardan, para que ninguna trabaje con datos viejos */
+const CANAL=typeof BroadcastChannel==="function"?new BroadcastChannel("biblioteca"):null;
+const canalDice=m=>{if(CANAL)try{CANAL.postMessage(m)}catch(e){}};
+if(CANAL)CANAL.onmessage=async e=>{const m=e.data||{};
+  try{
+    if(m.t==="marcas"){DB.olvidaMarcas();const toca=id=>!m.libros||m.libros.includes(id);
+      if(L&&toca(L.id))await recargaMarcasLector();if(typeof VP!=="undefined"&&VP.id&&toca(VP.id))await vpRecargaMarcas()}
+    else if(m.t==="libro"&&L&&L.id===m.id){const r=await DB.get("libros",m.id);if(r&&L&&L.id===m.id){L.marcadores=r.marcadores||[];if(L._f)L._f.marcadores=JSON.stringify(L.marcadores);if(lector&&lector.tok)pintaCinta()}}
+  }catch(_){}};
+/* 3.24: en qué colecciones está cada libro. «colM» = {colección: cuándo}, con el número en negativo si se quitó. Al fusionar gana el
+   último cambio de cada colección: antes solo se sumaban, y un libro quitado de una volvía a ella. Se apunta solo, al guardar la ficha. */
+function colSella(antes,v){
+  const a=new Set(antes&&antes.colecciones||[]),n=new Set(v.colecciones||[]),m=colMUne(antes&&antes.colM,v.colM),t=Date.now();
+  for(const c of n)if(!a.has(c))m[c]=t;for(const c of a)if(!n.has(c))m[c]=-t;
+  if(Object.keys(m).length)v.colM=m;
+}
+function colMUne(a,b){const m={};for(const x of [a,b])if(x&&typeof x==="object"&&!Array.isArray(x))for(const [c,t] of Object.entries(x))if(Number.isFinite(+t)&&Math.abs(+t)>Math.abs(m[c]||0))m[c]=+t;return m}
+function colUne(m,l){
+  const u=colMUne(m.colM,l.colM),en=new Set([...(m.colecciones||[]),...(l.colecciones||[])]);
+  m.colecciones=[...new Set([...en,...Object.keys(u)])].filter(c=>u[c]?u[c]>0:en.has(c)).filter(colViva);
+  if(Object.keys(u).length)m.colM=u;
+}
 /* ---------- Miniaturas de portada (2.23) ----------
    Hasta la 2.21 la portada iba entera dentro de la ficha de cada libro, y la ficha se lee y se guarda a cada momento (cada
    página, cada sincronización, cada copia automática). Ahora va aparte, en la base «biblioteca-portadas», y reducida a una
@@ -236,10 +289,8 @@ function avisaCambio(){if(typeof APIMP!=="undefined"&&APIMP.ocupado){APIMP.pend=
    IndexedDB y vuelto a guardar puede quedar roto). Al abrir la app se leen todas una vez y quedan en memoria (PORT.mapa).
    Si la miniatura no se puede hacer (imagen que el navegador no sabe dibujar), se guarda la imagen tal cual. */
 const PORT=(()=>{
-  let db=null,carga=null;const mapa=new Map(),minis=new WeakSet();   // minis: toda miniatura que ha salido de aquí (la de ahora o una anterior)
-  const abre=()=>db?Promise.resolve(db):new Promise((ok,no)=>{
-    const r=indexedDB.open("biblioteca-portadas",1);r.onupgradeneeded=()=>r.result.createObjectStore("p",{keyPath:"id"});
-    r.onsuccess=()=>{db=r.result;ok(db)};r.onerror=()=>no(r.error)});
+  let carga=null;const mapa=new Map(),minis=new WeakSet();   // minis: toda miniatura que ha salido de aquí (la de ahora o una anterior)
+  const abre=()=>idbAbre("biblioteca-portadas",1,d=>d.createObjectStore("p",{keyPath:"id"}));
   const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
   const hecho=t=>new Promise((ok,no)=>{t.oncomplete=()=>ok();t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)});
   async function miniatura(blob){
@@ -274,13 +325,7 @@ const PORT=(()=>{
 })();
 
 const DB=(()=>{
-  let db=null,ko=null;
-  const abre=()=>db?Promise.resolve(db):new Promise((ok,no)=>{
-    if(!window.indexedDB){no(new Error("sin indexedDB"));return}
-    const r=indexedDB.open("biblioteca",1);
-    r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore("libros",{keyPath:"id"});d.createObjectStore("archivos");const m=d.createObjectStore("marcas",{keyPath:"id"});m.createIndex("libro","libro")};
-    r.onsuccess=()=>{db=r.result;ok(db)};r.onerror=()=>no(r.error);
-  });
+  const abre=()=>idbAbre("biblioteca",1,d=>{d.createObjectStore("libros",{keyPath:"id"});d.createObjectStore("archivos");const m=d.createObjectStore("marcas",{keyPath:"id"});m.createIndex("libro","libro")});
   const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
   /* Portadas (2.23): la ficha ya no las lleva. Al leer, «portada» es la miniatura de PORT (en memoria); si la ficha aún trae
      la portada de antes («portadaB», hasta la 2.21) y no hay miniatura, se usa esa. Al guardar, una portada que no sea la
@@ -290,7 +335,9 @@ const DB=(()=>{
   const sinPortadaBlob=async v=>{if(!v)return v;const c=Object.assign({},v);
     // una miniatura (aunque sea una anterior, de una ficha que se quedó en memoria) no se vuelve a guardar: pisaría la nueva
     if(c.portada instanceof Blob&&!PORT.esMini(c.portada)){try{await PORT.poner(c.id,c.portada)}catch(e){}}
-    delete c.portada;delete c.portadaB;delete c.portadaT;return c};
+    delete c.portada;delete c.portadaB;delete c.portadaT;delete c._f;return c};
+  // guarda una ficha apuntando qué ha cambiado en sus colecciones («_fus»: viene de una fusión, que ya trae sus fechas)
+  const ponLibro=(s,v)=>{const q=s.get(v.id);q.onsuccess=()=>{if(v._fus)delete v._fus;else colSella(q.result,v);s.put(v)}};
   const hecho=t=>new Promise((ok,no)=>{t.oncomplete=()=>ok();t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)});
   /* 3.11: todos los subrayados, en memoria. Con 1.000 libros y 30.000 subrayados, leerlos de la base de datos tardaba unos
      2 s cada vez (Inicio, Notas, Buscar, Cuadernos). Ahora se leen una vez y cada cambio de este archivo (put, del,
@@ -308,13 +355,18 @@ const DB=(()=>{
     return MC.arr.map(copiaM);
   }
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&!MC.carga){MC.m=null;MC.arr=null}});
-  return {
+  const api={
     async todos(n){if(n==="marcas")return mcTodas();if(n==="libros")await PORT.listo();const d=await abre();const r=await req(d.transaction(n).objectStore(n).getAll());return n==="libros"?r.map(conPortada):r},
     olvidaMarcas(){MC.m=null;MC.arr=null},
     async get(n,k){if(n==="libros")await PORT.listo();const d=await abre();const r=await req(d.transaction(n).objectStore(n).get(k));return n==="libros"?conPortada(r):r},
     async crudo(n){const d=await abre();return req(d.transaction(n).objectStore(n).getAll())},
     async crudo1(k){const d=await abre();return req(d.transaction("libros").objectStore("libros").get(k))},
-    async put(n,v,k){if(n==="libros")v=await sinPortadaBlob(v);const d=await abre();const t=d.transaction(n,"readwrite");k===undefined?t.objectStore(n).put(v):t.objectStore(n).put(v,k);await hecho(t);if(n==="marcas")mcPon(v);if(n==="libros")avisaCambio()},
+    async put(n,v,k){if(n==="libros")v=await sinPortadaBlob(v);const d=await abre();const t=d.transaction(n,"readwrite");n==="libros"?ponLibro(t.objectStore(n),v):k===undefined?t.objectStore(n).put(v):t.objectStore(n).put(v,k);await hecho(t);if(n==="marcas")mcPon(v);if(n==="libros"){avisaCambio();canalDice({t:"libro",id:v.id})}},
+    /* 3.24: cambia solo unos datos de una ficha, sobre lo que hay guardado en ese momento. Antes se guardaba la ficha entera que
+       tenía en memoria quien fuera, y con dos ventanas abiertas una pisaba los marcadores que había puesto la otra. */
+    async parche(id,fn,lento){const d=await abre(),t=d.transaction("libros","readwrite"),s=t.objectStore("libros");let r=null;
+      const q=s.get(id);q.onsuccess=()=>{r=q.result;if(!r)return;const antes={colecciones:r.colecciones,colM:r.colM};fn(r);colSella(antes,r);s.put(r)};
+      await hecho(t);if(r){avisaCambio(lento);if(!lento)canalDice({t:"libro",id})}return r||null},
     // guardar una ficha sin avisar a la sincronización (cambios que no viajan, como sacar la portada de la ficha)
     async putCallado(v){v=await sinPortadaBlob(v);const d=await abre();const t=d.transaction("libros","readwrite");t.objectStore("libros").put(v);await hecho(t)},
     async del(n,k){const d=await abre();const t=d.transaction(n,"readwrite");t.objectStore(n).delete(k);await hecho(t);if(n==="marcas")mcQuita(k)},
@@ -331,7 +383,7 @@ const DB=(()=>{
         if(dels.length||puts.length){const b=store.get("bib.borradas",{});let c=false;
           dels.forEach(k=>{b[k]=ahora;c=true});puts.forEach(m=>{if(b[m.id]){delete b[m.id];c=true}});
           if(c){for(const k of Object.keys(b))if(ahora-b[k]>730*864e5)delete b[k];store.set("bib.borradas",b)}}}
-      puts.forEach(m=>s.put(m));dels.forEach(k=>s.delete(k));await hecho(t);puts.forEach(mcPon);dels.forEach(mcQuita);if(!fusion)avisaCambio();
+      puts.forEach(m=>s.put(m));dels.forEach(k=>s.delete(k));await hecho(t);puts.forEach(mcPon);dels.forEach(mcQuita);if(!fusion)avisaCambio();if(puts.length||dels.length)canalDice({t:"marcas",libros:dels.length?null:[...new Set(puts.map(m=>m.libro))]});
       if(viejas.length)try{await PAPEL.guarda(viejas)}catch(e){}},
     async borrarLibro(id,conMarcas=true){avisaCambio();const d=await abre();const t=d.transaction(["libros","archivos","marcas"],"readwrite");t.objectStore("libros").delete(id);t.objectStore("archivos").delete(id);
       if(!conMarcas)return hecho(t);
@@ -339,6 +391,8 @@ const DB=(()=>{
       c.onsuccess=()=>{const cur=c.result;if(cur){t.objectStore("marcas").delete(cur.primaryKey);mcQuita(cur.primaryKey);cur.continue()}};return hecho(t)},
     async prueba(){try{await abre();return true}catch(e){return false}}
   };
+  for(const k of ["todos","get","crudo","crudo1","put","parche","putCallado","del","marcasDe","cambiarMarcas","borrarLibro"])api[k]=idbReintenta("biblioteca",api[k]);
+  return api;
 })();
 async function hashDe(buf){
   try{const h=await crypto.subtle.digest("SHA-256",buf);return [...new Uint8Array(h)].slice(0,12).map(b=>b.toString(16).padStart(2,"0")).join("")}

@@ -105,7 +105,7 @@ addEventListener("focus",()=>buscarVersion());addEventListener("pageshow",()=>bu
   if(atajo&&atajo!=="seguir"&&!location.hash)irVista(atajo);
   if(typeof abrirConArchivos==="function")abrirConArchivos();   // 3.4: abrir libros con doble clic en el ordenador
   if(typeof articuloInicial==="function")articuloInicial();   // 3.14: «?articulo=…» (el marcador del ordenador)
-  migrarFichas().catch(()=>{}).then(migrarTam).catch(()=>{}).then(()=>carpInicio()).catch(()=>{}).then(migrarPortadas).then(migrarMeta).catch(()=>{}).then(migrarAutores).catch(()=>{});
+  migrarFichas().catch(()=>{}).then(migrarTam).catch(()=>{}).then(()=>carpInicio()).catch(()=>{}).then(migrarPortadas).then(migrarMeta).catch(()=>{}).then(migrarAutores).catch(()=>{}).then(migrarBlandos).catch(()=>{});
   if(vista&&verCmp(VERSION,vista)>0)setTimeout(()=>verNovedades(vista),600);
   buscarVersion();
 })();

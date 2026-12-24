@@ -31,7 +31,24 @@ function duracion(chars){
 }
 let guardaT=null;
 function guardarPos(ya){if(ya&&L&&lector&&lector.continuo&&!$("#lector").hidden)lector.alDia();   // 3.22: con el texto aún moviéndose, la posición de ahora
-  clearTimeout(guardaT);const f=()=>{if(L)DB.put("libros",L).catch(()=>{})};if(ya)f();else guardaT=setTimeout(f,700)}
+  clearTimeout(guardaT);if(ya)guardaL(true);else guardaT=setTimeout(()=>guardaL(false),700)}
+/* 3.24: del libro abierto se guarda solo lo que ha cambiado desde la última vez (L._f), sobre la ficha que haya en ese momento */
+const CAMPOS_L=["pos","prog","ultimo","abierto","posD","posN","posAqui","tiempo","terminado","paraLeer","estT","cpp","cppK","marcadores"],CAMPOS_PRISA=["terminado","paraLeer","estT","marcadores"];
+const fotoL=l=>{const f={};for(const k of CAMPOS_L)f[k]=JSON.stringify(l[k]);return f};
+async function guardaL(ya){
+  const l=L;if(!l)return;const antes=l._f||{},ahora=fotoL(l),ks=CAMPOS_L.filter(k=>ahora[k]!==antes[k]);if(!ks.length)return;
+  l._f=ahora;
+  try{
+    const r=await DB.parche(l.id,x=>{for(const k of ks){
+      if(k==="marcadores"){const v=new Set(JSON.parse(antes.marcadores||"[]").map(m=>m.id)),n=JSON.parse(ahora.marcadores||"[]"),ids=new Set(n.map(m=>m.id)),hay=new Set((x.marcadores||[]).map(m=>m.id));
+        x.marcadores=[...(x.marcadores||[]).filter(m=>ids.has(m.id)||!v.has(m.id)),...n.filter(m=>!hay.has(m.id))]}
+      else if(ahora[k]===undefined)delete x[k];else x[k]=JSON.parse(ahora[k])}},!ya&&!ks.some(k=>CAMPOS_PRISA.includes(k)));
+    if(r&&ks.includes("marcadores")&&L===l){l.marcadores=r.marcadores.map(m=>({...m}));l._f.marcadores=JSON.stringify(l.marcadores);if(lector&&lector.tok)pintaCinta()}
+    guardaL.falla=0;
+  }catch(e){if(l._f===ahora)l._f=antes;   // se volverá a intentar con el próximo cambio; si sigue fallando, se dice
+    if(++guardaL.falla===2)avisoNoGuarda("No se está guardando la página por la que vas. Cierra Biblioteca del todo y vuelve a abrirla.")}
+}
+guardaL.falla=0;
 const pctDe=(cap,off)=>Math.min(100,Math.round(100*((L.cum[cap]||0)+off)/Math.max(1,L.total)));
 const PROG={mov:false};
 /* Número de página aproximado de todo el libro (como en Libros): caracteres por página medidos en un capítulo largo con la letra y el tamaño de ahora */
@@ -206,21 +223,28 @@ function crearLector(){
   lector=new Lector({stage:$("#lt-stage"),view:$("#lt-view"),cols:$("#lt-cols"),
     safe:()=>{const cs=getComputedStyle($("#lt-safe"));return {t:(parseFloat(cs.paddingTop)||0),r:parseFloat(cs.paddingRight)||0,b:parseFloat(cs.paddingBottom)||0,l:parseFloat(cs.paddingLeft)||0}},
     cb:{pagina:alPagina,marcasDe:cap=>MARC.get(cap)||[],aplicar:aplicarMarca,ajustar:ajustarMarca,toqueMarca:editarMarca,centro:()=>{if(!$("#lector").classList.contains("fija"))$("#lector").classList.toggle("chrome")},
-      enlace:seguirEnlace,imagen:im=>typeof tocaImagen==="function"&&tocaImagen(im),fin:()=>toast("Has llegado al final del libro"),
+      enlace:seguirEnlace,imagen:im=>typeof tocaImagen==="function"&&tocaImagen(im),tabla:verTabla,fin:()=>toast("Has llegado al final del libro"),
       aviso:(partes,borrar)=>borrar?toast("Subrayado borrado",{label:"Deshacer",fn:()=>restaurar(partes)}):avisoSub("Subrayado guardado",partes)}});
   lector.setSub(PREF.lector.sub);pintaColores();
   $("#lt-view").addEventListener("pointerdown",()=>{actLect=Date.now()});
 }
 let TRAS_RUTA=null;   // libro sin archivo al que se quería entrar (desde una nota, un enlace…): al volver a la biblioteca se abre su hoja
+// 3.24: libro añadido cuando la app aún no sabía leer su juego de letras: se vuelven a contar sus capítulos con el texto bueno
+async function arreglaCod(meta,blob){
+  try{const r=await EPUB.importar(await blob.arrayBuffer()),n={longs:r.longs,nCap:r.longs.length,total:r.longs.reduce((a,x)=>a+x,0),toc:r.toc,codOk:1};
+    for(const k of ["titulo","autor"])if(/\uFFFD/.test(meta[k]||"")&&r.meta[k])n[k]=r.meta[k];
+    Object.assign(meta,n);await DB.parche(meta.id,x=>{Object.assign(x,n)});if(typeof TXTDB!=="undefined"){TXTDB.del(meta.id);BT.p.delete(meta.id)}}catch(e){}
+}
 async function abrirLector(id){
   const meta=await DB.get("libros",id),antesUlt=meta?meta.ultimo||0:0;   // 3.4: para «La última vez…»
   if(!meta){toast("No encuentro ese libro");location.hash="";return false}
   const blob=await DB.get("archivos",id);
-  if(!blob){if(meta.sinArchivo)TRAS_RUTA=id;else toast("El archivo del libro ya no está en este dispositivo");location.hash="";return false}
+  if(!blob){if(!meta.sinArchivo)await DB.parche(id,r=>{r.sinArchivo=true});TRAS_RUTA=id;location.hash="";return false}   // 3.24: si falta el archivo, la hoja para bajarlo o elegirlo
   try{LIB=await EPUB.abrir(await blob.arrayBuffer())}catch(e){toast(e.message||"No se puede abrir el libro");location.hash="";return false}
-  if(meta.pl===undefined&&LIB.pl&&LIB.pl.length>=5){const m0=meta;EPUB.paginasImpresas(LIB).then(pl=>{m0.pl=pl;DB.put("libros",{...m0,cum:undefined}).catch(()=>{});if(L===m0)alPaginaImpresa()}).catch(()=>{})}
-  else if(meta.pl===undefined){meta.pl=[];DB.put("libros",meta).catch(()=>{})}
-  L=meta;L.cum=cumDe(L);L.marcadores=L.marcadores||[];L.abierto=true;actLect=Date.now();
+  if(meta.pl===undefined&&LIB.pl&&LIB.pl.length>=5){const m0=meta;EPUB.paginasImpresas(LIB).then(pl=>{m0.pl=pl;DB.parche(id,r=>{r.pl=pl},true).catch(()=>{});if(L===m0)alPaginaImpresa()}).catch(()=>{})}
+  else if(meta.pl===undefined){meta.pl=[];DB.parche(id,r=>{r.pl=[]},true).catch(()=>{})}
+  if(LIB.otraCod&&!meta.codOk)await arreglaCod(meta,blob);   // 3.24
+  meta._f=fotoL(meta);L=meta;L.cum=cumDe(L);L.marcadores=L.marcadores||[];L.abierto=true;actLect=Date.now();
   TXT=new Map();BUSQ={q:"",res:[]};quitaVolver();RIT.prev=null;
   MARC=new Map();(await DB.marcasDe(id)).forEach(m=>{if(!MARC.has(m.cap))MARC.set(m.cap,[]);MARC.get(m.cap).push(m)});
   MARC.forEach(l=>l.sort((a,b)=>a.ini-b.ini));
@@ -255,7 +279,8 @@ function fusionar(lista,libro,cap,ini,fin,color,sacar,rec){
   const out=[];let nIni=ini,nFin=fin,idKeep=null;const notas=[],etq=[],rels=[],cq=[];let fij=false;
   for(const m of lista){
     if(m.fin<=ini||m.ini>=fin){out.push(m);continue}
-    if(color&&m.color===color){nIni=Math.min(nIni,m.ini);nFin=Math.max(nFin,m.fin);if(m.nota)notas.push(m.nota);etq.push(...(m.etiq||[]));cq.push(...(Array.isArray(m.cons)?m.cons:[]));rels.push(...(m.rel||[]));fij=fij||!!m.fija;idKeep=idKeep||m.id;continue}
+    // 3.24: si lo nuevo cubre entero uno de otro color, es ese mismo subrayado con otro color: se queda con su nota, etiquetas, esencial y consultas
+    if(color&&(m.color===color||(m.ini>=ini&&m.fin<=fin))){nIni=Math.min(nIni,m.ini);nFin=Math.max(nFin,m.fin);if(m.nota)notas.push(m.nota);etq.push(...(m.etiq||[]));cq.push(...(Array.isArray(m.cons)?m.cons:[]));rels.push(...(m.rel||[]));fij=fij||!!m.fija;idKeep=idKeep||m.id;continue}
     const izq=m.ini<ini,der=m.fin>fin;
     if(izq){const [a,b]=rec(m.ini,ini);out.push({...m,ini:a,fin:b,texto:sacar(a,b),textoRes:""})}
     if(der){const [a,b]=rec(fin,m.fin);out.push({...m,id:izq?nuevoId():m.id,ini:a,fin:b,nota:izq?"":m.nota,texto:sacar(a,b),textoRes:""})}
@@ -263,6 +288,8 @@ function fusionar(lista,libro,cap,ini,fin,color,sacar,rec){
   if(color)out.push({id:idKeep||nuevoId(),libro,cap,ini:nIni,fin:nFin,texto:sacar(nIni,nFin),color,nota:notas.join("\n"),fecha:Date.now(),incluir:true,...(etq.length?{etiq:etqUnicas(etq)}:{}),...(rels.length?{rel:[...new Set(rels)]}:{}),...(cq.length?{cons:consUnir(cq)}:{}),...(fij?{fija:true}:{})});
   return out.filter(m=>m.texto&&/[\p{L}\p{N}]/u.test(m.texto)).sort((a,b)=>a.ini-b.ini);
 }
+// lo que un subrayado alargado se lleva de los que cubre
+const heredado=(m,n)=>({...((n.etiq||[]).length?{etiq:etqUnicas([...(m.etiq||[]),...n.etiq])}:{}),...((n.rel||[]).length?{rel:[...new Set([...(m.rel||[]),...n.rel])]}:{}),...((n.cons||[]).length?{cons:consUnir([...(m.cons||[]),...n.cons])}:{}),...(n.fija?{fija:true}:{})});
 async function fijarMarcas(cap,nueva){
   const vieja=MARC.get(cap)||[],mapa=new Map(vieja.map(m=>[m.id,JSON.stringify(m)]));
   const puts=nueva.filter(m=>mapa.get(m.id)!==JSON.stringify(m)),ids=new Set(nueva.map(m=>m.id)),dels=vieja.filter(m=>!ids.has(m.id)).map(m=>m.id);
@@ -280,7 +307,7 @@ async function aplicarMarca(cap,ini,fin,color,o={}){
   const guarda=fijarMarcas(cap,nueva);
   if(lector.cap===cap)lector.setMarcas(nueva);
   try{await guarda}catch(e){MARC.set(cap,vieja);pintaMapa();if(lector.cap===cap)lector.setMarcas(vieja);toast("No se ha podido guardar el subrayado");return null}
-  const parte={cap,vieja};
+  const parte={cap,vieja,nueva:nueva.map(m=>({...m}))};
   if(o.silencio)return parte;
   const todas=[...(o.antes||[]),parte];
   let msg=color?"Subrayado guardado":"Subrayado borrado";
@@ -296,13 +323,13 @@ async function ajustarMarca(cap,id,ini,fin){
   const resto=vieja.filter(x=>x.id!==id).map(x=>({...x}));
   let nueva=fusionar(resto,L.id,cap,ini,fin,m.color,(a,b)=>lector.sacar(a,b),(a,b)=>lector.recortar(a,b));
   const n=nueva.find(x=>x.color===m.color&&x.ini<=ini&&x.fin>=fin);
-  if(n){const nota=[m.nota,n.nota].filter(Boolean).join("\n"),extra={...m};delete extra.ini;delete extra.fin;delete extra.texto;delete extra.textoRes;
+  if(n){const nota=[m.nota,n.nota].filter(Boolean).join("\n"),extra={...m,...heredado(m,n)};delete extra.ini;delete extra.fin;delete extra.texto;delete extra.textoRes;
     Object.assign(n,extra,{id:m.id,nota,mod:Date.now()})}
   const guarda=fijarMarcas(cap,nueva);
   if(lector.cap===cap)lector.setMarcas(nueva);
   try{await guarda}catch(e){MARC.set(cap,vieja);pintaMapa();if(lector.cap===cap)lector.setMarcas(vieja);toast("No se ha podido cambiar el subrayado");return null}
-  toast("Subrayado cambiado",{label:"Deshacer",fn:()=>restaurar([{cap,vieja}])});
-  return {cap,vieja};
+  toast("Subrayado cambiado",{label:"Deshacer",fn:()=>restaurar([{cap,vieja,nueva}])});
+  return {cap,vieja,nueva};
 }
 /* 2.32: el aviso «Subrayado guardado · Deshacer» trae los cuadraditos de los colores para cambiar al momento el subrayado recién hecho.
    Lo recién hecho = lo que es nuevo o ha crecido respecto a como estaba antes del gesto (los trozos de otros subrayados que el gesto ha recortado no cuentan). */
@@ -329,12 +356,15 @@ function avisoSub(msg,partes){
   caja.addEventListener("click",async e=>{const b=e.target.closest("[data-tc]");if(!b)return;
     toast.dura(5000);   // sigue a la vista por si se quiere probar otro color
     caja.querySelectorAll("[data-tc]").forEach(x=>x.setAttribute("aria-checked",x===b));
+    {const nm=$("#toast .toast-nom");if(nm)nm.textContent=" · "+colorInfo(b.dataset.tc).nombre}
     try{await colorRecien(obj,b.dataset.tc);anuncia(`Subrayado como «${colorInfo(b.dataset.tc).nombre}»`)}catch(_){toast("No se ha podido cambiar el color")}});
   const m=(MARC.get(obj[0].cap)||[]).find(x=>x.id===obj[0].id);
   const ex=document.createElement("div");ex.className="toast-ext";ex.append(caja);
   const cons=m?consultasSub(m.texto,L&&L.idioma,{abrir:()=>editarMarca({cap:obj[0].cap,id:obj[0].id}),vocab:w=>{if(typeof vocAnadir==="function")vocAnadir(w,m)},consulta:k=>consApunta(obj[0].cap,obj[0].id,k)}):null;
   if(cons)ex.append(cons);
   toast(msg,des,ex);
+  // 3.24: el nombre del color, escrito: no hay que fiarse solo del color
+  const nom=document.createElement("b");nom.className="toast-nom";nom.textContent=" · "+colorInfo(obj[0].color).nombre;const t=$("#toast"),tx=t.firstChild;if(tx){const s=document.createElement("span");s.className="toast-msg";tx.replaceWith(s);s.append(tx,nom)}
 }
 /* 3.18 (3.20: los botones se eligen en Aa): en el aviso «Subrayado guardado» también Wikipedia, el diccionario de la RAE y uno de inglés (Oxford Learner's).
    Wikipedia abre la hoja del subrayado y busca allí el artículo (así se guarda en Notas › Wikipedia, como siempre);
@@ -439,8 +469,18 @@ function consAaEnlaza(h){
     const l=consActivas(),i=l.indexOf(b.dataset.id),j=i+(+b.dataset.consmv);if(i<0||j<0||j>=l.length)return;
     [l[i],l[j]]=[l[j],l[i]];consGuarda(l);pinta(`[data-consmv="${b.dataset.consmv}"][data-id="${b.dataset.id}"]`)});
 }
+/* 3.24: deshacer quita o repone solo lo que tocó el gesto (de «vieja» a «nueva»). Antes se reponía el capítulo entero como estaba, y si
+   entretanto había llegado un subrayado de otro dispositivo, lo borraba en todos. */
+function deshaceLista(ahora,vieja,nueva){
+  const V=new Map(vieja.map(m=>[m.id,m])),N=new Map(nueva.map(m=>[m.id,m])),sin=m=>{const x={...m};delete x.mod;return JSON.stringify(x)};
+  const out=ahora.filter(m=>V.has(m.id)||!N.has(m.id)).map(m=>{const v=V.get(m.id),n=N.get(m.id);return v&&n&&sin(v)!==sin(n)?{...v}:{...m}}),hay=new Set(out.map(m=>m.id));
+  for(const v of vieja)if(!N.has(v.id)&&!hay.has(v.id))out.push({...v});
+  return out.sort((a,b)=>a.ini-b.ini);
+}
 async function restaurar(partes){
-  for(const p of [...partes].reverse()){await fijarMarcas(p.cap,p.vieja);if(lector&&lector.cap===p.cap)lector.setMarcas(p.vieja)}
+  if(!L)return;
+  for(const p of [...partes].reverse()){const l=p.nueva?deshaceLista(MARC.get(p.cap)||[],p.vieja,p.nueva):p.vieja;
+    await fijarMarcas(p.cap,l);if(lector&&lector.cap===p.cap)lector.setMarcas(l)}
 }
 function urlDic(w,idioma){const l=String(idioma||L&&L.idioma||"es").slice(0,2).toLowerCase();w=encodeURIComponent(w.toLowerCase());return l==="es"||!/^[a-z]{2}$/.test(l)?`https://dle.rae.es/${w}`:`https://${l}.wiktionary.org/wiki/${w}`}
 /* 3.19: la hoja del subrayado, más ligera (la misma en los EPUB y en los PDF). La palabra o la frase subrayada arriba,
@@ -521,7 +561,7 @@ function editarMarca(m){
     if(x.dataset.x==="tarjeta")abrirTarjeta(datosTarjeta(real,L));
     if(x.dataset.x==="cuaderno"&&typeof cdAnadirMarca==="function"){const r=(MARC.get(cap)||[]).find(y=>y.id===real.id)||real;cdAnadirMarca({...r,libro:L.id})}   // 3.11
     if(x.dataset.x==="borrar"){const lista=(MARC.get(cap)||[]).filter(y=>y.id!==real.id);const vieja=(MARC.get(cap)||[]).map(y=>({...y}));await fijarMarcas(cap,lista);if(lector.cap===cap)lector.setMarcas(lista);cerrarHoja(true);
-      toast("Subrayado borrado",{label:"Deshacer",fn:()=>restaurar([{cap,vieja}])})}
+      toast("Subrayado borrado",{label:"Deshacer",fn:()=>restaurar([{cap,vieja,nueva:lista}])})}
   });
 }
 async function copiarTexto(t){
@@ -596,11 +636,11 @@ async function buscar(h,q){
   const tok=++buscaT;q=q.trim();BUSQ.q=q;BUSQ.res=[];
   const est=h.querySelector("#bq-e"),ul=h.querySelector("#bq-r");
   if(q.length<2){est.textContent=q?"Escribe al menos dos letras.":"";ul.innerHTML="";return}
-  const re=new RegExp(plano(q).split(/\s+/).map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("\\s+"),"g");
+  const reDe=busca2(q);
   for(let i=0;i<L.nCap;i++){
     if(!TXT.has(i))est.textContent=`Buscando… capítulo ${i+1} de ${L.nCap}`;
     const c=await textoCap(i);if(tok!==buscaT||!h.isConnected)return;
-    re.lastIndex=0;let m;
+    const re=reDe(c.p);let m;
     while((m=re.exec(c.p))){BUSQ.res.push({cap:i,ini:m.index,fin:m.index+m[0].length});if(BUSQ.res.length>=300)break}
     if(BUSQ.res.length>=300)break;
   }

@@ -52,11 +52,20 @@ r=await fetch(B+"/info",{method:"OPTIONS",headers:{Origin:"https://indalo-apps.g
  r=await fetch(B+"/info",{headers:H(tk,ipB)});ok(r.status===200,"tras unos fallos, la clave buena entra");
  for(let i=0;i<9;i++){r=await fetch(B+"/info",{headers:H(mala,ipB)});await r.text()}
  r=await fetch(B+"/info",{headers:H(tk,ipB)});ok(r.status===200,"y la cuenta vuelve a cero (otros nueve fallos no la bloquean)");
+ // 3.24: huella nueva de la misma clave, sin quitar la de antes
+ {const nv=await sha("huella nueva"),ot=await sha("huella de otro");
+  r=await fetch(B+"/clave2",{method:"PUT",headers:H(mala,ipB),body:JSON.stringify({nuevo:nv})});ok(r.status===401,"apuntar la huella nueva pide la clave");
+  r=await fetch(B+"/clave2",{method:"PUT",headers:H(tk),body:JSON.stringify({nuevo:"x"})});ok(r.status===400,"y tiene que ser una huella");
+  j=await(await fetch(B+"/info",{headers:H(tk)})).json();ok(j.clave2===0,"info: aún sin huella nueva");
+  r=await fetch(B+"/clave2",{method:"PUT",headers:H(tk),body:JSON.stringify({nuevo:nv})});const r2=await fetch(B+"/info",{headers:H(nv)}),r3=await fetch(B+"/info",{headers:H(tk)});ok(r.status===200&&r2.status===200&&r3.status===200&&(await r2.json()).clave2===1,"valen la nueva y la de antes");
+  r=await fetch(B+"/clave2",{method:"PUT",headers:H(tk),body:JSON.stringify({nuevo:nv})});ok(r.status===200,"repetirla no pasa nada");
+  r=await fetch(B+"/clave2",{method:"PUT",headers:H(tk),body:JSON.stringify({nuevo:ot})});ok(r.status===409,"otra distinta no la sustituye")}
  const tk2=await sha("biblioteca·una frase bastante larga");
  r=await fetch(B+"/clave",{method:"PUT",headers:H(mala,ipB),body:JSON.stringify({nuevo:tk2})});ok(r.status===401,"cambiar la clave pide la de ahora");
  r=await fetch(B+"/clave",{method:"PUT",headers:H(tk),body:JSON.stringify({nuevo:"corta"})});ok(r.status===400,"la clave nueva tiene que ser una huella válida");
  r=await fetch(B+"/clave",{method:"PUT",headers:H(tk),body:JSON.stringify({nuevo:tk2})});ok(r.status===200,"cambia la clave");
  r=await fetch(B+"/info",{headers:H(tk)});ok(r.status===401&&(await r.json()).error==="clave","la clave vieja ya no entra");
+ r=await fetch(B+"/info",{headers:H(await sha("huella nueva"))});ok(r.status===401,"ni la huella nueva de la clave vieja");
  r=await fetch(B+"/estado",{headers:H(tk2)});ok(r.headers.get("x-version")==="40","la nueva entra y el estado sigue ahí");
  r=await fetch(B+"/clave",{method:"PUT",headers:H(tk2),body:JSON.stringify({nuevo:tk})});ok(r.status===200,"se vuelve a la de antes");
  r=await fetch(B+"/info",{method:"OPTIONS",headers:{Origin:"http://localhost:8123","Access-Control-Request-Method":"PUT"}});ok(/PUT/.test(r.headers.get("access-control-allow-methods")),"preflight de PUT");}

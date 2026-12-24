@@ -49,7 +49,7 @@ async function anadirPDF(file,buf,o={}){
   const h=fondo?null:abrirHoja("Preparando el PDF",`<p id="imp-t">Leyendo «${esc(file.name)}»…</p><div class="barra-p" style="height:8px"><i id="imp-b" style="width:10%"></i></div>`,null);
   try{
     const id=await hashDe(buf),ya=await DB.get("libros",id);
-    if(ya&&!ya.sinArchivo){if(h)cerrarHoja(true);if(!o.silencio&&!fondo)toast("Ese libro ya estaba en la biblioteca");return id}
+    if(ya&&!ya.sinArchivo&&await DB.get("archivos",id)){if(h)cerrarHoja(true);if(!o.silencio&&!fondo)toast("Ese libro ya estaba en la biblioteca");return id}
     const doc=await docPDF(buf);const b=$("#imp-b");if(b)b.style.width="50%";
     const meta=await metaPDF(doc,file.name),por=await portadaPDF(doc),nPag=doc.numPages;
     cierraDoc(doc);
@@ -135,7 +135,7 @@ async function abrirVisorPDF(id){
   const tok=++VP.tok,m=await DB.get("libros",id),antesUlt=m?m.ultimo||0:0;   // 3.4: para «La última vez…»
   if(!m){toast("Ese libro ya no está en la biblioteca");location.hash="";return false}
   if(m.sinArchivo){location.hash="";TRAS_RUTA=id;return false}
-  const blob=await DB.get("archivos",id);if(!blob){toast("No está el archivo de este PDF");location.hash="";return false}
+  const blob=await DB.get("archivos",id);if(!blob){await DB.parche(id,r=>{r.sinArchivo=true}).catch(()=>{});TRAS_RUTA=id;location.hash="";return false}   // 3.24: la hoja para bajarlo o elegirlo
   $("#biblio").hidden=true;$("#resumen").hidden=true;
   const s=$("#visor-pdf");s.hidden=false;document.body.classList.add("en-lector","en-pdf");s.classList.add("chrome");
   $("#vp-titulo").textContent=m.titulo;$("#vp-t").textContent="Abriendo…";$("#vp-pt").textContent="";
@@ -349,17 +349,17 @@ function vpPonAncla(a){
 }
 function vpGuardaPos(ya){clearTimeout(vpGT);const id=VP.id,i=VP.pag,n=VP.n,g=VP.vista==="dos"?vpGrupo(i):[i],ult=g[g.length-1];if(!id||!n)return;
   const an=vpAncla();
-  const f=async()=>{const x=await DB.get("libros",id);if(!x)return;
+  const f=async()=>{let fin=false;const x=await DB.get("libros",id);if(!x)return;   // 3.24: se guarda solo la página, sobre la ficha del momento
     x.pos=an?{cap:0,off:i,ap:an.p,fr:an.fr}:{cap:0,off:i};x.prog=ult>=n-1?100:Math.min(99,Math.round(100*(ult+1)/n));x.ultimo=Date.now();x.abierto=true;x.nPag=n;
     if(typeof DISP_ID!=="undefined"){x.posD=DISP_ID;x.posN=DISP}
-    const fin=ult>=n-1&&n>1&&!x.terminado;if(fin){x.terminado=Date.now();x.paraLeer=false;x.estT=x.terminado}
-    await DB.put("libros",x);if(VP.m&&VP.id===id)Object.assign(VP.m,{pos:x.pos,prog:x.prog,terminado:x.terminado,paraLeer:x.paraLeer});
+    fin=ult>=n-1&&n>1&&!x.terminado;if(fin){x.terminado=Date.now();x.paraLeer=false;x.estT=x.terminado}
+    await DB.parche(id,r=>{for(const k of ["pos","prog","ultimo","abierto","nPag","posD","posN","terminado","paraLeer","estT"])if(x[k]!==undefined)r[k]=x[k]},!ya&&!fin);if(VP.m&&VP.id===id)Object.assign(VP.m,{pos:x.pos,prog:x.prog,terminado:x.terminado,paraLeer:x.paraLeer});
     if(fin)setTimeout(()=>ofreceCierre(id,"Has terminado el libro. Ahora está en «Terminados»."),600)};
   if(ya)f().catch(()=>{});else vpGT=setTimeout(()=>f().catch(()=>{}),600)}
 // minutos de lectura, como en los EPUB
 setInterval(()=>{const s=document.getElementById("visor-pdf");if(!s||s.hidden||!VP.id||document.visibilityState!=="visible"||Date.now()-VP.act>180000)return;
   const l=LECT.dias(),k=hoyK();l[k]=(l[k]||0)+15;store.set("bib.lectura",l);
-  DB.get("libros",VP.id).then(x=>{if(!x)return;x.tiempo=(x.tiempo||0)+15;return DB.putCallado(x)}).catch(()=>{})},15000);
+  DB.parche(VP.id,x=>{x.tiempo=(x.tiempo||0)+15},true).catch(()=>{})},15000);
 function vpAplicaNoche(){const s=$("#visor-pdf");s.classList.toggle("noche",!!vpPref().noche)}
 // el tamaño de todas las páginas (para la vista continua), poco a poco y sin dibujarlas
 async function vpMideTamanos(tok){
@@ -685,6 +685,8 @@ VP.marcas=new Map();VP.modo="off";VP.color="amarillo";
 async function vpCargaMarcas(){const id=VP.id;VP.marcas=new Map();if(!id)return;
   for(const m of await DB.marcasDe(id)){if(!VP.marcas.has(m.cap))VP.marcas.set(m.cap,[]);VP.marcas.get(m.cap).push(m)}
   VP.marcas.forEach(l=>l.sort((a,b)=>a.ini-b.ini))}
+// 3.24: ha llegado algo de otro dispositivo (o de otra ventana) con el PDF abierto
+async function vpRecargaMarcas(){if(!VP.id||!VP.doc)return;await vpCargaMarcas();for(const i of [...VP.els.keys()])try{vpPintaSubs(i)}catch(e){}}
 const vpTodas=()=>[...VP.marcas.values()].flat();
 // cajas de cada trozo de texto de la página, en px de la página dibujada
 async function vpGeo(i){
@@ -724,7 +726,7 @@ function vpAjusta(t,a,b){if(a>b)[a,b]=[b,a];
   if(a===b){while(a>0&&vpLetraP(t[a-1]))a--;while(b<t.length&&vpLetraP(t[b]))b++}
   while(a<b&&/\s/.test(t[a]))a++;while(b>a&&/[\s,;:]/.test(t[b-1]))b--;return [a,b]}
 // 3.3: una palabra partida con guion al final de la línea («pala-» + «bra») se guarda entera
-const vpSacar=t=>(a,b)=>t.slice(a,b).replace(/(\p{L})[-‐\u00ad][ \t]*\n\s*(?=\p{Ll})/gu,"$1").replace(/\s+/g," ").trim();
+const vpSacar=t=>(a,b)=>t.slice(a,b).replace(/(\p{L})[-‐\u00ad][ \t]*\n\s*(?=\p{Ll})/gu,"$1").replace(/\u00ad/g,"").replace(/\s+/g," ").trim();
 function vpCajas(r,a,b){const out=[];
   for(const g of r.geo){if(g.fin<=a||g.ini>=b)continue;const x0=vpXde(g,Math.max(a,g.ini)),x1=vpXde(g,Math.min(b,g.fin));if(x1-x0<.5)continue;out.push({x:x0,y:g.y0,w:x1-x0,h:g.y1-g.y0})}
   return out}
@@ -757,7 +759,7 @@ async function vpSubraya(i,a,b,borrar){
   const nuevo=borrar?null:(VP.marcas.get(i)||[]).find(m=>m.color===VP.color&&m.ini<=a&&m.fin>=b)||null;
   // 3.18: con Wikipedia, RAE e inglés en el aviso, como en los EPUB
   const cons=nuevo&&typeof consultasSub==="function"?consultasSub(nuevo.texto,VP.m&&VP.m.idioma,{abrir:()=>{const x=(VP.marcas.get(i)||[]).find(y=>y.id===nuevo.id);if(x)vpHojaMarca(x)},vocab:w=>{if(typeof vocAnadir==="function")vocAnadir(w,nuevo,{meta:VP.m,frase:vpFrase(i,nuevo.ini,nuevo.fin)})},consulta:k=>vpConsApunta(i,nuevo.id,k)}):null;
-  toast(borrar?"Subrayado borrado":"Subrayado guardado",{label:"Deshacer",fn:async()=>{vpQuitaAsas();const ahora=VP.marcas.get(i)||[];await vpGuardaPagina(i,antes,ahora);vpPintaSubs(i)}},cons?(()=>{const x=document.createElement("div");x.className="toast-ext";x.append(cons);return x})():undefined);
+  toast(borrar?"Subrayado borrado":"Subrayado guardado",{label:"Deshacer",fn:async()=>{vpQuitaAsas();const ahora=VP.marcas.get(i)||[];await vpGuardaPagina(i,deshaceLista(ahora,antes,nueva),ahora);vpPintaSubs(i)}},cons?(()=>{const x=document.createElement("div");x.className="toast-ext";x.append(cons);return x})():undefined);
   return nuevo;
 }
 /* 3.7: el subrayado en curso, en su propia capa (los demás no se vuelven a pintar en cada movimiento del dedo) */
@@ -805,9 +807,9 @@ async function vpAjustaMarca(i,m,x,y){
   const resto=antes.filter(z=>z.id!==m.id).map(z=>({...z}));
   const nueva=fusionar(resto,VP.id,i,a,b,m.color,vpSacar(r.t));
   const n=nueva.find(z=>z.color===m.color&&z.ini<=a&&z.fin>=b);
-  if(n){const nota=[m.nota,n.nota].filter(Boolean).join("\n"),extra={...m};delete extra.ini;delete extra.fin;delete extra.texto;delete extra.textoRes;Object.assign(n,extra,{id:m.id,nota,mod:Date.now()})}
+  if(n){const nota=[m.nota,n.nota].filter(Boolean).join("\n"),extra={...m,...heredado(m,n)};delete extra.ini;delete extra.fin;delete extra.texto;delete extra.textoRes;Object.assign(n,extra,{id:m.id,nota,mod:Date.now()})}
   await vpGuardaPagina(i,nueva,antes);vpPintaSubs(i);
-  toast("Subrayado cambiado",{label:"Deshacer",fn:async()=>{vpQuitaAsas();const ahora=VP.marcas.get(i)||[];await vpGuardaPagina(i,antes,ahora);vpPintaSubs(i)}});
+  toast("Subrayado cambiado",{label:"Deshacer",fn:async()=>{vpQuitaAsas();const ahora=VP.marcas.get(i)||[];await vpGuardaPagina(i,deshaceLista(ahora,antes,nueva),ahora);vpPintaSubs(i)}});
   return n||null;
 }
 // el subrayado bajo un punto

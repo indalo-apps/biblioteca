@@ -23,13 +23,24 @@ function unir(base,rel){
 class Zip{
   constructor(z){this.z=z;this.mapa=new Map();z.forEach((p,f)=>{if(!f.dir)this.mapa.set(p.toLowerCase(),p)})}
   get(p){return this.z.file(p)||this.z.file(this.mapa.get(String(p).toLowerCase())||"\u0000")}
-  async texto(p){const f=this.get(p);return f?f.async("string"):null}
+  // 3.24: el texto, en el juego de letras que dice el archivo (UTF-16, Latin-1…); antes se leía siempre como UTF-8
+  async texto(p){const f=this.get(p);if(!f)return null;
+    const u=await f.async("uint8array"),b16=u[0]===0xFF&&u[1]===0xFE?"utf-16le":u[0]===0xFE&&u[1]===0xFF?"utf-16be":u[0]===0x3C&&u[1]===0?"utf-16le":u[0]===0&&u[1]===0x3C?"utf-16be":"";
+    if(b16){this.otraCod=true;return new TextDecoder(b16).decode(u)}
+    try{new TextDecoder("utf-8",{fatal:true}).decode(u);return f.async("string")}catch(e){}
+    const cab=String.fromCharCode(...u.slice(0,1024)),dec=(/encoding\s*=\s*["']([\w-]+)/i.exec(cab)||/charset\s*=\s*["']?([\w-]+)/i.exec(cab)||[])[1]||"";
+    // dice que es UTF-8 (o no dice nada) y solo tiene algún byte malo: como siempre, para que no se muevan los subrayados
+    if(/^utf-?8$/i.test(dec)||(!dec&&/[\u00C2-\u00F4][\u0080-\u00BF]/.test(String.fromCharCode(...u.slice(0,20000)))))return f.async("string");
+    let t;try{t=new TextDecoder(dec||"windows-1252").decode(u)}catch(e){t=new TextDecoder("windows-1252").decode(u)}
+    this.otraCod=true;return t}
   async datos(p){const f=this.get(p);return f?f.async("arraybuffer"):null}
 }
 const BORRAR=new Set(["script","style","link","meta","iframe","object","embed","form","input","button","select","textarea","audio","video","canvas","title","head","noscript","base","template","map","area","source","track","param"]);
 const PERMITIDAS=new Set("p div span a em i strong b u sub sup br hr h1 h2 h3 h4 h5 h6 ul ol li dl dt dd blockquote pre code table thead tbody tfoot tr td th caption img figure figcaption small cite q abbr s del ins mark ruby rt rp kbd var samp tt big center".split(" "));
 const BLOQUES=new Set("section article aside nav header footer main hgroup address details summary fieldset legend".split(" "));
-const XLINK="http://www.w3.org/1999/xlink";
+const XLINK="http://www.w3.org/1999/xlink",MATHNS="http://www.w3.org/1998/Math/MathML";
+const MATH_EL=new Set("math semantics annotation annotation-xml maction menclose merror mfenced mfrac mglyph mi mlabeledtr mmultiscripts mn mo mover mpadded mphantom mprescripts mroot mrow ms mspace msqrt mstyle msub msubsup msup mtable mtd mtext mtr munder munderover none".split(" "));
+const MATH_AT=["display","mathvariant","open","close","separators","stretchy","fence","form","linethickness","columnalign","columnspan","rowspan","accent","accentunder","lspace","rspace","width","height","depth","movablelimits","displaystyle","scriptlevel"];
 
 
 /* ---------- Estilo del libro (2.3) ----------
@@ -120,10 +131,17 @@ async function soloMeta(datos){
   const cont=xml(await Z.texto("META-INF/container.xml"));if(!cont)return null;
   const opf=xml(await Z.texto(at(hijos(cont,"rootfile")[0],"full-path")));return opf?leerMeta(opf):null;
 }
+/* 3.24: libro con protección (DRM). «encryption.xml» también lo usan libros normales para sus tipos de letra: eso no cuenta */
+async function conDRM(Z){
+  const d=xml(await Z.texto("META-INF/encryption.xml"));if(!d)return false;
+  return hijos(d,"encrypteddata").some(e=>{const a=at(hijos(e,"encryptionmethod")[0],"Algorithm");if(/idpf\.org\/2008\/embedding|ns\.adobe\.com\/pdf\/enc#RC/i.test(a))return false;
+    return /\.(x?html?|xml|opf|ncx|css|jpe?g|png|gif|svg)$/i.test(dec(at(hijos(e,"cipherreference")[0],"URI")))})
+}
 async function abrir(datos){
   const JS=await (typeof zipDe==="function"?zipDe(datos):JSZip.loadAsync(datos));const Z=new Zip(JS);
   const cont=xml(await Z.texto("META-INF/container.xml"));
   if(!cont)throw new Error("Este archivo no es un libro EPUB.");
+  if(await conDRM(Z))throw Object.assign(new Error("Este libro tiene protección (DRM) de la tienda donde se compró y no se puede abrir aquí."),{drm:true});
   const rf=hijos(cont,"rootfile")[0];const opfRuta=at(rf,"full-path");
   const opf=xml(await Z.texto(opfRuta));
   if(!opfRuta||!opf)throw new Error("El libro está dañado (no se encuentra su índice).");
@@ -166,7 +184,7 @@ async function abrir(datos){
   }
   toc=toc.map(t=>({label:t.label||"—",cap:idxRuta.has(t.href)?idxRuta.get(t.href):-1,frag:t.frag,nivel:t.nivel})).filter(t=>t.cap>=0);
   pl=pl.map(t=>({label:t.label,cap:idxRuta.has(t.href)?idxRuta.get(t.href):-1,frag:t.frag})).filter(t=>t.cap>=0);
-  return {Z,meta,spine,toc,pl,portadaRuta:cov&&cov.href,portadaTipo:cov&&cov.tipo};
+  return {get otraCod(){return !!Z.otraCod},Z,meta,spine,toc,pl,portadaRuta:cov&&cov.href,portadaTipo:cov&&cov.tipo};
 }
 
 async function portada(libro){
@@ -183,7 +201,16 @@ async function capitulo(libro,i,conImg,conEstilo){
   if(!doc)doc=new DOMParser().parseFromString(t||"","text/html");
   const body=doc.getElementsByTagName("body")[0]||doc.documentElement;
   const raiz=document.createElement("div");raiz.className="cap";
-  const tareas=[];
+  const tareas=[],dibujos=[];
+  // 3.24: fórmulas MathML: se conserva su forma, con los mismos textos y en el mismo orden (las posiciones de los subrayados no cambian)
+  const formula=(src,dst)=>{const el=document.createElementNS(MATHNS,ln(src));for(const a of MATH_AT)if(src.getAttribute(a)!=null)el.setAttribute(a,src.getAttribute(a));
+    for(const n of src.childNodes){if(n.nodeType===3)el.appendChild(document.createTextNode(n.data));else if(n.nodeType===1&&!BORRAR.has(ln(n))){if(MATH_EL.has(ln(n)))formula(n,el);else{const s=document.createElement("span");copia(n,s);while(s.firstChild)el.appendChild(s.firstChild)}}}
+    dst.appendChild(el)};
+  // y dibujos SVG sin foto dentro: como imagen (así no pueden traer código)
+  const dibujo=(n,dst)=>{const c=n.cloneNode(true);[...c.getElementsByTagName("*")].forEach(x=>{if(/^(script|foreignobject)$/.test(ln(x)))x.remove()});
+    if(!c.getElementsByTagName("*").length)return;const vb=(c.getAttribute("viewBox")||"").trim().split(/[\s,]+/).map(Number);
+    for(const [a,k] of [["width",2],["height",3]])if(!/^\s*[\d.]+\s*(px|pt|em|ex|mm|cm|in)?\s*$/.test(c.getAttribute(a)||"")&&vb[k]>0)c.setAttribute(a,vb[k]);
+    c.setAttribute("xmlns","http://www.w3.org/2000/svg");const im=document.createElement("img");im.alt=txt(c).slice(0,300);im.className="svg";dst.appendChild(im);dibujos.push([im,c])};
   // estilo del editor (solo si se pide): hojas enlazadas + <style> + atributos style, ya filtrados
   let cssBruto="",cssLinea="",nLinea=0;
   if(conEstilo){
@@ -203,10 +230,13 @@ async function capitulo(libro,i,conImg,conEstilo){
       const e=ln(n);
       if(BORRAR.has(e))continue;
       if(e==="svg"){ // una portada puede venir como svg con una imagen dentro
-        [...n.getElementsByTagName("*")].filter(x=>ln(x)==="image").forEach(x=>{
+        const fotos=[...n.getElementsByTagName("*")].filter(x=>ln(x)==="image");
+        fotos.forEach(x=>{
           const h=x.getAttributeNS(XLINK,"href")||x.getAttribute("xlink:href")||x.getAttribute("href");if(h)imagen(dst,unir(m.href,h),"")});
+        if(!fotos.length)dibujo(n,dst);
         continue;
       }
+      if(e==="math"){formula(n,dst);continue}
       if(e==="img"){const s=at(n,"src");if(s)imagen(dst,unir(m.href,s),at(n,"alt"));continue}
       if(!PERMITIDAS.has(e)){ // se quita la etiqueta pero se conserva lo de dentro; los bloques separan
         if(BLOQUES.has(e)||e==="body"){const d=document.createElement("div");if(n.getAttribute("id"))d.id=n.getAttribute("id");copia(n,d);dst.appendChild(d)}
@@ -236,6 +266,9 @@ async function capitulo(libro,i,conImg,conEstilo){
   copia(body,raiz);
   const urls=[];
   if(conImg){
+    const est=cssBruto&&cssBruto.length<60000?cssBruto:"";
+    for(const [im,c] of dibujos){if(est){const s=c.ownerDocument.createElementNS("http://www.w3.org/2000/svg","style");s.textContent=est;c.prepend(s)}
+      const u=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(c)],{type:"image/svg+xml"}));urls.push(u);im.src=u}
     await Promise.all(tareas.map(async([im,ruta])=>{
       const d=await libro.Z.datos(ruta);if(!d)return;
       const ext=(ruta.split(".").pop()||"").toLowerCase();

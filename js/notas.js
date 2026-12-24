@@ -295,9 +295,22 @@ function ngPinta(cont){
       <button class="btn peligro" data-ngbdel ${sel.size?"":"disabled"}>Borrar</button>
       <button class="btn primario" data-ngsel>Hecho</button></div>`:""}
     ${typeof PAPEL!=="undefined"&&PAPEL.n?`<button class="btn block ng-pp" data-ngpapel><span data-i="papelera"></span>Papelera · ${PAPEL.n.toLocaleString("es-ES")} borrado${PAPEL.n===1?"":"s"} en ${PAPEL.DIAS} días</button>`:""}`;
-  iconos(cont);
+  if(l.length)cont.insertAdjacentHTML("beforeend",`<aside class="ng-lado" aria-label="En su párrafo"><div class="ng-lado-c" id="ng-lado"></div></aside>`);
+  iconos(cont);if(l.length)ngLado(NG.abierto&&vis.some(m=>m.id===NG.abierto)?NG.abierto:vis.some(m=>m.id===NG.lado)?NG.lado:(vis.find(m=>!gk.has(m.id)||!NG.pleg.has(gk.get(m.id)[0]))||vis[0]).id,true);
   if(foco!=null){const q=cont.querySelector("#ng-q");q.focus({preventScroll:true});try{q.setSelectionRange(foco,foco)}catch(_){}}
 }
+/* 3.24: en pantallas anchas, a la derecha de la lista, el párrafo del subrayado que miras (con el ratón encima, el foco o «···»).
+   Tocar un subrayado sigue abriendo el libro. Si no cabe, la columna no se ve ni se calcula. */
+let ngLadoT=0;
+function ngLado(id,ya){
+  const c=document.getElementById("ng-lado"),m=ngMarca(id);if(!c||!m||!c.offsetParent)return;
+  if(c.dataset.id===id&&!ya)return;clearTimeout(ngLadoT);
+  ngLadoT=setTimeout(async()=>{NG.lado=id;c.dataset.id=id;const b=ngLibro(m.libro);
+    const h=typeof parrafoHTML==="function"?await parrafoHTML(m):"";if(!c.isConnected||c.dataset.id!==id)return;
+    c.innerHTML=`<h2 class="ng-lado-t">${esc(b?b.titulo:"")}</h2><p class="hint">${esc([b&&b.autor,b&&"pág. "+pagDeMeta(b,m.cap,m.ini),colorInfo(m.color).nombre].filter(Boolean).join(" · "))}</p>${h}${(m.nota||"").trim()?`<p class="ng-lado-n">${icono("lapiz")}<span>${esc(m.nota)}</span></p>`:""}<button class="btn" data-ngir="${esc(id)}">Abrir en el libro</button>`},ya?0:220);
+}
+{const mira=e=>{if(FILTRO.vista!=="notas"||e.pointerType==="touch")return;const li=e.target.closest&&e.target.closest(".nt.ng");if(li)ngLado(li.dataset.id)};
+  $("#estante").addEventListener("pointerover",mira);$("#estante").addEventListener("focusin",mira)}
 /* cambia una o varias notas; devuelve cómo eran, para Deshacer */
 async function ngCambia(ids,fn){
   const olds=[],puts=[],dels=[];

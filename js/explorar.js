@@ -71,7 +71,7 @@ const TXTDB={db:null,
 };
 // texto de cada capítulo de un libro, sacado igual que en «Buscar en el libro» (mismas posiciones para ir al sitio)
 async function textoLibro(m,alAvisar){
-  const r=await TXTDB.get(m.id);if(r)return r.caps;
+  const r=await TXTDB.get(m.id);if(r&&!(r.v<2&&m.tipo!=="pdf"&&Array.isArray(r.caps)&&r.caps.some(t=>t.includes("\uFFFD"))))return r.caps;   // 3.24: si se sacó con letras rotas, otra vez
   const f=await DB.get("archivos",m.id);if(!f)return null;
   alAvisar&&alAvisar();
   // 3.2: en los PDF, un «capítulo» por página, con el mismo texto que usa el lector (las posiciones valen para ir al sitio)
@@ -79,18 +79,24 @@ async function textoLibro(m,alAvisar){
   if(m.tipo==="pdf"){try{const caps=await textoPDF(f,(i,n)=>alAvisar&&alAvisar(i,n));await TXTDB.put({id:m.id,v:1,caps});return caps}catch(e){return null}}
   try{const lib=await EPUB.abrir(await f.arrayBuffer()),caps=[];
     for(let i=0;i<lib.spine.length;i++){const {raiz}=await EPUB.capitulo(lib,i,false);caps.push(EPUB.textoNodos(raiz).texto())}
-    await TXTDB.put({id:m.id,v:1,caps});return caps}catch(e){return null}
+    await TXTDB.put({id:m.id,v:2,caps});return caps}catch(e){return null}
 }
 // el mismo texto, sin tildes y en minúsculas (lo que se compara al buscar); se hace una vez y se guarda
 async function planoLibro(m,alAvisar){
   if(BT.p.has(m.id)){const v=BT.p.get(m.id);BT.p.delete(m.id);BT.p.set(m.id,v);return v}   // al final: lo último usado es lo último en salir
-  let ps=null;const r=await TXTDB.get(m.id,"p");if(r&&Array.isArray(r.ps))ps=r.ps;
-  if(!ps){const caps=await textoLibro(m,alAvisar);if(!caps)return null;ps=caps.map(plano);await TXTDB.put({id:m.id,ps},"p")}
+  let ps=null;const r=await TXTDB.get(m.id,"p");if(r&&Array.isArray(r.ps)&&!(r.v!==2&&m.tipo!=="pdf"&&r.ps.some(t=>t.includes("\uFFFD"))))ps=r.ps;
+  if(!ps){const caps=await textoLibro(m,alAvisar);if(!caps)return null;ps=caps.map(plano);await TXTDB.put({id:m.id,v:2,ps},"p")}
   BT.p.set(m.id,ps);BT.tam+=ps.reduce((s,t)=>s+t.length,0);
   while(BT.tam>BT_MEM&&BT.p.size>1){const [k,v]=BT.p.entries().next().value;BT.p.delete(k);BT.tam-=v.reduce((s,t)=>s+t.length,0)}   // memoria acotada en el iPhone
   return ps;
 }
 const reBusca=q=>new RegExp(plano(q).trim().split(/\s+/).map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("\\s+"),"g");
+/* 3.24: hay libros con «guiones blandos» dentro de las palabras («de·re·cho»), que no se ven pero hacían que no se encontraran. En los textos
+   que los traen se busca saltándolos. Devuelve la expresión que toca para cada texto, lista para usar desde el principio */
+function busca2(q){
+  const re=reBusca(q),rb=new RegExp(plano(q).trim().split(/\s+/).map(w=>[...w].map(c=>c.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("\u00ad*")).join("[\\s\\u00ad]+"),"g");
+  return t=>{const r=t.includes("\u00ad")?rb:re;r.lastIndex=0;return r};
+}
 const trozo=(t,ini,fin,a=60,b=80)=>{const sp=x=>x.replace(/\s+/g," "),i=Math.max(0,ini-a),j=Math.min(t.length,fin+b);
   return `${i>0?"…":""}${esc(sp(t.slice(i,ini)))}<mark>${esc(t.slice(ini,fin))}</mark>${esc(sp(t.slice(fin,j)))}${j<t.length?"…":""}`};
 function dondeEn(m,cap,ini){
@@ -161,14 +167,14 @@ async function pintaBuscarTodo(cont,q,libros,mk){
 async function buscaTexto(q,tok){
   const caja=()=>document.getElementById("bt-texto");
   const est=t=>{const c=caja();if(c&&tok===BT.tok){let s=c.querySelector(".bt-est");if(!s){s=document.createElement("p");s.className="bt-n bt-est";s.setAttribute("role","status");c.prepend(s)}s.textContent=t}};
-  const con=LIBROS.filter(m=>!m.sinArchivo).sort(ORDEN.comparador("ultimo")),sin=LIBROS.length-con.length,re=reBusca(q),res=[];let total=0;
+  const con=LIBROS.filter(m=>!m.sinArchivo).sort(ORDEN.comparador("ultimo")),sin=LIBROS.length-con.length,reDe=busca2(q),res=[];let total=0;
   {const c=caja();if(c)c.innerHTML=""}
   for(let k=0;k<con.length;k++){const m=con[k];
     est(`Buscando en «${corto(m.titulo,40)}» (${k+1} de ${con.length})…`);
     const ps=await planoLibro(m,(i,n)=>est(`Preparando «${corto(m.titulo,40)}» para buscar (solo la primera vez, ${k+1} de ${con.length}${n?` · página ${i} de ${n}`:""})…`));
     if(tok!==BT.tok)return;if(!ps)continue;
     const h=[];let n=0;
-    for(let i=0;i<ps.length;i++){re.lastIndex=0;let x;while((x=re.exec(ps[i]))){n++;if(h.length<3)h.push({cap:i,ini:x.index,fin:x.index+x[0].length});if(n>=999)break}if(n>=999)break}
+    for(let i=0;i<ps.length;i++){const re=reDe(ps[i]);let x;while((x=re.exec(ps[i]))){n++;if(h.length<3)h.push({cap:i,ini:x.index,fin:x.index+x[0].length});if(n>=999)break}if(n>=999)break}
     if(n){const t=await textoLibro(m);if(tok!==BT.tok)return;if(!t)continue;
       total+=n;res.push({m,n,h,caps:t.map(x=>({t:x}))});pintaTexto(res,null,sin)}
     await new Promise(r=>setTimeout(r,0));   // deja respirar a la pantalla entre libro y libro

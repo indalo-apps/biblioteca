@@ -16,11 +16,7 @@ const carpSoporta=()=>typeof window.showDirectoryPicker==="function";
 const CARP_SUB="_subrayados";
 
 /* ---- dónde se guarda la carpeta elegida (base de datos aparte, para no tocar la de los libros) ---- */
-function carpAbreDB(){
-  if(CARP.db)return Promise.resolve(CARP.db);
-  return new Promise((ok,no)=>{const r=indexedDB.open("biblioteca-carpeta",1);
-    r.onupgradeneeded=()=>r.result.createObjectStore("h");r.onsuccess=()=>{CARP.db=r.result;ok(CARP.db)};r.onerror=()=>no(r.error)});
-}
+const carpAbreDB=()=>idbAbre("biblioteca-carpeta",1,d=>d.createObjectStore("h"));
 async function carpGuardaH(h){const d=await carpAbreDB();await new Promise((ok,no)=>{const t=d.transaction("h","readwrite");h?t.objectStore("h").put(h,"raiz"):t.objectStore("h").delete("raiz");t.oncomplete=ok;t.onerror=()=>no(t.error)})}
 async function carpLeeH(){const d=await carpAbreDB();return new Promise((ok,no)=>{const r=d.transaction("h").objectStore("h").get("raiz");r.onsuccess=()=>ok(r.result||null);r.onerror=()=>no(r.error)})}
 

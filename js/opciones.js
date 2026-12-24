@@ -180,7 +180,7 @@ function abrirAjustes(){
     else if(x==="exportar-todo")exportarCopia(true);
     else if(x==="huerfanos"){const h2=abrirHoja("¿Borrar esos subrayados?",`<p>Se borrarán para siempre los ${HUERF} subrayados de libros que ya no están en la biblioteca.</p>`,`<button class="btn block peligro" data-hb="1">Sí, borrarlos</button><button class="btn block" data-cerrar="1" style="margin-top:8px">Cancelar</button>`);
       h2.querySelector("[data-hb]").addEventListener("click",async()=>{const ids=new Set((await DB.todos("libros")).map(l=>l.id));await DB.cambiarMarcas([],(await DB.todos("marcas")).filter(m=>!ids.has(m.libro)).map(m=>m.id));store.set("bib.quitados",{});cerrarHoja(true);await renderBiblio();toast("Subrayados borrados")})}
-    else if(x==="privacidad")abrirHoja("Privacidad",`<p>Esta app <b>no recoge ningún dato</b>. No hay cuentas, ni publicidad, ni rastreo.</p><p>Tus libros, subrayados, notas y ajustes se guardan en este dispositivo, dentro del navegador o de la app instalada. Si borras los datos del navegador o desinstalas la app, se pierden: por eso conviene guardar de vez en cuando una copia de seguridad.</p><p>Si activas «Sincronizar entre dispositivos», tus subrayados, notas, marcadores, posiciones de lectura y los datos de cada libro (título, autor, índice) se guardan también en tu propio servidor de Cloudflare (no en uno de la app ni de nadie más), protegidos con tu clave. La clave no sale del dispositivo: solo se envía una huella de ella.</p><p>Si activas «Libros en tu nube», los archivos de tus libros se suben también a ese servidor tuyo, <b>cifrados en el dispositivo</b> (AES-256) con una llave que sale de tu clave y que no sale nunca del dispositivo: Cloudflare solo guarda datos que no puede leer. Sin tu clave nadie puede abrirlos. Con ellos van, cifradas igual, unas miniaturas pequeñas de sus portadas, para verlas en los dispositivos que no tienen el libro.</p><p>«Traducir», en los subrayados de libros en otro idioma, envía solo el texto de ese subrayado al servicio gratuito de traducción MyMemory; «Traductor de Google» lo abre en la web de Google. Nada más de ese subrayado sale del dispositivo.</p><p>«Wikipedia», en los subrayados cortos, envía solo el texto de ese subrayado a Wikipedia para buscar el artículo. El artículo que eliges (título, principio y enlace) se guarda en este dispositivo y viaja con tu copia y tu sincronización.</p><p>El botón «en el diccionario» abre la web de la RAE (o de Wiktionary) en el navegador: solo se envía la palabra que buscas.</p><p>Para las palabras de la lista Inglés de Vocabulario, la app pide su definición a Free Dictionary API (dictionaryapi.dev): también se envía solo la palabra.</p><p>Las letras que añades en Aa se guardan solo en este dispositivo; no se suben a ningún sitio.</p><p>«Añadir un artículo de la web» envía la dirección del artículo a tu propio servidor de sincronización, que abre esa página y devuelve su contenido; la página solo ve que la pide tu servidor. El texto del artículo se guarda en este dispositivo como un libro más. Las pistas de palabras y el X-Ray se hacen en el dispositivo: no envían nada (la lista de palabras de las pistas se baja una vez de la propia app).</p><p>«Buscar», en Datos del libro, solo envía a openlibrary.org el ISBN o el título y el autor que tengas escritos, y a Apple (itunes.apple.com) el título y el autor, y solo cuando tocas Buscar. «Limpiar la biblioteca › Libros sin portada» hace lo mismo, solo cuando lo eliges, con los libros que no tienen portada.</p>`);
+    else if(x==="privacidad")abrirHoja("Privacidad",`<p>Esta app <b>no recoge ningún dato</b>. No hay cuentas, ni publicidad, ni rastreo.</p><p>Tus libros, subrayados, notas y ajustes se guardan en este dispositivo, dentro del navegador o de la app instalada. Si borras los datos del navegador o desinstalas la app, se pierden: por eso conviene guardar de vez en cuando una copia de seguridad.</p><p>Si activas «Sincronizar entre dispositivos», tus subrayados, notas, marcadores, posiciones de lectura y los datos de cada libro (título, autor, índice) se guardan también en tu propio servidor de Cloudflare (no en uno de la app ni de nadie más), protegidos con tu clave. La clave no sale del dispositivo: solo se envía una huella de ella.</p><p>Si activas «Libros en tu nube», los archivos de tus libros se suben también a ese servidor tuyo, <b>cifrados en el dispositivo</b> (AES-256) con una llave que sale de tu clave y que no sale nunca del dispositivo: Cloudflare solo guarda datos que no puede leer. Sin tu clave nadie puede abrirlos. Con ellos van, cifradas igual, unas miniaturas pequeñas de sus portadas, para verlas en los dispositivos que no tienen el libro.</p><p>«Traducir», en los subrayados de libros en otro idioma, envía solo el texto de ese subrayado al servicio gratuito de traducción MyMemory; «Traductor de Google» lo abre en la web de Google.</p><p>Los botones de consulta («Buscar en Google», «Imágenes», «Mapa», «Sinónimos», «Diccionario jurídico», «Dudas») abren la web de Google, Apple Maps, WordReference o la RAE con el texto de ese subrayado, y solo cuando los tocas. «Escuchar» lo lee el propio dispositivo.</p><p>«Wikipedia», en los subrayados cortos, envía solo el texto de ese subrayado a Wikipedia para buscar el artículo. El artículo que eliges (título, principio y enlace) se guarda en este dispositivo y viaja con tu copia y tu sincronización.</p><p>El botón «en el diccionario» abre la web de la RAE (o de Wiktionary) en el navegador: solo se envía la palabra que buscas.</p><p>Para las palabras de la lista Inglés de Vocabulario, la app pide su definición a Free Dictionary API (dictionaryapi.dev): también se envía solo la palabra.</p><p>Las letras que añades en Aa se guardan solo en este dispositivo; no se suben a ningún sitio.</p><p>«Añadir un artículo de la web» envía la dirección del artículo a tu propio servidor de sincronización, que abre esa página y devuelve su contenido; la página solo ve que la pide tu servidor. El texto del artículo se guarda en este dispositivo como un libro más. Las pistas de palabras y el X-Ray se hacen en el dispositivo: no envían nada (la lista de palabras de las pistas se baja una vez de la propia app).</p><p>«Buscar», en Datos del libro, solo envía a openlibrary.org el ISBN o el título y el autor que tengas escritos, y a Apple (itunes.apple.com) el título y el autor, y solo cuando tocas Buscar. «Limpiar la biblioteca › Libros sin portada» hace lo mismo, solo cuando lo eliges, con los libros que no tienen portada.</p>`);
     else if(x==="buscar"){const v=await buscarVersion(true);$("#a-act").textContent=!v?"No se ha podido comprobar (¿sin conexión?).":(verCmp(v,VERSION)>0?"Hay una versión nueva ("+v+"): se está instalando…":"✓ Tienes la última versión ("+VERSION+")")}
     else if(x==="novedades")verNovedades();
   });
@@ -189,34 +189,60 @@ function abrirAjustes(){
 async function datosCopia(){
   const libros=(await DB.todos("libros")).map(m=>({id:m.id,titulo:m.titulo,autor:m.autor,idioma:m.idioma||"",archivo:m.archivo||"",
     tam:m.tam||0,nCap:m.nCap||0,longs:m.longs||[],total:m.total||0,toc:tocCorto(m.toc),autorOrden:m.autorOrden||"",editorial:m.editorial||"",anio:m.anio||0,serie:m.serie||"",serieN:m.serieN||0,
-    pos:m.pos,prog:m.prog,resumen:m.resumen,ultimo:m.ultimo,...(m.alta?{alta:m.alta}:{}),marcadores:m.marcadores||[],colecciones:m.colecciones||[],paraLeer:!!m.paraLeer,terminado:m.terminado||0,estT:m.estT||0,abierto:!!m.abierto,anadido:m.anadido||0,tiempo:m.tiempo||0,posD:m.posD||"",posN:m.posN||"",...ubicDe(m),ed:m.ed||null,cua:m.cua||null,...(m.xr&&m.xr.t?{xr:m.xr}:{}),...(m.tipo==="pdf"?{tipo:"pdf",nPag:m.nPag||0}:{}),...(m.fmt?{fmt:m.fmt}:{})}));
+    pos:m.pos,prog:m.prog,resumen:m.resumen,ultimo:m.ultimo,...(m.alta?{alta:m.alta}:{}),marcadores:m.marcadores||[],colecciones:m.colecciones||[],...(m.colM&&Object.keys(m.colM).length?{colM:m.colM}:{}),paraLeer:!!m.paraLeer,terminado:m.terminado||0,estT:m.estT||0,abierto:!!m.abierto,anadido:m.anadido||0,tiempo:m.tiempo||0,posD:m.posD||"",posN:m.posN||"",...ubicDe(m),ed:m.ed||null,cua:m.cua||null,...(m.xr&&m.xr.t?{xr:m.xr}:{}),...(m.tipo==="pdf"?{tipo:"pdf",nPag:m.nPag||0}:{}),...(m.fmt?{fmt:m.fmt}:{})}));
   return {app:"biblioteca",version:5,fecha:new Date().toISOString(),libros,marcas:await DB.todos("marcas"),borradas:store.get("bib.borradas",{}),quitados:store.get("bib.quitados",{}),fuera:store.get("bib.fuera",{}),
     colecciones:store.get("bib.colecciones",[]),colFuera:store.get("bib.col-fuera",{}),colAlta:store.get("bib.col-alta",{}),colOrden:store.get("bib.col-orden",null),vistas:vistasTodas(),lectura:store.get("bib.lectura",{}),objetivo:store.get("bib.objetivo",null),ritmo:store.get("bib.ritmo",null),subrayado:PREF.lector.sub,
     vocab:store.get("bib.vocab",[]),vocabBorr:store.get("bib.vocab-borr",{}),wiki:store.get("bib.wiki",[]),wikiBorr:store.get("bib.wiki-borr",{}),cita:store.get("bib.cita",null),consultas:store.get("bib.consultas",null),letra:typeof letraParaCopia==="function"?letraParaCopia():null,copiaCarp:store.get("bib.copia-carp",0),
     disps:store.get("bib.disps",{}),dispsBorr:store.get("bib.disps-borr",{}),cuad:store.get("bib.cuad",[]),cuadBorr:store.get("bib.cuad-borr",{}),rep:store.get("bib.rep",{}),ngVistas:store.get("bib.ng-vistas",[])};   // 3.17: repaso y vistas de Notas
 }
+/* 3.24: una copia con muchos libros no cabe en un solo .zip (se monta en memoria y la librería no pasa de 4 GB). Si pesa más de lo que este
+   aparato aguanta, se ofrece en partes; cada una lleva todos los subrayados y unos cuantos libros, y se recuperan una detrás de otra. */
+const COPIA_PARTE=()=>COPIA_PARTE.v||(IS_IOS||IS_ANDROID?300:1000)*1048576;
+async function copiaTrozos(libros){
+  const t=[];let u=null;const tope=COPIA_PARTE();
+  for(const l of libros){const b=await DB.get("archivos",l.id);if(!b||!b.size)continue;if(!u||(u.tam+b.size>tope&&u.ids.length)){u={ids:[],tam:0};t.push(u)}u.ids.push(l.id);u.tam+=b.size}
+  return t;
+}
+async function copiaZip(j,ids){
+  const z=new JSZip();z.file("biblioteca.json",JSON.stringify(j));
+  for(const l of j.libros){if(ids&&!ids.has(l.id))continue;const b=await DB.get("archivos",l.id);if(b)z.file("libros/"+l.id+(l.fmt&&/^(txt|md|cbz)$/.test(l.fmt)?"."+l.fmt:l.tipo==="pdf"?".pdf":".epub"),b)}
+  return z.generateAsync({type:"blob",mimeType:"application/zip",compression:"STORE"});
+}
+function copiaEnPartes(j,f,trozos){
+  const tam=n=>n>=1073741824?(n/1073741824).toLocaleString("es-ES",{maximumFractionDigits:1})+" GB":Math.max(1,Math.round(n/1048576))+" MB",tot=trozos.reduce((a,t)=>a+t.tam,0),hechas=new Set();
+  const h=abrirHoja("Copia en partes",`<p>Tus libros ocupan <b>${tam(tot)}</b>: no caben en un solo archivo. Guarda las ${trozos.length} partes, una a una. Cada una lleva todos tus subrayados y una parte de los libros.</p>
+    <p class="hint">Para recuperarlas: Ajustes › Copia de seguridad › «Recuperar o fusionar una copia», una detrás de otra.${typeof LN!=="undefined"&&LN.llave?" Si tus libros ya están en tu nube, te basta con la copia de subrayados y notas.":""}</p>
+    <div class="lista-b">${trozos.map((t,i)=>`<button class="btn block" data-parte="${i}">Guardar la parte ${i+1} de ${trozos.length} (${t.ids.length===1?"1 libro":t.ids.length+" libros"}, ${tam(t.tam)})</button>`).join("")}
+    <button class="btn block" data-parte="solo">Solo los subrayados y las notas (.json)</button></div><p class="hint" role="status" id="cp-e"></p>`);
+  h.addEventListener("click",async e=>{const b=e.target.closest("[data-parte]");if(!b)return;const k=b.dataset.parte,est=h.querySelector("#cp-e");
+    if(k==="solo"){cerrarHoja(true);exportarCopia(false);return}
+    b.disabled=true;est.textContent=`Preparando la parte ${+k+1}…`;
+    try{const blob=await copiaZip(j,new Set(trozos[k].ids));if(await entregar(blob,`Biblioteca copia completa ${f} parte ${+k+1} de ${trozos.length}.zip`)){hechas.add(k);b.textContent="✓ "+b.textContent.replace(/^✓ /,"")}
+      est.textContent=hechas.size===trozos.length?"✓ Copia completa: están todas las partes.":"";if(hechas.size===trozos.length){store.set("bib.ultima-copia",Date.now());store.set("bib.copia-pospuesta",0)}}
+    catch(err){est.textContent="No se ha podido hacer esa parte. Prueba en el ordenador."}
+    b.disabled=false});
+}
 async function exportarCopia(completa){
   const j=await datosCopia(),f=new Date().toISOString().slice(0,10);let ok=false;
+  if(completa){const t=await copiaTrozos(j.libros);if(t.length>1){copiaEnPartes(j,f,t);return}}
   if(completa){
     abrirHoja("Preparando la copia",`<p>Juntando ${j.libros.length} libro${j.libros.length===1?"":"s"} y sus subrayados…</p>`,null);
     try{
-      const z=new JSZip();z.file("biblioteca.json",JSON.stringify(j));
-      for(const l of j.libros){const b=await DB.get("archivos",l.id);if(b)z.file("libros/"+l.id+(l.fmt&&/^(txt|md|cbz)$/.test(l.fmt)?"."+l.fmt:l.tipo==="pdf"?".pdf":".epub"),b)}
-      const blob=await z.generateAsync({type:"blob",mimeType:"application/zip",compression:"STORE"});
+      const blob=await copiaZip(j);
       cerrarHoja(true);ok=await entregar(blob,"Biblioteca copia completa "+f+".zip");
     }catch(e){cerrarHoja(true);toast("No se ha podido hacer la copia");return}
   }else ok=await entregar(new Blob([JSON.stringify(j)],{type:"application/json"}),"Biblioteca copia "+f+".json");
   if(ok){store.set("bib.ultima-copia",Date.now());store.set("bib.copia-pospuesta",0)}
 }
 /* FUSIÓN de una copia (archivo) o del estado del servidor de sincronización con lo de este dispositivo. Devuelve qué ha cambiado. */
-const meta0=m=>({r:m.resumen,p:m.pos,g:m.prog,u:m.ultimo,k:m.marcadores,c:m.colecciones,l:!!m.paraLeer,t:m.terminado||0,e:m.estT||0,a:!!m.abierto,s:m.tiempo||0,d:(m.ed&&m.ed.t)||0,q:(m.cua&&m.cua.t)||0,x:(m.xr&&m.xr.t)||0,w:[m.ubic||"",!!m.ubicA,m.ubicT||0],n:m.anadido||0,h:m.alta||0});
+const meta0=m=>({r:m.resumen,p:m.pos,g:m.prog,u:m.ultimo,k:m.marcadores,c:m.colecciones,cm:m.colM||null,l:!!m.paraLeer,t:m.terminado||0,e:m.estT||0,a:!!m.abierto,s:m.tiempo||0,d:(m.ed&&m.ed.t)||0,q:(m.cua&&m.cua.t)||0,x:(m.xr&&m.xr.t)||0,w:[m.ubic||"",!!m.ubicA,m.ubicT||0],n:m.anadido||0,h:m.alta||0});
 async function fusionarDatos(j){
   /* FUSIÓN: cada subrayado se queda en su versión más reciente (campo «mod»; en copias antiguas, su fecha);
      un subrayado borrado en un sitio después de su última edición en el otro se borra también. Nada se pisa a ciegas. */
   const tm=m=>m.mod||m.fecha||0,loc=new Map((await DB.todos("marcas")).map(m=>[m.id,m]));
   const bl=store.get("bib.borradas",{}),bj=j.borradas&&typeof j.borradas==="object"?j.borradas:{};
   const nuevas=[],cambiadas=[],quitar=[];
-  for(const m of j.marcas){if(!m||!m.id||!m.libro)continue;const l=loc.get(m.id);
+  for(const m of j.marcas){if(!m||!m.id||!m.libro)continue;if(m.texto)m.texto=sinBlandos(m.texto);const l=loc.get(m.id);
     if(!l){if(!(bl[m.id]&&bl[m.id]>=tm(m)))nuevas.push(m)}
     else if(tm(m)>tm(l))cambiadas.push(m)}
   for(const [id,ts] of Object.entries(bj)){const l=loc.get(id);if(l&&+ts>tm(l))quitar.push(id)}
@@ -240,7 +266,7 @@ async function fusionarDatos(j){
       m.pos=l.pos;m.prog=l.prog;m.ultimo=l.ultimo;m.posD=l.posD||"";m.posN=l.posN||""}
     else if(l.pos&&!m.prog){m.pos=l.pos;m.prog=l.prog}
     const ids=new Set((m.marcadores||[]).map(x=>x.id));m.marcadores=[...(m.marcadores||[]),...(l.marcadores||[]).filter(x=>x&&!ids.has(x.id))].filter(x=>!(bl[x.id]&&bl[x.id]>=(x.mod||x.fecha||0)));   // borrado después de su última vez: fuera
-    m.colecciones=[...new Set([...(m.colecciones||[]),...(l.colecciones||[])])].filter(colViva);
+    colUne(m,l);   // 3.24: gana el último cambio de cada colección
     /* «Para leer» y «Terminado» (2.19): gana el último cambio («estT»). Si ninguno de los dos lo sabe (copias de antes), como antes */
     const te=+l.estT||0;
     if(te||m.estT){if(te>(m.estT||0)){m.paraLeer=!!l.paraLeer;m.terminado=+l.terminado||0;m.estT=te}}
@@ -255,11 +281,11 @@ async function fusionarDatos(j){
     if(m.sinArchivo&&((!m.tam&&+l.tam)||(!m.archivo&&l.archivo))){m.tam=m.tam||+l.tam||0;m.archivo=m.archivo||l.archivo||"";completa=true}   // para buscarlo en la carpeta (2.10)
     if(m.sinArchivo&&!m.nCap&&+l.nCap){Object.assign(m,{nCap:+l.nCap,longs:l.longs||[],total:+l.total||0,toc:tocCorto(l.toc),idioma:l.idioma||m.idioma||"",archivo:l.archivo||m.archivo||""},metaOrden(l));completa=true}
     if(JSON.stringify(meta0(m))===antes&&!completa)continue;   // sin cambios: no se vuelve a guardar
-    if(L&&L.id===m.id){Object.assign(L,{ubic:m.ubic,ubicA:m.ubicA,ubicT:m.ubicT,marcadores:m.marcadores,colecciones:m.colecciones,paraLeer:m.paraLeer,terminado:m.terminado,estT:m.estT,resumen:m.resumen,cua:m.cua,xr:m.xr,tiempo:Math.max(L.tiempo||0,m.tiempo||0)});m.tiempo=L.tiempo;m.pos=L.pos;m.prog=L.prog;m.ultimo=L.ultimo;m.posD=L.posD;m.posN=L.posN;delete m.posAqui} // el libro abierto manda en su página
-    await DB.put("libros",m)}
+    if(L&&L.id===m.id){Object.assign(L,{ubic:m.ubic,ubicA:m.ubicA,ubicT:m.ubicT,marcadores:m.marcadores,colecciones:m.colecciones,paraLeer:m.paraLeer,terminado:m.terminado,estT:m.estT,resumen:m.resumen,cua:m.cua,xr:m.xr,tiempo:Math.max(L.tiempo||0,m.tiempo||0)});m.tiempo=L.tiempo;m.pos=L.pos;m.prog=L.prog;m.ultimo=L.ultimo;m.posD=L.posD;m.posN=L.posN;delete m.posAqui;L._f=fotoL(L)} // el libro abierto manda en su página
+    m._fus=1;await DB.put("libros",m)}
   if(Array.isArray(j.colecciones))store.set("bib.colecciones",[...new Set([...store.get("bib.colecciones",[]),...j.colecciones])].filter(colViva));
   if(j.lectura&&typeof j.lectura==="object"){const l=store.get("bib.lectura",{});Object.entries(j.lectura).forEach(([k,v])=>{l[k]=Math.max(l[k]||0,+v||0)});store.set("bib.lectura",l)}
-  if(j.objetivo&&!store.get("bib.objetivo",null))store.set("bib.objetivo",j.objetivo);
+  {const o=store.get("bib.objetivo",null);if(j.objetivo&&(!o||(+j.objetivo.t||0)>(+o.t||0)))store.set("bib.objetivo",j.objetivo)}   // 3.24: gana el último cambio
   if(j.ritmo&&j.ritmo.s>ritmoDatos().s&&j.ritmo.c>0)store.set("bib.ritmo",{c:+j.ritmo.c,s:+j.ritmo.s});
   // Ajustes del subrayado: gana el cambio más reciente
   if(j.subrayado&&typeof j.subrayado==="object"&&(+j.subrayado.t||0)>(PREF.lector.sub.t||0)){PREF.lector.sub=normSub(j.subrayado);guardaPref();subColores(PREF.lector.sub);if(lector)lector.setSub(PREF.lector.sub);if(typeof pintaColores==="function"&&lector)pintaColores()}
@@ -301,6 +327,7 @@ async function fusionarDatos(j){
   store.set("bib.fuera",fl);
   fichas+=await fichasDeQuitados();
   if(L&&(nuevas.length||cambiadas.length||quitar.length))await recargaMarcasLector();
+  if(typeof VP!=="undefined"&&VP.id&&(nuevas.length||cambiadas.length||quitar.length))await vpRecargaMarcas();   // 3.24
   return {nuevas,cambiadas,quitar,fuera,fichas};
 }
 async function importarCopia(f){
@@ -327,7 +354,7 @@ async function importarCopia(f){
       const pre=rj.slice(0,-"biblioteca.json".length);
       try{j=JSON.parse(await z.file(rj).async("string"))}catch(e){throw new Error(NOCOPIA)}
       if(!j||j.app!=="biblioteca")throw new Error(NOCOPIA);
-      const ya=new Set((await DB.todos("libros")).map(l=>l.id));
+      const ya=new Set((await DB.todos("libros")).filter(l=>!l.sinArchivo).map(l=>l.id));   // 3.24: a los que están sin archivo, la copia les pone el suyo
       for(const ruta of rutas.filter(r=>r.startsWith(pre+"libros/")&&/\.(epub|pdf|txt|md|cbz)$/i.test(r)&&!r.slice(pre.length+7).includes("/"))){
         const id=ruta.slice(pre.length+7).replace(/\.(epub|pdf|txt|md|cbz)$/i,"");if(ya.has(id))continue;
         const l=(j.libros||[]).find(x=>x.id===id),b=await z.file(ruta).async("blob");

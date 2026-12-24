@@ -99,7 +99,7 @@ function abrirObjetivos(){
     if(e.target.closest("[data-x=ritmo0]")){store.set("bib.ritmo",{c:0,s:0});h.querySelector("#o-ritmo").textContent=textoRitmo();toast("Ritmo medio restablecido");return}
     const b=e.target.closest("[data-o]");if(!b)return;const k=b.dataset.o,d=+b.dataset.d;
     if(k==="min")o.min=Math.max(1,Math.min(240,o.min+d*(o.min>=30&&d>0||o.min>30?5:1)));else o.libros=Math.max(1,Math.min(200,o.libros+d));
-    store.set("bib.objetivo",o);h.querySelector("#o-min").textContent=o.min+" min";h.querySelector("#o-libros").textContent=o.libros+(o.libros===1?" libro":" libros")});
+    o.t=Date.now();store.set("bib.objetivo",o);avisaCambio();h.querySelector("#o-min").textContent=o.min+" min";h.querySelector("#o-libros").textContent=o.libros+(o.libros===1?" libro":" libros")});
 }
 
 /* 3.4: las pestañas que no caben se desvanecen por el lado en que hay más (se ve que se pueden deslizar) */

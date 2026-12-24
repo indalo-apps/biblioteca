@@ -66,14 +66,13 @@ async function abrirCuaderno(id,btn,o){
     clearTimeout(t);
     if(!ya){t=setTimeout(()=>guarda(true),500);return}
     if(!sucio&&!sucioI&&!sucioF)return;
-    const x=await DB.get("libros",id);if(!x)return;
-    const ahora=Date.now(),vivos=cuaVivos(id);
-    if(sucio){c.t=ahora;x.cua={t:c.t,v:c.v,n:c.n};vivos.forEach(y=>{y.cua=x.cua})}
-    if(sucioI){x.resumen=Object.assign({intro:"",agrupar:"capitulos",notas:true},x.resumen||{},{intro:c.idea,mod:ahora});vivos.forEach(y=>{y.resumen=Object.assign(y.resumen||{},{intro:c.idea,mod:ahora})})}
-    if(sucioF&&c.fin){x.terminado=c.fin;x.estT=ahora;vivos.forEach(y=>{y.terminado=c.fin;y.estT=ahora})}
-    sucio=sucioI=sucioF=false;
-    await DB.put("libros",x);
-    if(typeof avisaCambio==="function")avisaCambio();
+    // 3.24: lo que hay que guardar se decide ya, y se pone sobre la ficha del momento. Antes, con dos cambios muy seguidos, el segundo
+    // guardaba una ficha leída antes que el primero y se perdía (por ejemplo, la fecha en que terminaste el libro)
+    const ahora=Date.now(),vivos=cuaVivos(id),q={c:sucio,i:sucioI,f:sucioF&&c.fin},cua={t:ahora,v:c.v,n:c.n},idea=c.idea,fin=c.fin;
+    sucio=sucioI=sucioF=false;if(q.c)c.t=ahora;
+    const pon=y=>{if(q.c)y.cua={...cua};if(q.i)y.resumen=Object.assign({intro:"",agrupar:"capitulos",notas:true},y.resumen||{},{intro:idea,mod:ahora});if(q.f){y.terminado=fin;y.estT=ahora}};
+    vivos.forEach(pon);
+    try{await DB.parche(id,pon)}catch(e){sucio=sucio||q.c;sucioI=sucioI||q.i;sucioF=sucioF||!!q.f;toast("No se ha podido guardar la ficha")}
   }
   h.addEventListener("input",e=>{
     const a=e.target;

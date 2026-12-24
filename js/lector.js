@@ -39,7 +39,12 @@ function normSub(s){
   const c={};if(o.cols&&typeof o.cols==="object")Object.entries(o.cols).forEach(([k,v])=>{if(COLORES.some(x=>x.id===k)&&/^#[0-9a-f]{6}$/i.test(v))c[k]=v.toLowerCase()});o.cols=c;
   o.t=+o.t||0;return o;
 }
-function subColores(s){COLORES.forEach(c=>{c.css=s.cols[c.id]||c.css0});document.documentElement.style.setProperty("--c-linea",COLORES.find(c=>c.id==="linea").css)}
+/* 3.24: colores que se distinguen por su claridad, del más claro al más oscuro: Importante, Duda, Idea y Dato (Línea ya se distingue por su forma) */
+const COLS_CLARIDAD={amarillo:"#ffe94d",rosa:"#ff9ec4",verde:"#3f9d57",azul:"#3a68c8"};
+COLORES.forEach(c=>{c.fondo0=c.fondo;c.fondoN0=c.fondoN});
+const alfaDe=f=>+((/,\s*([\d.]+)\)$/.exec(f)||[])[1]||.45);
+function subColores(s){COLORES.forEach(c=>{c.css=s.cols[c.id]||c.css0;   // 3.24: también en los PDF, que usan «fondo» (antes se quedaban con los de siempre)
+  c.fondo=s.cols[c.id]&&c.fondo0?rgbaHex(c.css,alfaDe(c.fondo0)):c.fondo0;c.fondoN=s.cols[c.id]&&c.fondoN0?rgbaHex(c.css,alfaDe(c.fondoN0)):c.fondoN0});document.documentElement.style.setProperty("--c-linea",COLORES.find(c=>c.id==="linea").css)}
 function rgbaHex(h,a){const n=parseInt(h.slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${Math.max(0,Math.min(1,a)).toFixed(3)})`}
 // color de fondo de un subrayado (oscuro = tema oscuro o «Silencio»)
 function subFondo(id,s,oscuro){
@@ -83,6 +88,7 @@ function hayFuente(k){
   }catch(e){return true}
 }
 const norm=s=>String(s||"").replace(/\s+/g," ").trim();
+const sinBlandos=s=>String(s==null?"":s).replace(/\u00ad/g,"");   // 3.24: sin los guiones blandos que traen algunos libros para partir palabras
 
 class Lector{
   constructor(o){
@@ -157,6 +163,7 @@ class Lector{
           ` · página ${Math.round(window.scrollY)}${d.wy!==Math.round(window.scrollY)?" (antes "+d.wy+")":""} de ${doc.scrollHeight-window.innerHeight}${vv?" · vista "+Math.round(vv.offsetTop)+"/"+Math.round(vv.pageTop)+" "+Math.round(vv.height)+"de"+window.innerHeight:""}`+
           ` · se movió: ${d.otros.join(", ")||"nada"}${this.scO&&!d.otros.length?" (antes: "+this.scO.n+" hace "+seg(this.scO.t)+")":""} · capítulo cargado hace ${seg(this.tCap)} · ${app?"app":"Safari"} · ${ta} · ${document.getElementById("lector").className||"-"}`})},{passive:true});
     this.cols.addEventListener("click",e=>{if(e.detail!==0)return;if(e.target.closest(".lt-sigcap"))this.irACap(this.cap+1,"ini");else if(e.target.closest(".lt-antcap"))this.irACap(this.cap-1,"fin")}); // con el teclado
+    this.cols.addEventListener("keydown",e=>{const t=e.target;if(e.key==="Enter"&&t.matches&&t.matches("table.ancha")&&this.cb.tabla){e.preventDefault();this.cb.tabla(t)}});
     ["selectstart","contextmenu","dragstart","gesturestart"].forEach(n=>v.addEventListener(n,e=>e.preventDefault()));
     // Si el sistema llegara a seleccionar algo, se quita al instante (así no hay manijas ni menú)
     document.addEventListener("selectionchange",()=>{if(!this.activo())return;const s=getSelection();if(s&&!s.isCollapsed)s.removeAllRanges()});
@@ -273,6 +280,7 @@ class Lector{
       const cw=this.view.clientWidth;if(cw&&cw<this.VW)c.width=cw+"px"}   // 3.22: clientWidth, sin la barra de desplazamiento
     else{c.columns="";c.transition="none";c.width=this.VW+"px";c.height=this.H+"px";c.columnWidth=this.W+"px";c.columnGap=this.gap+"px";this.view.scrollTop=0}
     c.setProperty("--vh",Math.floor(this.H*0.92)+"px");c.setProperty("--vw",this.W+"px");
+    this.marcaAnchas();
     this.cols.style.transform="translateX(0)";this.trans=0;
     this.vl=this.view.getBoundingClientRect().left;
     if(this.continuo){this.ponFinCap();this.npag=Math.max(1,Math.ceil((this.cols.scrollHeight-4)/this.H))}
@@ -343,7 +351,7 @@ class Lector{
       if(prev>=0&&this.bk[k]!==prev)t+=" ";
       t+=piece;prev=this.bk[k];
     }
-    return norm(t);
+    return norm(sinBlandos(t));
   }
   // 2.30: el final de un subrayado no se queda con la coma, el punto y coma ni los dos puntos (sí con el punto, «?», «!»…)
   sinPuntFinal(a,b){const t=this.texto();while(b>a+1&&/[,;:]/.test(t[b-1]))b--;return b}
@@ -392,11 +400,17 @@ class Lector{
     if(this.cc[i]!==-2)return this.cc[i];
     const rs=this.rangoTok(i).getClientRects();
     if(!rs.length){this.cc[i]=-1;return -1}
+    // 3.24: en una tabla que se corta, lo que no cabe cuenta en la página de su fila (antes caía en las siguientes y se perdía el sitio)
+    const fila=this.anchas&&this.filaAncha(i);if(fila)return (this.cc[i]=Math.max(0,Math.floor((fila.left-this.cols.getBoundingClientRect().left+1)/this.stride)));
     // 3.22: respecto al propio bloque de columnas, que se mueve con la animación de pasar página. Antes se medía respecto a la
     // pantalla y, medido con la animación en marcha (justo al pasar), la palabra caía una columna más allá: la posición se guardaba
     // una página atrás (se notaba al cerrar y abrir, al entrar en Subrayar, al girar…)
     return (this.cc[i]=Math.max(0,Math.floor((rs[0].left-this.cols.getBoundingClientRect().left+1)/this.stride)));
   }
+  filaAncha(i){const p=this.T.nodos[this.tok.n[i]].parentElement,t=p&&p.closest("table.ancha");if(!t)return null;const f=p.closest("tr")||t,r=f.getClientRects()[0];return r?{left:r.left,right:r.left+t.clientWidth}:null}
+  // 3.24: tablas más anchas que la página: se cortan con un aviso y se ven enteras al tocarlas
+  marcaAnchas(){const ts=[...this.cols.querySelectorAll("table")];ts.forEach(t=>{t.classList.remove("ancha");t.removeAttribute("tabindex")});
+    const l=ts.filter(t=>t.offsetWidth>this.W+4&&!(t.parentElement&&t.parentElement.closest("table")));l.forEach(t=>{t.classList.add("ancha");t.tabIndex=0});this.anchas=l.length}
   colFw(i){for(let k=i;k<Math.min(this.tok.len,i+60);k++){const c=this.col(k);if(c>=0)return c}return 1e9}
   primeroEn(p){
     let lo=0,hi=this.tok.len;
@@ -495,9 +509,11 @@ class Lector{
     const tx=this.texto();
     this.marcas=lista.map(m=>{
       const x=Object.assign({},m);
-      if(this.sacar(m.ini,m.fin)===m.texto){x._i=m.ini;x._f=m.fin}
+      if(this.sacar(m.ini,m.fin)===sinBlandos(m.texto)){x._i=m.ini;x._f=m.fin}
       else{ // el texto ya no está donde se guardó: se busca en el capítulo
-        const pal=m.texto.split(" ").filter(Boolean).map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"));
+        // 3.24: con guiones blandos por medio y, si se guardó con letras rotas (libros en Latin-1 leídos como UTF-8), con hueco en ellas
+        const roto=/\uFFFD/.test(m.texto),esc1=c=>c.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),bl=tx.includes("\u00ad")?"\u00ad*":"";
+        const pal=sinBlandos(m.texto).split(" ").filter(Boolean).map(w=>roto?w.replace(/[^\x20-\x7e]+/g,"\uFFFD").split("\uFFFD").map(esc1).join("[^\\x00-\\x7f][\\s\\S]{0,4}?"):[...w].map(esc1).join(bl));
         let best=null;
         if(pal.length){const re=new RegExp(pal.join("\\s+"),"g");let r;while((r=re.exec(tx))){if(!best||Math.abs(r.index-m.ini)<Math.abs(best.index-m.ini))best=r;if(r.index>m.ini+5e5)break}}
         if(best){x._i=best.index;x._f=best.index+best[0].length}else{x._i=null;x._f=null}
@@ -584,19 +600,20 @@ class Lector{
   marcaEn(off){return this.marcas.find(m=>m._i!=null&&off>=m._i&&off<m._f)||null}
 
   /* ---------- palabra más cercana al dedo ---------- */
+  cajasTok(i){const rs=[...this.rangoTok(i).getClientRects()],f=this.anchas&&this.filaAncha(i);return f?rs.filter(r=>r.left<f.right-2):rs}
   fichas(){
     if(this.continuo){
       const top=this.view.scrollTop,k=this.cap+":s"+Math.round(top);
       if(this.pt&&this.pt.k===k)return this.pt.l;
       const l=[];let i=this.primeraBajo(top-40);
       while(i<this.tok.len){const y=this.y(i);if(y>top+this.H+40)break;
-        if(y>=0){const rs=[...this.rangoTok(i).getClientRects()];if(rs.length)l.push({i,r:rs})}i++}
+        if(y>=0){const rs=this.cajasTok(i);if(rs.length)l.push({i,r:rs})}i++}
       this.pt={k,l};return l;
     }
     if(this.pt&&this.pt.k===this.cap+":"+this.pag)return this.pt.l;
     const l=[];let i=this.primeroEn(this.pag);
     while(i<this.tok.len){const c=this.colFw(i);if(c!==this.pag)break;
-      const rs=[...this.rangoTok(i).getClientRects()];if(rs.length)l.push({i,r:rs});i++}
+      const rs=this.cajasTok(i);if(rs.length)l.push({i,r:rs});i++}
     this.pt={k:this.cap+":"+this.pag,l};return l;
   }
   cercano(x,y){
@@ -806,6 +823,9 @@ class Lector{
         if(this._imT&&ahora-this._imT.t<380&&this._imT.im===im){this._imT=null;if(this.cb.centro)this.cb.centro();this.cb.imagen(im);return}
         this._imT={t:ahora,im};if(this.cb.centro)this.cb.centro();return}
       if((this.continuo||(f>=0.28&&f<=0.72))&&this.cb.imagen(im))return}
+    const tb=el&&el.closest&&el.closest("#lt-cols table.ancha");
+    if(tb&&this.modo==="off"&&this.cb.tabla&&!g.nada){const st=this.stage.getBoundingClientRect(),f=(x-st.left)/st.width,q=this.dentro(x,y);
+      if((this.continuo||(f>=.28&&f<=.72))&&!(q&&this.marcaEn(this.tok.s[q.i]))){this.cb.tabla(tb);return}}
     const h=this.dentro(x,y);
     if(h){const m=this.marcaEn(this.tok.s[h.i]);if(m){if(this.cb.toqueMarca)this.cb.toqueMarca(m);return}}
     if(g.nada)return;   // 3.7: el toque que quita los tiradores no pasa página ni abre las barras

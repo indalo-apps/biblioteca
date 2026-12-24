@@ -173,6 +173,12 @@ function tocaImagen(im){
   abrirZoom(im.currentSrc||im.src,im.alt);return true;
 }
 
+/* 3.24: una tabla más ancha que la página se corta; al tocarla (o con Intro) se ve entera, y se desliza de lado */
+function verTabla(t){
+  const h=abrirHoja("Tabla",`<div class="tabla-v" tabindex="0" role="region" aria-label="Tabla entera: se desliza de lado"></div>`,null,null,{clase:"h-tabla"}),c=t.cloneNode(true);
+  c.classList.remove("ancha");c.removeAttribute("tabindex");c.removeAttribute("id");c.querySelectorAll("[id]").forEach(x=>x.removeAttribute("id"));h.querySelector(".tabla-v").appendChild(c);
+}
+
 /* ---------- tu propia letra ---------- */
 // Cada letra que eliges (.ttf, .otf, .woff, .woff2) se guarda en este dispositivo (IndexedDB «biblioteca-letras») y se añade
 // a FUENTES como «u-<familia>». Desde la 2.22 una letra es una familia con varias caras: se pueden elegir a la vez varios
@@ -181,9 +187,7 @@ function tocaImagen(im){
 // nombre del archivo («Literata-BoldItalic.ttf» → Literata, 700, cursiva), así la misma letra tiene el mismo nombre en
 // todos tus dispositivos. Lo que viaja con la sincronización es la letra elegida, no los archivos.
 const LETRAS=(()=>{
-  let db=null;
-  const abre=()=>db||(db=new Promise((ok,no)=>{if(!window.indexedDB){no(new Error("sin indexedDB"));return}
-    const r=indexedDB.open("biblioteca-letras",1);r.onupgradeneeded=()=>r.result.createObjectStore("l",{keyPath:"id"});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}));
+  const abre=()=>idbAbre("biblioteca-letras",1,d=>d.createObjectStore("l",{keyPath:"id"}));
   const tx=async(modo,f)=>{const d=await abre();return new Promise((ok,no)=>{const t=d.transaction("l",modo),s=t.objectStore("l");const r=f(s);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)})};
   return {todas:()=>tx("readonly",s=>s.getAll()).then(l=>l||[]).catch(()=>[]),
     pon:v=>tx("readwrite",s=>s.put(v)),quita:id=>tx("readwrite",s=>s.delete(id)),listas:null};

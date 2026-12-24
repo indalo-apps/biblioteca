@@ -124,7 +124,7 @@ with sync_playwright() as p:
     ok("no coinciden" in pg.evaluate("()=>document.getElementById('n-est2').textContent"), "las dos tienen que coincidir")
     viejo = pg.evaluate("()=>NUBE.conf.token")
     pg.fill("#n-clave2", "una frase bastante larga"); pg.click("[data-x=n-clave-cambia]"); pg.wait_for_timeout(1200)
-    nuevo = pg.evaluate("()=>nubeToken('una frase bastante larga')")
+    nuevo = pg.evaluate("()=>nubeTokenDe('una frase bastante larga')")
     conf = pg.evaluate("()=>store.get('bib.nube',null)")
     ok(estado["put"] and estado["put"].get("nuevo") == nuevo and conf["token"] == nuevo and conf["token"] != viejo and conf.get("lc") == 1, "cambia la clave en el servidor y en este dispositivo")
     ok(not errs, "sin errores de JavaScript" + ("" if not errs else " → " + "; ".join(errs[:3])))
