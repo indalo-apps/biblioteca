@@ -150,4 +150,23 @@ with sync_playwright() as p:
     for k, i in [("amarillo", 1), ("rosa", 4), ("verde", 7), ("azul", 10), ("linea", 13)]:
         pg.evaluate("k=>{lector.color=k}", k); subraya(pg, c, L[i][0], L[i + 1][-1]); pg.evaluate("()=>{lector.quitaAsas();$('#toast').classList.remove('on')}"); pg.wait_for_timeout(250)
     foto(pg, "oscuro"); ctx.close(); b.close()
+
+    # el motor de Safari (en GitHub está instalado; si no, no se pasa): aquí no hay arrastre de dedo, solo toques y medidas
+    try: b = p.webkit.launch()
+    except Exception: b = None; print("  (WebKit no está instalado: no se pasa)")
+    if b:
+        print("  -- WebKit --")
+        ctx = b.new_context(bypass_csp=True, viewport={"width": 834, "height": 1194}, has_touch=True, color_scheme="dark"); pg = ctx.new_page()
+        pg.on("pageerror", lambda e: ok(False, "WebKit: error de página: " + str(e)))
+        pg.goto(URL); pg.wait_for_timeout(800); pg.evaluate("()=>{store.set('bib.visto-ayuda',1);irVista('todo')}"); pg.wait_for_timeout(300)
+        pg.set_input_files("#f-libro", LIBRO); pg.wait_for_selector(".lib", timeout=30000); pg.wait_for_timeout(500)
+        pg.click(".lib-p"); pg.wait_for_selector("#lector:not([hidden])"); pg.wait_for_timeout(1200)
+        r = []
+        for x in (830, 4): ir(pg, 3, 2); tap(pg, x, 600, 700); r.append(P(pg)[1])
+        ok(r == [3, 1], f"WebKit: tocar en el borde de la pantalla pasa página ({r})")
+        pg.evaluate("()=>{PREF.lector.continuo=true;aplicaPrefLector(true)}"); pg.wait_for_timeout(600)
+        g = pg.evaluate("()=>{const c=lector.cols.getBoundingClientRect(),v=lector.view;v.scrollTop=600;return [c.left,innerWidth-c.right,v.clientWidth,v.scrollTop,v.scrollWidth]}")
+        ok(abs(g[0] - g[1]) < 20 and g[2] >= 810 and g[3] == 600 and g[4] <= g[2] + 1, f"WebKit, continuo: la caja que se desplaza ocupa todo el ancho y el texto sigue centrado ({g})")
+        n = pg.evaluate("()=>{const e=document.createElement('div');e.className='hm hm-azul';$('#lt-cols').append(e);const q=getComputedStyle(e);const r=[q.boxShadow,q.backgroundColor];e.remove();return r}")
+        ok("inset" in n[0], f"WebKit: en oscuro, el subrayado lleva su filo ({n})"); b.close()
 print("FALLAN" if fallos else "TODO BIEN", len(fallos)); sys.exit(1 if fallos else 0)
