@@ -59,6 +59,8 @@ with sync_playwright() as p:
     B.fill("#n-clave", CLAVE); B.click("[data-x=n-conectar]")
     B.wait_for_function("()=>!NUBE.corre&&nubeConectada()", timeout=30000); B.wait_for_timeout(500); B.evaluate("()=>cerrarHoja(true)")
     ok(B.evaluate(NMARCAS) == 30 and B.evaluate(IDS) == A.evaluate(IDS), "B se conecta y recibe los 30 subrayados")
+    # 3.24: la primera vez, cada dispositivo apunta que ya usa la huella nueva de la clave (una subida de «base»)
+    B.evaluate(SINC); A.evaluate(SINC); B.evaluate(SINC)
     n0 = len(putsB)
     B.evaluate("()=>{NUBE.sucio=true}"); B.evaluate(SINC)
     ok(len(putsB) == n0, f"B tiene lo mismo que el servidor: aunque tenga «cambios», no sube ningún paquete ({putsB[n0:] if len(putsB) > n0 else 'ninguno'})")
