@@ -10,8 +10,10 @@
      {k:"h", id, a, x: título del apartado}     {k:"n", id, a, x: nota propia}
    Un fragmento guarda su texto y su sitio en el libro: si un día se borra el subrayado, el cuaderno no lo pierde y sigue
    sabiendo volver al pasaje. Mientras el subrayado exista, manda el suyo (si cambias el texto o el color, se ve aquí).
-   Viajan con la copia y la sincronización (paquete «base»). Al fusionar gana el cambio más reciente de cada cuaderno, más
-   los elementos que el otro añadió después de ese cambio; los borrados van en «bib.cuad-borr» (id → fecha).
+   Viajan con la copia y la sincronización (paquete «base»). Los cuadernos borrados van en «bib.cuad-borr» (id → fecha).
+   3.24.1: la fusión va elemento a elemento (cdUne). Cada elemento lleva «u» (su último cambio; si falta, «a»), el título «tu»,
+   la descripción «du», y el cuaderno apunta lo quitado en «q» (id del elemento → fecha). Así lo añadido o escrito en un
+   dispositivo sin conexión no se pierde cuando otro cambia después el mismo cuaderno.
 
    ENLACES ENTRE LIBROS: el campo «rel» de cada subrayado (2.1) ya enlazaba notas de un mismo libro en los dos sentidos;
    ahora puede enlazar con cualquier subrayado de la biblioteca (relEnlaza), y el enlace lleva al otro libro. */
@@ -39,24 +41,46 @@ function cdRecupera(c){
 }
 const fragDe=m=>({k:"m",id:cdId("i"),a:Date.now(),m:m.id,l:m.libro,cap:+m.cap||0,ini:+m.ini||0,fin:+m.fin||0,x:String(m.texto||"").slice(0,4000),c:m.color||"",p:""});
 /* fusión con lo que llega de una copia o de otro dispositivo */
+const cdU=x=>+x.u||+x.a||0;
+// l: el de aquí · c: el que llega → el cuaderno con lo de los dos (da lo mismo en los dos dispositivos)
+function cdUne(l,c){
+  const ml=l.mod||0,mc=c.mod||0,nuevo=mc>ml?c:ml>mc?l:(canonJ(c)>canonJ(l)?c:l),viejo=nuevo===c?l:c;
+  const q={},lim=Date.now()-400*864e5;
+  for(const o of [l.q,c.q])if(o&&typeof o==="object")for(const [k,t] of Object.entries(o))if(+t>lim&&+t>(q[k]||0))q[k]=+t;
+  const vivo=x=>!(q[x.id]&&q[x.id]>=cdU(x)),pv=new Map((viejo.it||[]).map(x=>[x.id,x])),ya=new Set((nuevo.it||[]).map(x=>x.id));
+  const it=[];for(const x of nuevo.it||[]){const y=pv.get(x.id),z=y&&cdU(y)>cdU(x)?y:x;if(vivo(z))it.push(z)}
+  // lo que solo tiene el más viejo: se queda si no está quitado y es de después de FUS_ERA, detrás del que llevaba delante
+  let ant=null;
+  for(const x of viejo.it||[]){
+    if(ya.has(x.id)){ant=x.id;continue}
+    if(!x||!x.id||!vivo(x)||!((+x.a||0)>FUS_ERA))continue;
+    const k=ant==null?-1:it.findIndex(y=>y.id===ant);
+    if(ant==null)it.unshift(x);else if(k<0)it.push(x);else it.splice(k+1,0,x);
+    ant=x.id}
+  const f={...nuevo,it},fa=Math.min(l.f||Infinity,c.f||Infinity);if(isFinite(fa))f.f=fa;
+  if((+viejo.tu||0)>(+nuevo.tu||0)){f.t=viejo.t;f.tu=viejo.tu}
+  if((+viejo.du||0)>(+nuevo.du||0)){f.d=viejo.d;f.du=viejo.du}
+  if(Object.keys(q).length)f.q=q;else delete f.q;
+  // si lleva algo que el más reciente no tenía, es un cambio más (así lo aceptan también los dispositivos sin actualizar)
+  f.mod=nuevo.mod||0;if(canonJ(f)!==canonJ(nuevo))f.mod=Math.max(ml,mc)+1;
+  return f;
+}
 function cdFusiona(lista,borr){
   if(!Array.isArray(lista)&&!(borr&&typeof borr==="object"))return 0;
-  const loc=new Map(cdTodos().map(c=>[c.id,c])),b=store.get("bib.cuad-borr",{});let n=0;
+  const loc=new Map(cdTodos().map(c=>[c.id,c])),b=store.get("bib.cuad-borr",{});let n=0,subir=false;
   if(borr&&typeof borr==="object")for(const [id,ts] of Object.entries(borr))if(+ts>(b[id]||0))b[id]=+ts;
   for(const c of Array.isArray(lista)?lista:[]){
     if(!c||typeof c.id!=="string"||!Array.isArray(c.it))continue;
     if(b[c.id]&&b[c.id]>=(c.mod||0))continue;
     const l=loc.get(c.id);
     if(!l){loc.set(c.id,c);n++;continue}
-    if((c.mod||0)===(l.mod||0))continue;
-    const nuevo=(c.mod||0)>(l.mod||0)?c:l,viejo=nuevo===c?l:c;
-    // lo del más reciente, más lo que el otro añadió después de ese cambio (así no se pierde lo añadido a la vez en dos sitios)
-    const it=[...nuevo.it];for(const x of viejo.it)if((x.a||0)>(nuevo.mod||0)&&!it.some(y=>y.id===x.id))it.push(x);
-    const f={...nuevo,it,f:Math.min(l.f||Infinity,c.f||Infinity)};
-    if(JSON.stringify(f)!==JSON.stringify(l)){loc.set(c.id,f);n++}
+    const f=cdUne(l,c),kf=canonJ(f);
+    if(kf!==canonJ(c))subir=true;   // aquí queda algo que el otro no tiene
+    if(kf!==canonJ(l)){loc.set(c.id,f);n++}
   }
   for(const id of Object.keys(b))if(loc.has(id)&&b[id]>=(loc.get(id).mod||0)){loc.delete(id);n++}
   store.set("bib.cuad-borr",b);if(n){cdGuarda([...loc.values()],true);try{if(FILTRO.vista==="notas"&&NG.pest==="cua")cdPinta()}catch(e){}}
+  if(subir)marcaPorSubir();
   return n;
 }
 /* ---------- datos para pintar ---------- */
@@ -295,13 +319,14 @@ function relElegir(ctx,id){
   const est=$("#estante"),activo=()=>FILTRO.vista==="notas"&&NG.pest==="cua";
   const actual=()=>CD.abierto?cdDe(CD.abierto):null;
   const quita=(c,iid)=>{const antes=c.it.map(x=>({...x})),x=c.it.find(y=>y.id===iid);
-    cdCambia(c.id,z=>{z.it=z.it.filter(y=>y.id!==iid)});const i=antes.findIndex(y=>y.id===iid),sig=antes[i+1]||antes[i-1];
+    cdCambia(c.id,z=>{z.it=z.it.filter(y=>y.id!==iid);(z.q=z.q||{})[iid]=Date.now()});const i=antes.findIndex(y=>y.id===iid),sig=antes[i+1]||antes[i-1];
     CD.foco=sig?`[data-iid="${CSS.escape(sig.id)}"] [data-cdquita]`:"[data-cdadd=m]";cdPinta();
-    toast(x&&x.k==="m"?"Fragmento quitado del cuaderno":x&&x.k==="h"?"Apartado quitado":"Nota quitada",{label:"Deshacer",fn:()=>{cdCambia(c.id,z=>{z.it=antes});if(activo())cdPinta()}})};
+    toast(x&&x.k==="m"?"Fragmento quitado del cuaderno":x&&x.k==="h"?"Apartado quitado":"Nota quitada",{label:"Deshacer",fn:()=>{cdCambia(c.id,z=>{const t=Date.now();z.it=antes.map(y=>y.id===iid?{...y,u:t}:y);if(z.q)delete z.q[iid]});if(activo())cdPinta()}})};
   est.addEventListener("click",async e=>{
     if(!activo())return;const t=e.target;
     if(t.closest("[data-ngpest]"))return;   // las pestañas las lleva vocab.js
     e.stopImmediatePropagation();
+    cdYa();   // 3.24.1: lo que se estaba escribiendo se guarda antes de repintar
     if(t.closest("[data-cdnuevo]")){const i=est.querySelector("#cd-nt");if(!i||!i.value.trim()){if(i)i.focus();toast("Escribe el tema del cuaderno");return}
       const c=cdNuevo(i.value);CD.abierto=c.id;store.set("bib.cd-ab",c.id);CD.foco="[data-cdadd=m]";await cdPinta();toast(`Cuaderno «${corto(c.t,40)}» creado`);return}
     const ab=t.closest("[data-cdab]");if(ab){CD.abierto=ab.dataset.cdab;store.set("bib.cd-ab",CD.abierto);CD.mm=null;CD.foco="#cd-t";await cdPinta();scrollTo(0,0);return}
@@ -330,15 +355,17 @@ function relElegir(ctx,id){
         if(v)toast(`Cuaderno «${corto(v.t,40)}» borrado`,{label:"Deshacer",fn:()=>{cdRecupera(v);if(activo())cdPinta()}})});return}
   },true);
   // lo que se escribe se guarda solo, sin repintar (para no perder el foco ni el cursor)
-  const tq=new Map();
+  const tq=new Map(),cdYa=()=>{for(const [k,p] of [...tq]){clearTimeout(p.t);tq.delete(k);p.fn()}};
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible")cdYa()});addEventListener("pagehide",cdYa);
   est.addEventListener("input",e=>{
     if(!activo())return;e.stopImmediatePropagation();const t=e.target,c=actual();if(t.tagName==="TEXTAREA")autosize(t);if(!c)return;
     const k=t.id==="cd-t"?"t":t.id==="cd-d"?"d":t.dataset.cdx?"x:"+t.dataset.cdx:t.dataset.cdp?"p:"+t.dataset.cdp:"";if(!k)return;
-    clearTimeout(tq.get(k));tq.set(k,setTimeout(()=>{const v=t.value;
-      cdCambia(c.id,z=>{if(k==="t"){const n=v.replace(/\s+/g," ").trim().slice(0,120);if(!n||n===z.t)return false;z.t=n}else if(k==="d"){if(v===z.d)return false;z.d=v}
-        else{const [w,iid]=[k[0],k.slice(2)],x=z.it.find(y=>y.id===iid);if(!x)return false;if(w==="x"){if(x.x===v)return false;x.x=v}else{if((x.p||"")===v)return false;x.p=v}}});
+    const fn=()=>{const v=t.value,ah=Date.now();
+      cdCambia(c.id,z=>{if(k==="t"){const n=v.replace(/\s+/g," ").trim().slice(0,120);if(!n||n===z.t)return false;z.t=n;z.tu=ah}else if(k==="d"){if(v===z.d)return false;z.d=v;z.du=ah}
+        else{const [w,iid]=[k[0],k.slice(2)],x=z.it.find(y=>y.id===iid);if(!x)return false;if(w==="x"){if(x.x===v)return false;x.x=v}else{if((x.p||"")===v)return false;x.p=v}x.u=ah}});
       if(k==="t"){const m=est.querySelector(".migas .mig-a");if(m)m.textContent=corto(v.trim()||c.t,60)}
-      const cu=est.querySelector("#cd-cuenta");if(cu){const z=cdDe(c.id);if(z)cu.textContent=cdCuenta(z)}},450));
+      const cu=est.querySelector("#cd-cuenta");if(cu){const z=cdDe(c.id);if(z)cu.textContent=cdCuenta(z)}};
+    if(tq.has(k))clearTimeout(tq.get(k).t);tq.set(k,{fn,t:setTimeout(()=>{tq.delete(k);fn()},450)});
   },true);
   est.addEventListener("change",e=>{if(activo())e.stopImmediatePropagation()},true);
   est.addEventListener("keydown",e=>{if(!activo())return;e.stopImmediatePropagation();
