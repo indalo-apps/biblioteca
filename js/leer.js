@@ -276,16 +276,20 @@ function cerrarLector(){
 /* ---- subrayar ---- */
 function fusionar(lista,libro,cap,ini,fin,color,sacar,rec){
   rec=rec||((a,b)=>[a,b]);
-  const out=[];let nIni=ini,nFin=fin,idKeep=null;const notas=[],etq=[],rels=[],cq=[];let fij=false;
+  const out=[];let nIni=ini,nFin=fin,idKeep=null,base=null,nJ=0,fMin=0;const notas=[],etq=[],rels=[],cq=[];let fij=false;
   for(const m of lista){
     if(m.fin<=ini||m.ini>=fin){out.push(m);continue}
     // 3.24: si lo nuevo cubre entero uno de otro color, es ese mismo subrayado con otro color: se queda con su nota, etiquetas, esencial y consultas
-    if(color&&(m.color===color||(m.ini>=ini&&m.fin<=fin))){nIni=Math.min(nIni,m.ini);nFin=Math.max(nFin,m.fin);if(m.nota)notas.push(m.nota);etq.push(...(m.etiq||[]));cq.push(...(Array.isArray(m.cons)?m.cons:[]));rels.push(...(m.rel||[]));fij=fij||!!m.fija;idKeep=idKeep||m.id;continue}
+    if(color&&(m.color===color||(m.ini>=ini&&m.fin<=fin))){nIni=Math.min(nIni,m.ini);nFin=Math.max(nFin,m.fin);if(m.nota)notas.push(m.nota);etq.push(...(m.etiq||[]));cq.push(...(Array.isArray(m.cons)?m.cons:[]));rels.push(...(m.rel||[]));fij=fij||!!m.fija;idKeep=idKeep||m.id;
+      base=base||m;nJ++;if(+m.fecha>0&&(!fMin||+m.fecha<fMin))fMin=+m.fecha;continue}
     const izq=m.ini<ini,der=m.fin>fin;
     if(izq){const [a,b]=rec(m.ini,ini);out.push({...m,ini:a,fin:b,texto:sacar(a,b),textoRes:""})}
     if(der){const [a,b]=rec(fin,m.fin);out.push({...m,id:izq?nuevoId():m.id,ini:a,fin:b,nota:izq?"":m.nota,texto:sacar(a,b),textoRes:""})}
   }
-  if(color)out.push({id:idKeep||nuevoId(),libro,cap,ini:nIni,fin:nFin,texto:sacar(nIni,nFin),color,nota:notas.join("\n"),fecha:Date.now(),incluir:true,...(etq.length?{etiq:etqUnicas(etq)}:{}),...(rels.length?{rel:[...new Set(rels)]}:{}),...(cq.length?{cons:consUnir(cq)}:{}),...(fij?{fija:true}:{})});
+  if(color)out.push({id:idKeep||nuevoId(),libro,cap,ini:nIni,fin:nFin,texto:sacar(nIni,nFin),color,nota:notas.join("\n"),
+    // 3.24.1: es el mismo subrayado, más largo o de otro color: sigue con su fecha, su orden y su sitio (o no) en el resumen;
+    // la cita retocada, solo si el texto es el mismo
+    fecha:fMin||Date.now(),incluir:!(base&&base.incluir===false),...(base&&base.ord!=null?{ord:base.ord}:{}),...(base&&nJ===1&&base.textoRes&&base.ini===nIni&&base.fin===nFin?{textoRes:base.textoRes}:{}),...(etq.length?{etiq:etqUnicas(etq)}:{}),...(rels.length?{rel:[...new Set(rels)]}:{}),...(cq.length?{cons:consUnir(cq)}:{}),...(fij?{fija:true}:{})});
   return out.filter(m=>m.texto&&/[\p{L}\p{N}]/u.test(m.texto)).sort((a,b)=>a.ini-b.ini);
 }
 // lo que un subrayado alargado se lleva de los que cubre

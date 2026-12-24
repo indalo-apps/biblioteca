@@ -187,6 +187,7 @@ async function compartirTexto(t){
 }
 async function clicNotas(e,c,h){
   const t=e.target;
+  ntNotaYa();await ntNotaP;
   const f=t.closest("[data-ntc]");if(f){NT.color=f.dataset.ntc;NT.conNota=false;NT.etiq="";pintaNotas(c);return true}
   if(t.closest("[data-ntn]")){NT.conNota=!NT.conNota;NT.color="";NT.etiq="";pintaNotas(c);return true}
   const et=t.closest("[data-ntt]");if(et){NT.etiq=NT.etiq===et.dataset.ntt?"":et.dataset.ntt;NT.color="";NT.conNota=false;pintaNotas(c);return true}
@@ -215,16 +216,25 @@ async function clicNotas(e,c,h){
   if(t.closest("[data-ntall]")){const l=notasVisibles();if(l.every(m=>NT.sel.has(m.id)))NT.sel.clear();else l.forEach(m=>NT.sel.add(m.id));pintaNotas(c);return true}
   if(t.closest("[data-ntbcop]")){const l=notasVisibles().filter(m=>NT.sel.has(m.id)).sort((a,b)=>a.cap-b.cap||a.ini-b.ini);toast(await copiarTexto(l.map(citaDe).join("\n\n"))?`${l.length} cita${l.length===1?"":"s"} copiada${l.length===1?"":"s"}`:"No se ha podido copiar");return true}
   const bc=t.closest("[data-ntbcol]");if(bc){const k=bc.dataset.ntbcol,n=NT.sel.size;const p=await cambiaMarcas([...NT.sel],m=>({...m,color:k}));pintaNotas(c);toast(`${n} subrayado${n===1?"":"s"} en «${colorInfo(k).nombre}»`,deshacerPanel(p));return true}
-  if(t.closest("[data-ntbdel]")){const n=NT.sel.size;const p=await cambiaMarcas([...NT.sel],()=>null);NT.sel=new Set();pintaNotas(c);toast(`${n} subrayado${n===1?"":"s"} borrado${n===1?"":"s"}`,deshacerPanel(p));return true}
+  if(t.closest("[data-ntbdel]")){const n=NT.sel.size,bd=t.closest("[data-ntbdel]");
+    if(n>=BORRAR_PREGUNTA&&!bd.dataset.seguro){bd.dataset.seguro="1";const tx=bd.textContent;bd.textContent=`¿Borrar los ${n}? Toca otra vez`;anuncia(`¿Borrar los ${n} subrayados? Toca otra vez para borrarlos. Quedan en la Papelera.`);
+      setTimeout(()=>{if(bd.isConnected&&bd.dataset.seguro){delete bd.dataset.seguro;bd.textContent=tx}},5000);return true}
+    const p=await cambiaMarcas([...NT.sel],()=>null);NT.sel=new Set();pintaNotas(c);toast(`${n} subrayado${n===1?"":"s"} borrado${n===1?"":"s"}`,deshacerPanel(p));return true}
   return false;
 }
 let ntT=null;
+// 3.24.1: la nota que se está escribiendo se guarda antes de cualquier otro cambio (como en Notas)
+let ntNotaPend=null,ntNotaP=Promise.resolve();
+function ntNotaYa(){const p=ntNotaPend;if(!p)return ntNotaP;ntNotaPend=null;clearTimeout(p.t);
+  return ntNotaP=ntNotaP.then(()=>cambiaMarcas([p.id],m=>({...m,nota:p.v.trim()}))).catch(()=>{})}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible")ntNotaYa()});addEventListener("pagehide",()=>{ntNotaYa()});
 function inputNotas(e,c){
   const t=e.target;
   if(t.id==="nt-q"){NT.q=t.value;clearTimeout(ntT);ntT=setTimeout(()=>pintaNotas(c),200);return}
-  if(t.dataset&&t.dataset.ntnota){autosize(t);const id=t.dataset.ntnota,v=t.value;clearTimeout(t._g);t._g=setTimeout(()=>cambiaMarcas([id],m=>({...m,nota:v.trim()})),450)}
+  if(t.dataset&&t.dataset.ntnota){autosize(t);const id=t.dataset.ntnota,v=t.value;if(ntNotaPend&&ntNotaPend.id!==id)ntNotaYa();if(ntNotaPend)clearTimeout(ntNotaPend.t);ntNotaPend={id,v,t:setTimeout(ntNotaYa,450)}}
 }
 async function changeNotas(e,c){
+  ntNotaYa();await ntNotaP;
   if(await cambioExtra(e,ctxPanel(c)))return;
   const k=e.target.dataset&&e.target.dataset.ntk;if(!k||!NT.sel)return;
   if(e.target.checked)NT.sel.add(k);else NT.sel.delete(k);pintaNotas(c);

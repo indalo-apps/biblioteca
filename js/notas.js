@@ -30,6 +30,15 @@ function editorExtra(m,o){
     ${sug.length?`<div class="et-l" role="group" aria-label="Etiquetas que ya usas">${sug.map(t=>`<button class="et sug" data-ntetsug="${esc(t)}">+ #${esc(t)}</button>`).join("")}</div>`:""}
     ${rel}</div>`;
 }
+/* 3.24.1: borrar muchos subrayados de golpe pregunta antes (en Notas y en el panel del libro). Devuelve si se sigue. */
+const BORRAR_PREGUNTA=20;
+function confirmaBorrar(n){
+  if(n<BORRAR_PREGUNTA)return Promise.resolve(true);
+  return new Promise(ok=>{let si=false;
+    const h=abrirHoja(`¿Borrar ${n.toLocaleString("es-ES")} subrayados?`,`<p>Se borrarán con sus notas y etiquetas. Quedan ${typeof PAPEL!=="undefined"&&PAPEL.DIAS?PAPEL.DIAS:30} días en la Papelera, por si quieres recuperarlos.</p>`,
+      `<button class="btn block peligro" data-si>Borrar ${n.toLocaleString("es-ES")} subrayados</button><button class="btn block" data-cerrar="1" style="margin-top:8px">Cancelar</button>`,()=>ok(si));
+    h.addEventListener("click",e=>{if(e.target.closest("[data-si]")){si=true;cerrarHoja(true)}})});
+}
 const nombreCita=(t,ext)=>("Cita - "+String(t||"libro")).replace(/[\\/:*?"<>|]+/g," ").replace(/\s+/g," ").trim().slice(0,60)+"."+ext;
 /* ctx: {marca(id), cambia(ids,fn)→partes, deshacer(partes)→acción del aviso, repinta(), ir(marca), meta(marca)→libro} */
 async function clicExtra(e,ctx){
@@ -284,7 +293,7 @@ function ngPinta(cont){
     ${l.length&&!sel?`<div class="fila ng-acts"><button class="btn primario" data-ngrep>${icono("repaso")}Repasar${l.length<todas.length?` estos <small>${l.length}</small>`:""}</button><button class="btn" data-ngsel>Elegir</button></div>`:""}</div>
     ${l.length?`<ul class="lista-m nt-l">${grupos}</ul>${l.length>vis.length?`<button class="btn block" data-ngmas style="margin-top:.6rem">Mostrar más (${l.length-vis.length} sin ver)</button>`:""}`:`<p class="hint">No hay ningún subrayado${NG.q?` con «${esc(NG.q)}»`:""} con este filtro.</p>`}
     ${sel?`<div class="nt-barra ng-barra" role="toolbar" aria-label="Con los elegidos"><span class="nt-n-sel" role="status">${sel.size} elegido${sel.size===1?"":"s"}</span>
-      <button class="btn" data-ngball>${l.length&&l.every(m=>sel.has(m.id))?"Ninguno":`Todos los que se ven <small>${l.length}</small>`}</button>
+      <button class="btn" data-ngball>${l.length&&l.every(m=>sel.has(m.id))?"Ninguno":`Todos <small>${l.length}</small>`}</button>
       <button class="btn" data-ngbetq ${sel.size?"":"disabled"}>#&nbsp;Etiquetar</button>
       <button class="btn" data-ngbfij ${sel.size?"":"disabled"}>${icono("esencial")}Esencial</button>
       <button class="btn" data-ngbcua ${sel.size?"":"disabled"}>${icono("cuaderno")}A un cuaderno</button>
@@ -320,6 +329,12 @@ async function ngCambia(ids,fn){
   dels.forEach(id=>{const o=olds.find(x=>x.id===id);if(o)NMARC.set(o.libro,Math.max(0,(NMARC.get(o.libro)||1)-1))});
   return olds;
 }
+/* 3.24.1: la nota que se está escribiendo se guarda antes de cualquier otro cambio (un color, Esencial, una etiqueta…): si no,
+   la lista se repintaba con la nota de antes y, al seguir escribiendo, se perdía el final. */
+let ngNotaPend=null,ngNotaP=Promise.resolve();
+function ngNotaYa(){const p=ngNotaPend;if(!p)return ngNotaP;ngNotaPend=null;clearTimeout(p.t);
+  return ngNotaP=ngNotaP.then(()=>ngCambia([p.id],m=>({...m,nota:p.v.trim()}))).catch(()=>{})}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible")ngNotaYa()});addEventListener("pagehide",()=>{ngNotaYa()});
 const ngDeshacer=olds=>({label:"Deshacer",fn:async()=>{await DB.cambiarMarcas(olds,[]);await renderBiblio()}});
 const ctxGlobal={marca:ngMarca,cambia:ngCambia,deshacer:ngDeshacer,repinta:()=>ngPinta(),meta:m=>ngLibro(m.libro),ir:async m=>ngIr(m)};
 function ngIr(m){SALTO={libro:m.libro,cap:m.cap,ini:m.ini,fin:m.fin};location.hash="#leer/"+m.libro}
@@ -350,6 +365,7 @@ function elegirDeLista(o){
   const alterna=(lista,v)=>{const i=lista.findIndex(x=>plano(x)===plano(v));if(i<0)lista.push(v);else lista.splice(i,1)};
   est.addEventListener("click",async e=>{
     if(!activo())return;const t=e.target;
+    ngNotaYa();await ngNotaP;
     const c=t.closest("[data-ngc]");if(c){const k=c.dataset.ngc;if(!k){ngPonFiltro({});NG.q=""}else{alterna(NG.tipos,k);NG.max=150}ngPinta();return}
     if(t.closest("[data-ngn]")){NG.conNota=!NG.conNota;NG.max=150;ngPinta();return}
     if(t.closest("[data-ngf]")){NG.fijadas=!NG.fijadas;NG.max=150;ngPinta();return}
@@ -383,7 +399,7 @@ function elegirDeLista(o){
       if(t.closest("[data-ngbcua]")&&ms.length){if(typeof cdAnadirVarias==="function")cdAnadirVarias(ms);return}
       if(t.closest("[data-ngbrep]")&&ms.length){if(typeof repasar==="function")repasar(repOrdena(ms),{titulo:"Repasar los elegidos"});return}
       if(t.closest("[data-ngbexp]")&&ms.length){if(typeof exportarMarcas==="function")exportarMarcas(ms,`${ms.length} elegidos`);return}
-      if(t.closest("[data-ngbdel]")&&ms.length){const p=await ngCambia(ms.map(m=>m.id),()=>null);NG.sel.clear();ngPinta();toast(`${ms.length} subrayado${ms.length===1?"":"s"} borrado${ms.length===1?"":"s"}`,ngDeshacer(p));return}
+      if(t.closest("[data-ngbdel]")&&ms.length){if(!(await confirmaBorrar(ms.length)))return;const p=await ngCambia(ms.map(m=>m.id),()=>null);NG.sel.clear();ngPinta();toast(`${ms.length} subrayado${ms.length===1?"":"s"} borrado${ms.length===1?"":"s"}`,ngDeshacer(p));return}
     }
     const mm=t.closest("[data-ngm]");if(mm){NG.abierto=NG.abierto===mm.dataset.ngm?null:mm.dataset.ngm;ngPinta();const ta=est.querySelector("#ng-nota");if(ta){autosize(ta);ta.closest(".nt").scrollIntoView({block:"nearest"})}return}
     const pa=t.closest("[data-ngpar]");if(pa){const caja=est.querySelector("#ngp-"+CSS.escape(pa.dataset.ngpar)),m=ngMarca(pa.dataset.ngpar);if(!caja||!m)return;
@@ -400,10 +416,11 @@ function elegirDeLista(o){
   est.addEventListener("input",e=>{
     if(!activo())return;const t=e.target;
     if(t.id==="ng-q"){NG.q=t.value;NG.max=150;clearTimeout(tq);tq=setTimeout(()=>ngPinta(),200);return}
-    if(t.dataset&&t.dataset.ngnota){autosize(t);const id=t.dataset.ngnota,v=t.value;clearTimeout(t._g);t._g=setTimeout(()=>ngCambia([id],m=>({...m,nota:v.trim()})),450)}
+    if(t.dataset&&t.dataset.ngnota){autosize(t);const id=t.dataset.ngnota,v=t.value;if(ngNotaPend&&ngNotaPend.id!==id)ngNotaYa();if(ngNotaPend)clearTimeout(ngNotaPend.t);ngNotaPend={id,v,t:setTimeout(ngNotaYa,450)}}
   });
   est.addEventListener("change",async e=>{
     if(!activo())return;
+    ngNotaYa();await ngNotaP;
     if(e.target.id==="ng-anio"){NG.anio=+e.target.value||0;NG.max=150;ngPinta();return}
     await cambioExtra(e,ctxGlobal);
   });

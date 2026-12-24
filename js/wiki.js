@@ -6,7 +6,8 @@
       refs: [{libro, mid, t: cuándo}]  (los subrayados desde los que se consultó; un subrayado tiene como mucho un artículo)}
    Los borrados van en «bib.wiki-borr» (id → fecha). Viaja con la copia y la sincronización (paquete «wiki»): de cada
    artículo se queda el cambio más reciente y sus subrayados se suman; quitar un subrayado de un artículo es un cambio más
-   (la lista de «refs» del cambio más reciente manda, más los que se añadan después en otro dispositivo, que llevan fecha).
+   (3.24.1: los «refs» se fusionan uno a uno; los quitados se apuntan en «rq» (id del subrayado → fecha), para que lo consultado
+   en un dispositivo sin conexión no se pierda cuando otro cambia después el mismo artículo).
    Con esto: Notas › Wikipedia (todas las consultas por libro), el subrayado recuerda su artículo (también sin conexión),
    varios resultados para elegir el bueno y el Glosario de cada libro (panel del lector, resumen y «_subrayados»). */
 "use strict";
@@ -23,7 +24,7 @@ const wkId=(l,t)=>"w:"+l+":"+plano(t).replace(/\s+/g," ").trim().slice(0,120);
 /* guarda (o vuelve a guardar) el artículo elegido para un subrayado; el subrayado deja cualquier otro artículo que tuviera */
 function wkGuardaArticulo(a,ref,q){
   const ahora=Date.now(),id=wkId(a.l,a.t);let l=wkTodas();
-  if(ref&&ref.mid)l=wkSuelta(l.map(w=>w.id!==id&&(w.refs||[]).some(r=>r.mid===ref.mid)?{...w,refs:w.refs.filter(r=>r.mid!==ref.mid),mod:ahora}:w));
+  if(ref&&ref.mid)l=wkSuelta(l.map(w=>w.id!==id&&(w.refs||[]).some(r=>r.mid===ref.mid)?{...w,refs:w.refs.filter(r=>r.mid!==ref.mid),rq:{...(w.rq||{}),[ref.mid]:ahora},mod:ahora}:w));
   let w=l.find(x=>x.id===id);
   if(!w){w={id,l:a.l,t:a.t,x:a.x,u:a.u,img:a.img||"",q:q||"",fecha:ahora,mod:ahora,refs:[]};l.push(w)}
   else{w.x=a.x||w.x;w.u=a.u||w.u;w.img=a.img||w.img||"";w.mod=ahora}
@@ -31,29 +32,42 @@ function wkGuardaArticulo(a,ref,q){
   const b=store.get("bib.wiki-borr",{});if(b[id]){delete b[id];store.set("bib.wiki-borr",b)}
   wkGuarda(l);return w;
 }
-function wkQuitaDeMarca(mid){const ahora=Date.now();wkGuarda(wkSuelta(wkTodas().map(w=>(w.refs||[]).some(r=>r.mid===mid)?{...w,refs:w.refs.filter(r=>r.mid!==mid),mod:ahora}:w)))}
+function wkQuitaDeMarca(mid){const ahora=Date.now();wkGuarda(wkSuelta(wkTodas().map(w=>(w.refs||[]).some(r=>r.mid===mid)?{...w,refs:w.refs.filter(r=>r.mid!==mid),rq:{...(w.rq||{}),[mid]:ahora},mod:ahora}:w)))}
 // un artículo que se queda sin ningún subrayado (se quitó, o era el equivocado y se eligió otro) se borra, con su fecha de borrado
 function wkSuelta(l){const b=store.get("bib.wiki-borr",{}),ahora=Date.now();let cambia=false;
   const r=l.filter(w=>{if((w.refs||[]).length)return true;b[w.id]=ahora;cambia=true;return false});if(cambia)store.set("bib.wiki-borr",b);return r}
 function wkBorra(id){const l=wkTodas(),w=l.find(x=>x.id===id);if(!w)return null;const b=store.get("bib.wiki-borr",{});b[id]=Date.now();store.set("bib.wiki-borr",b);wkGuarda(l.filter(x=>x.id!==id));return w}
 /* fusión con lo que llega de una copia o de otro dispositivo */
+// l: el de aquí · w: el que llega → el artículo con los subrayados de los dos
+function wkUne(l,w){
+  const ml=l.mod||0,mw=w.mod||0,nuevo=mw>ml?w:ml>mw?l:(canonJ(w)>canonJ(l)?w:l),viejo=nuevo===w?l:w;
+  const rq={},lim=Date.now()-400*864e5;
+  for(const o of [l.rq,w.rq])if(o&&typeof o==="object")for(const [k,t] of Object.entries(o))if(+t>lim&&+t>(rq[k]||0))rq[k]=+t;
+  const vivo=r=>r&&r.mid&&!(rq[r.mid]&&rq[r.mid]>=(+r.t||0)),pv=new Map((viejo.refs||[]).map(r=>[r.mid,r]));
+  const refs=[];for(const r of nuevo.refs||[]){const y=pv.get(r.mid),z=y&&(+y.t||0)>(+r.t||0)?y:r;if(vivo(z))refs.push(z)}
+  for(const r of viejo.refs||[])if(vivo(r)&&(+r.t||0)>FUS_ERA&&!refs.some(x=>x.mid===r.mid))refs.push(r);
+  const f={...nuevo,refs},fa=Math.min(l.fecha||Infinity,w.fecha||Infinity);if(isFinite(fa))f.fecha=fa;
+  if(Object.keys(rq).length)f.rq=rq;else delete f.rq;
+  f.mod=nuevo.mod||0;if(canonJ(f)!==canonJ(nuevo))f.mod=Math.max(ml,mw)+1;
+  return f;
+}
 function wkFusiona(lista,borr){
   if(!Array.isArray(lista)&&!(borr&&typeof borr==="object"))return 0;
-  const loc=new Map(wkTodas().map(w=>[w.id,w])),b=store.get("bib.wiki-borr",{});let n=0;
+  const loc=new Map(wkTodas().map(w=>[w.id,w])),b=store.get("bib.wiki-borr",{});let n=0,subir=false;
   if(borr&&typeof borr==="object")for(const [id,ts] of Object.entries(borr))if(+ts>(b[id]||0))b[id]=+ts;
   for(const w of Array.isArray(lista)?lista:[]){
     if(!w||typeof w.id!=="string"||typeof w.t!=="string")continue;
     if(b[w.id]&&b[w.id]>=(w.mod||0))continue;
     const l=loc.get(w.id);
     if(!l){loc.set(w.id,{...w,refs:Array.isArray(w.refs)?w.refs:[]});n++;continue}
-    const nuevo=(w.mod||0)>(l.mod||0)?w:l,viejo=nuevo===w?l:w;
-    // los subrayados del más reciente, más los del otro añadidos después de ese cambio
-    const refs=[...(nuevo.refs||[])];for(const r of viejo.refs||[])if((r.t||0)>(nuevo.mod||0)&&!refs.some(x=>x.mid===r.mid))refs.push(r);
-    const f={...nuevo,refs,fecha:Math.min(l.fecha||Infinity,w.fecha||Infinity)};
-    if(JSON.stringify(f)!==JSON.stringify(l)){loc.set(w.id,f);n++}
+    const f=wkUne(l,{...w,refs:Array.isArray(w.refs)?w.refs:[]}),kf=canonJ(f);
+    if(kf!==canonJ({...w,refs:Array.isArray(w.refs)?w.refs:[]}))subir=true;
+    if(kf!==canonJ(l)){loc.set(w.id,f);n++}
   }
   for(const id of Object.keys(b))if(loc.has(id)&&b[id]>=(loc.get(id).mod||0)){loc.delete(id);n++}
-  store.set("bib.wiki-borr",b);if(n)wkGuarda([...loc.values()],true);return n;
+  store.set("bib.wiki-borr",b);if(n)wkGuarda([...loc.values()],true);
+  if(subir)marcaPorSubir();
+  return n;
 }
 
 /* ---------- consultar ---------- */
