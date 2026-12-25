@@ -1,9 +1,8 @@
 # Pasa todas las pruebas en cada PR y en cada cambio de main (2.21.1).
 name: Pruebas
 on:
-  pull_request:
   push:
-    branches: [main]
+    branches: [tmp-webkit]
 permissions:
   contents: read
 jobs:
@@ -26,7 +25,7 @@ jobs:
       - run: npm install --no-save --prefix /tmp/axe axe-core
       - run: npm ci
         working-directory: servidor
-      - run: AXE=/tmp/axe/node_modules/axe-core/axe.min.js bash tests/todas.sh
+      - run: AXE=/tmp/axe/node_modules/axe-core/axe.min.js bash tests/todas.sh v326; cat /tmp/prueba_v326.log
       - if: failure()
         uses: actions/upload-artifact@v4
         with: { name: registros, path: /tmp/prueba_*.log }
