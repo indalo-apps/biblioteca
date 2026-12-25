@@ -152,14 +152,18 @@ with sync_playwright() as p:
     foto(pg, "oscuro"); ctx.close(); b.close()
 
     # el motor de Safari (en GitHub está instalado; si no, no se pasa): aquí no hay arrastre de dedo, solo toques y medidas
-    try: b = p.webkit.launch()
+    # con perfil en disco: en el modo privado, WebKit no deja guardar archivos en IndexedDB y no se puede añadir un libro
+    try: b = p.webkit.launch_persistent_context(tempfile.mkdtemp(), bypass_csp=True, viewport={"width": 834, "height": 1194}, has_touch=True, color_scheme="dark")
     except Exception: b = None; print("  (WebKit no está instalado: no se pasa)")
     if b:
         print("  -- WebKit --")
-        ctx = b.new_context(bypass_csp=True, viewport={"width": 834, "height": 1194}, has_touch=True, color_scheme="dark"); pg = ctx.new_page()
+        pg = b.new_page()
         pg.on("pageerror", lambda e: ok(False, "WebKit: error de página: " + str(e)))
         pg.goto(URL); pg.wait_for_timeout(800); pg.evaluate("()=>{store.set('bib.visto-ayuda',1);irVista('todo')}"); pg.wait_for_timeout(300)
-        pg.set_input_files("#f-libro", LIBRO); pg.wait_for_selector(".lib", timeout=30000); pg.wait_for_timeout(500)
+        pg.set_input_files("#f-libro", LIBRO); 
+        try: pg.wait_for_selector(".lib", timeout=30000)
+        except Exception: print("    aviso:", pg.inner_text("#toast"), "|", pg.evaluate("()=>DB.todos('libros').then(l=>l.length+' libros').catch(e=>String(e))")); raise
+        pg.wait_for_timeout(500)
         pg.click(".lib-p"); pg.wait_for_selector("#lector:not([hidden])"); pg.wait_for_timeout(1200)
         r = []
         for x in (830, 4): ir(pg, 3, 2); tap(pg, x, 600, 700); r.append(P(pg)[1])
