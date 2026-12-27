@@ -4,6 +4,7 @@ Historial técnico de cada versión: qué se cambió, en qué archivo y con qué
 
 Desde la 3.12 el código de la app está en `js/`, los iconos en `iconos/` y las pruebas en carpetas por tema dentro de `tests/`; las entradas anteriores citan los archivos por su nombre, sin la carpeta.
 
+- **Arrastrar libros a una colección (3.29, `js/estante.js`; prueba `tests/biblioteca/v329.py`):** `LIB_ARR` son los libros que se llevan (los elegidos si el arrastrado es uno de ellos). El `draggable` se pone en `pointerdown` y se quita a la imagen: si no, Chrome arrastra la portada como archivo y sale «Suelta aquí tus libros». Destinos en `libDestino`: `.lat-i[data-nav=col]` y las `.sub-b` de una colección. `colMete(ids,c)` añade con `DB.parche` y «Deshacer» quita solo de los que entraron.
 - **Ajustes en tarjetas (3.28, `js/ajustes.js`, `css/ajustes.css`; prueba `tests/general/v328.py`):**
   - Cada bloque es una `.aj-lista`; la hoja lleva la clase `h-aj`. «Limpiar la biblioteca» y el resumen de añadir usan `.aj-d` sin tarjeta y no cambian.
   - `AJ_ESTADOS[título]()` da `[texto, ¿pendiente?]` y sustituye a `ajustesEstados()`. Lo pendiente lleva `.aj-pend`: punto y letra gruesa, no solo color. `ajRefresca(título)` lo pone al día con la hoja abierta (lo llaman `nubeChips()` y los botones de Apariencia).
