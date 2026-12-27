@@ -278,7 +278,7 @@ function abrirTexto(ancla){
     </div></details>
     <details class="aa-sec" data-sec="sub" ${AA_ABRE.sub?"open":""}><summary>Subrayado<small>forma, colores…</small></summary><div class="aa-sec-c">${seccionSub()}</div></details>
     <details class="aa-sec" data-sec="cons" ${AA_ABRE.cons?"open":""}><summary>Consultas al subrayar<small>${esc(consAaResumen())}</small></summary><div class="aa-sec-c" id="aa-cons">${consAaHTML()}</div></details>`,
-    null,null,{ancla,clase:"aa"});
+    (typeof teclasAaHTML==="function"&&teclasAaHTML())||null,null,{ancla,clase:"aa"});
   h.querySelectorAll("details.aa-sec").forEach(d=>d.addEventListener("toggle",()=>{AA_ABRE[d.dataset.sec]=d.open;store.set("bib.aa-abre",AA_ABRE)}));
   const marca=(sel,val,attr="aria-pressed")=>h.querySelectorAll(sel).forEach(b=>b.setAttribute(attr,String(b.dataset[Object.keys(b.dataset)[0]])===String(val)));
   h.addEventListener("click",e=>{

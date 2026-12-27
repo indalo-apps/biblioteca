@@ -52,7 +52,7 @@ with tempfile.TemporaryDirectory() as d:
         pg.on("pageerror", lambda e: ok(False, "error de página: " + str(e)))
         pg.goto(URL); pg.wait_for_timeout(700)
         ok(pg.evaluate("()=>verCmp(VERSION,'2.21')>=0"), "versión 2.21 o posterior")
-        pg.set_input_files("#f-libro", [r_es, r_en]); pg.wait_for_function("()=>DB.todos('libros').then(l=>l.length===2)", timeout=30000); pg.wait_for_timeout(500)
+        pg.set_input_files("#f-libro", [r_es, r_en]); pg.wait_for_function("()=>DB.todos('libros').then(l=>l.length===2)", timeout=30000); pg.wait_for_timeout(500); pg.evaluate("()=>cerrarHoja(true)")   # 3.27: el resumen de varios libros
         ids = pg.evaluate("()=>Object.fromEntries(LIBROS.map(m=>[m.titulo,m.id]))")
 
         print("  -- al leer: pantalla encendida, más oscuro, hora --")

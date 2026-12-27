@@ -173,7 +173,7 @@ async function vocExportar(fmt){
   if(!l.length)return;
   const tit="Vocabulario · "+vocNombre(k),hoy=new Date().toLocaleDateString("es-ES",{day:"numeric",month:"long",year:"numeric"});
   const ubic=v=>{const p=vocPag(v);return (v.titulo||"")+(p?", pág. "+p:"")};
-  const nom=ext=>"Vocabulario "+vocNombre(k)+" "+new Date().toISOString().slice(0,10)+"."+ext;
+  const nom=ext=>"Vocabulario "+vocNombre(k)+" "+hoyK()+"."+ext;
   if(fmt==="md"){
     const t=`# ${tit}\n\n${hoy} · ${l.length} palabras\n\n`+l.map(v=>`## ${v.w}\n\n> ${v.frase}\n>\n> — ${ubic(v)}\n\n`+(k==="en"?(v.tra?`**Traducción:** ${v.tra}\n\n`:"")+(v.auto?`**Definición:** ${v.auto.replace(/\n/g,"; ")}\n\n`:""):(v.def?`**Definición:** ${v.def}\n\n`:""))).join("");
     return entregar(new Blob([t],{type:"text/markdown"}),nom("md"));

@@ -260,3 +260,16 @@ html[data-fs=xg] .mv-seg button{font-size:.78rem}
 .bt-mas{margin-top:.6rem}
 @media (prefers-reduced-motion:reduce){.bt-d>summary::before{transition:none}}
 .ln-resumen .ic,#ln-resumen .nube-est .ic{margin-right:.35em;vertical-align:-3px}
+
+/* 3.27: añadir muchos libros de una vez (anadir.js) */
+.an-n{min-height:1.4em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.an-l{list-style:none;margin:.2rem 0;padding:0}
+.an-l li{padding:.45rem 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.an-l li:last-child{border-bottom:0}
+.an-l b{font-weight:600}
+.an-l small{display:block;color:var(--mut);margin-top:.1rem}
+#suelta{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:1.2rem;background:color-mix(in srgb,var(--bg) 82%,transparent);pointer-events:none}
+#suelta[hidden]{display:none}
+#suelta div{width:100%;height:100%;box-sizing:border-box;border:4px dashed var(--ac);border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4rem;text-align:center;background:var(--bg)}
+#suelta b{font-size:1.5rem}
+#suelta span{color:var(--mut)}

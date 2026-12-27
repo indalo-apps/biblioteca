@@ -301,7 +301,7 @@ function menuVista(btn){
   const hayElegir=VISTAS_LIB.includes(FILTRO.vista)&&LIBROS.length>0;
   // 3.23: primero lo de ver; las acciones, en una fila aparte
   const enLib=VISTAS_LIB.includes(FILTRO.vista),bAcc=(k,ic,t,l)=>`<button class="btn" data-vx2="${k}" aria-label="${l}"><span data-i="${ic}"></span>${t}</button>`;
-  const acc=(hayElegir?bAcc("elegir","terminado","Elegir varios","Elegir varios libros"):"")+(hayElegir&&typeof abrirLimpieza==="function"?bAcc("limpiar","escoba","Limpiar","Limpiar la biblioteca"):"")+(enLib&&typeof abrirArticulo==="function"?bAcc("articulo","web","Artículo web","Artículo web: añadirlo como libro"):"");
+  const acc=(hayElegir?bAcc("elegir","terminado","Elegir varios","Elegir varios libros"):"")+(hayElegir&&typeof abrirLimpieza==="function"?bAcc("limpiar","escoba","Limpiar","Limpiar la biblioteca"):"")+(enLib&&typeof abrirArticulo==="function"?bAcc("articulo","web","Artículo web","Artículo web: añadirlo como libro"):"")+(enLib&&puedeCarpeta()?bAcc("carpeta","carpeta","Añadir carpeta","Añadir carpeta: todos los libros de una carpeta"):"");
   const h=abrirHoja("Ordenar y ver",`<div class="hint" id="mv-c">Ver como</div><div class="seg mv-seg" role="group" aria-labelledby="mv-c"><button data-como="titulos" aria-pressed="${FILTRO.como==="titulos"}">Con títulos</button><button data-como="rejilla" aria-pressed="${FILTRO.como==="rejilla"}">Solo portadas</button><button data-como="lista" aria-pressed="${FILTRO.como==="lista"}">Lista</button></div>
     <div class="hint" id="mv-t" style="margin-top:.8rem">Tamaño de las portadas</div><div class="seg mv-seg" role="group" aria-labelledby="mv-t"><button data-tam="s" aria-pressed="${TAM_P()==="s"}">Pequeñas</button><button data-tam="m" aria-pressed="${TAM_P()==="m"}">Medianas</button><button data-tam="g" aria-pressed="${TAM_P()==="g"}">Grandes</button></div>
     ${acc?`<div class="hint" id="mv-a" style="margin-top:.8rem">Con tus libros</div><div class="acc4 mv-acc" role="group" aria-labelledby="mv-a">${acc}</div>`:""}
@@ -326,6 +326,7 @@ function menuVista(btn){
     const c=e.target.closest("[data-como]");if(c){FILTRO.como=c.dataset.como;store.set("bib.como",FILTRO.como);h.querySelectorAll("[data-como]").forEach(x=>x.setAttribute("aria-pressed",x===c));pintaEstante();return}
     if(e.target.closest("[data-vx2=elegir]")){cerrarHoja(true);selEmpieza();return}
     if(e.target.closest("[data-vx2=limpiar]")){cerrarHoja(true);abrirLimpieza();return}
+    if(e.target.closest("[data-vx2=carpeta]")){cerrarHoja(true);eligeCarpeta();return}   // 3.27
     if(e.target.closest("[data-vx2=articulo]")){cerrarHoja(true);abrirArticulo();return}   // 3.14
     const vx=e.target.closest("[data-vx]");if(vx&&g){
       if(vx.dataset.vx==="filtro"){cerrarHoja(true);return menuFiltro($("#b-filtro"))}
@@ -433,6 +434,7 @@ $("#aviso-arch").addEventListener("change",async e=>{if(e.target.id!=="f-arch")r
 /* varios archivos elegidos a la vez: cada uno se une a su libro sin archivo (o entra como libro nuevo) */
 async function unirVarios(fs){
   const antes=new Set(LIBROS.filter(m=>m.sinArchivo).map(m=>m.id));let unidos=0,otros=0;
+  if(fs.length>1)return anadirVarios(fs.map(f=>({f})));   // 3.27: una sola ventana
   for(const f of fs){const id=await anadirLibro(f,{silencio:true});if(id&&antes.has(id))unidos++;else if(id)otros++}
   await renderBiblio();toast(unidos||otros?`${unidos?unidos+(unidos===1?" libro unido a su ficha":" libros unidos a sus fichas"):""}${unidos&&otros?" y ":""}${otros?otros+(otros===1?" libro nuevo":" libros nuevos"):""}`:"No se ha añadido ningún libro")}
 $("#aviso-arch").addEventListener("click",e=>{const b=e.target.closest("[data-x=ocultar]");if(!b)return;store.set("bib.aviso-arch-oculto",LIBROS.filter(m=>m.sinArchivo&&!lnPuedeBajar(m.id)).length);avisoSinArchivo()});
@@ -554,21 +556,30 @@ async function editarColecciones(id){
 }
 $("#f-libro").addEventListener("change",async e=>{
   const fs=[...e.target.files];e.target.value="";
-  for(const f of fs)await anadirLibro(f);
+  await anadirVarios(fs.map(f=>({f})),{col:colAbierta()});   // 3.27 (anadir.js)
 });
-document.addEventListener("dragover",e=>{if($("#biblio").hidden)return;e.preventDefault()});
-document.addEventListener("drop",async e=>{if($("#biblio").hidden)return;e.preventDefault();for(const f of [...(e.dataTransfer&&e.dataTransfer.files||[])])if(ES_LIBRO.test(f.name))await anadirLibro(f)});
+// Por qué no se ha podido añadir un archivo, dicho de forma que se entienda (3.27)
+function motivoNo(err,nombre){
+  if(err&&(err.name==="QuotaExceededError"||/quota/i.test(err.message||"")))return "No queda sitio en este dispositivo para guardarlo.";
+  const m=err&&err.message||"";
+  if(/no es un libro EPUB/.test(m)&&/\.cbz$/i.test(nombre||""))return "Este cómic no tiene ninguna imagen que enseñar.";
+  if(/^(Corrupted zip|End of data|Can't find end)/i.test(m)||/central directory/i.test(m))return "El archivo está dañado o incompleto. Prueba a descargarlo otra vez.";
+  return m||"No se ha podido leer.";
+}
+/* o.lote (3.27): objeto donde apuntar qué ha pasado ({estado:"nuevo"|"ya"|"unido", titulo, motivo}); entonces no abre ventanas ni repinta */
 async function anadirLibro(file,o={}){
   if(o.fondo)return anadirLibroFondo(file,o);
-  const h=abrirHoja("Preparando el libro",`<p id="imp-t">Leyendo «${esc(file.name)}»…</p><div class="barra-p" style="height:8px"><i id="imp-b" style="width:3%"></i></div>`,null);
+  const lote=o.lote||null,cierra=()=>{if(!lote)cerrarHoja(true)},apunta=(estado,titulo)=>{if(lote){lote.estado=estado;lote.titulo=titulo}};
+  if(!lote)abrirHoja("Preparando el libro",`<p id="imp-t">Leyendo «${esc(file.name)}»…</p><div class="barra-p" style="height:8px"><i id="imp-b" style="width:3%"></i></div>`,null);
   try{
     const buf=await file.arrayBuffer(),fmt=typeof tipoArchivo==="function"?await tipoArchivo(buf):"";
-    if(fmt==="pdf"||fmt==="cbz"||(!fmt&&typeof esPDF==="function"&&esPDF(buf))){cerrarHoja(true);return anadirPDF(file,buf,o)}   // 3.0: los PDF van por su camino; 3.4: los cómics CBZ también (se pasan a PDF al abrirlos)
-    if(!fmt)throw new Error("Biblioteca no sabe leer este archivo.");
+    if(fmt==="pdf"||fmt==="cbz"||(!fmt&&typeof esPDF==="function"&&esPDF(buf))){cierra();return anadirPDF(file,buf,o)}   // 3.0: los PDF van por su camino; 3.4: los cómics CBZ también (se pasan a PDF al abrirlos)
+    if(!fmt)throw new Error(/\.(epub|cbz)$/i.test(file.name)?"El archivo está dañado o incompleto. Prueba a descargarlo otra vez.":/\.(mobi|azw3?|kfx)$/i.test(file.name)?"Es un libro de Kindle (MOBI o AZW) y Biblioteca no sabe leerlo.":"Biblioteca no sabe leer este archivo.");
     const id=await hashDe(buf);
     const ya=await DB.get("libros",id);
-    if(ya&&!ya.sinArchivo&&await DB.get("archivos",id)){cerrarHoja(true);if(!o.silencio)toast("Ese libro ya estaba en la biblioteca");return id}
-    const r=await EPUB.importar(buf,(i,n)=>{const b=$("#imp-b");if(b){b.style.width=Math.round(5+90*i/n)+"%";$("#imp-t").textContent=`Preparando el libro… capítulo ${i} de ${n}`}});
+    if(ya&&!ya.sinArchivo&&await DB.get("archivos",id)){cierra();apunta("ya",ya.titulo);if(!o.silencio)toast("Ese libro ya estaba en la biblioteca");return id}
+    const r=await EPUB.importar(buf,(i,n)=>{const b=lote?null:$("#imp-b");if(b){b.style.width=Math.round(5+90*i/n)+"%";$("#imp-t").textContent=`Preparando el libro… capítulo ${i} de ${n}`}});
+    if(r.vacio)throw new Error("Este EPUB no tiene texto ni imágenes: no hay nada que leer.");   // 3.27
     const por=await EPUB.portada(r.libro);
     const cum=[];let t=0;r.longs.forEach(n=>{cum.push(t);t+=n});
     const rec={id,titulo:r.meta.titulo,autor:r.meta.autor,idioma:r.meta.idioma,...metaOrden(r.meta),nCap:r.longs.length,longs:r.longs,total:t,toc:r.toc,portada:por,limpieza:r.limpieza,pl:r.pl||[],
@@ -582,13 +593,15 @@ async function anadirLibro(file,o={}){
     await DB.put("archivos",new Blob([buf],{type:rec.fmt?"text/plain":"application/epub+zip"}),id);
     await DB.put("libros",rec);
     const nm=(await DB.marcasDe(id)).length;
+    apunta(ya?"unido":"nuevo",rec.titulo);if(lote)return id;
     if(ya){cerrarHoja(true);await renderBiblio();if(!o.silencio)toast("«"+rec.titulo+"» ya está en este dispositivo"+(nm?`, con sus ${nm} subrayado${nm===1?"":"s"}`:"")+". Sigues donde lo dejaste.");return id}
     cerrarHoja(true);await renderBiblio();
     if(!o.silencio)toast("«"+rec.titulo+"» añadido"+(nm?`, con ${nm} subrayado${nm===1?"":"s"} recuperado${nm===1?"":"s"}`:""));
     return id;
   }catch(err){
+    if(lote){lote.motivo=motivoNo(err,file.name);return null}
     cerrarHoja(true);
-    abrirHoja("No se ha podido añadir",`<p>${esc(file.name)}: ${esc(err&&err.message||"Error desconocido")}</p><p class="hint">${err&&(err.name==="QuotaExceededError"||/quota/i.test(err.message||""))?"No queda sitio en este dispositivo para guardar el libro. Libera espacio (por ejemplo, con «Quitar solo de este dispositivo» en libros que no estés leyendo) y vuelve a intentarlo.":"Se pueden abrir libros EPUB sin protección (sin DRM), PDF, texto (TXT y Markdown) y cómics CBZ. Los libros comprados en tiendas con protección, y los de Kindle (MOBI, AZW), no se pueden abrir."}</p>`);
+    abrirHoja("No se ha podido añadir",`<p>${esc(file.name)}: ${esc(motivoNo(err,file.name))}</p><p class="hint">${err&&(err.name==="QuotaExceededError"||/quota/i.test(err.message||""))?"No queda sitio en este dispositivo para guardar el libro. Libera espacio (por ejemplo, con «Quitar solo de este dispositivo» en libros que no estés leyendo) y vuelve a intentarlo.":"Se pueden abrir libros EPUB sin protección (sin DRM), PDF, texto (TXT y Markdown) y cómics CBZ. Los libros comprados en tiendas con protección, y los de Kindle (MOBI, AZW), no se pueden abrir."}</p>`);
   }
 }
 

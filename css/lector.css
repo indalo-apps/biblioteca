@@ -404,7 +404,7 @@ input[type=range]{accent-color:var(--ac)}
 .vp-tx.pr-lin .vt-pr{background:none;text-decoration:underline;text-decoration-thickness:3px;text-decoration-color:#d9534f}
 .vp-tx.pr-bor .vt-pr{text-decoration:line-through}
 @media(prefers-reduced-motion:reduce){.espera-sub i{animation-duration:1ms;animation-delay:200ms}.borde-sub.va i:after{animation:none;height:100%}}
-#visor-pdf{--lbg:var(--bg);--lfg:var(--fg)}
+#visor-pdf:not(.vp-texto){--lbg:var(--bg);--lfg:var(--fg)}   /* 3.27: en «Leer como texto», los del tema de lectura (antes se quedaba siempre con los de la app) */
 #visor-pdf.noche .borde-sub[hidden],.espera-sub[hidden]{display:none}
 /* 3.10: el tamaño de la letra se ve en Aa */
 .aa-v{min-width:3.6rem;text-align:center;font-weight:700;font-variant-numeric:tabular-nums;color:var(--mut)}
@@ -468,3 +468,20 @@ input[type=range]{accent-color:var(--ac)}
 #bq-r .fila-m[aria-current]{box-shadow:inset 4px 0 0 var(--ac);padding-left:.8rem}
 .enl-d{overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
 .toast.sub-av:not(.con-col){padding-top:.1rem;padding-bottom:.1rem}
+
+/* ---------- 3.27 ---------- */
+#lt-cols .lejos{visibility:hidden}   /* capítulos enormes: lo que está lejos de la página no se dibuja (lector.js, ventana) */
+.mide-caja{position:absolute;left:0;top:0;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none;contain:strict}
+/* las pestañas del panel del libro y las de Notas: con la letra muy grande o la pantalla estrecha, en dos renglones; antes la última se cortaba */
+.tab-s .seg,.pest-notas{flex-wrap:wrap;gap:1px;background:var(--line)}
+.tab-s .seg button,.pest-notas button{flex:1 0 auto;border-right:0;white-space:nowrap}
+.tab-s .seg button:not([aria-pressed=true]),.pest-notas button:not([aria-pressed=true]){background:var(--card)}
+.nt-bcol .btn.icono{width:44px;min-width:44px}
+.colores.mini .col{font-size:.76rem}
+.aa-tec{margin-top:.8rem}
+.teclas{margin:.4rem 0 0}
+.teclas div{display:flex;gap:.8rem;align-items:baseline;padding:.5rem 0;border-bottom:1px solid var(--line)}
+.teclas div:last-child{border-bottom:0}
+.teclas dt{flex:0 0 8.5rem;display:flex;flex-wrap:wrap;gap:.3rem}
+.teclas dd{margin:0;line-height:1.4}
+kbd{font:600 .85rem/1.5 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--mut);border-bottom-width:2px;border-radius:6px;padding:0 .4em;background:var(--card);white-space:nowrap}

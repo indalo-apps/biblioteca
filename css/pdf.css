@@ -58,7 +58,9 @@
 .vp-sub i.bor{background:repeating-linear-gradient(45deg,rgba(120,120,120,.35) 0 4px,transparent 4px 8px);outline:1px dashed rgba(90,90,90,.7)}
 .vp-sub i.flash{outline:2px solid #e07a00;outline-offset:1px}
 .vp-sub i.senal{outline:2.5px solid #e07a00;outline-offset:1px;background:rgba(255,170,40,.25);mix-blend-mode:multiply}
-#visor-pdf.noche .vp-sub i.fon{mix-blend-mode:normal;opacity:.6}
+/* 3.27: la capa se invierte otra vez: así los colores salen tal cual sobre la página invertida */
+#visor-pdf.noche .vp-sub{filter:invert(1) hue-rotate(180deg)}
+#visor-pdf.noche .vp-sub i.fon{mix-blend-mode:normal}
 /* 3.2: pie con la página, lo que queda y las flechas de capítulo (con las barras escondidas) */
 #vp-pie{position:absolute;left:0;right:0;bottom:0;z-index:3;display:flex;align-items:center;justify-content:center;gap:.2rem;padding:0 max(.4rem,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(.4rem,env(safe-area-inset-left));min-height:calc(env(safe-area-inset-bottom) + 34px);background:color-mix(in srgb,var(--bg) 82%,#7f7f7f);color:var(--mut);font-size:.78rem;font-variant-numeric:tabular-nums;transition:opacity .2s}
 #vp-pt{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;pointer-events:none}
@@ -72,10 +74,16 @@
 #vp-atenua{position:absolute;inset:0;z-index:40;pointer-events:none;background-color:rgba(0,0,0,var(--atenua,0))}
 #vp-atenua.calido{background-color:rgba(36,14,0,var(--atenua,0))}
 #vp-atenua.calido::after{content:"";position:absolute;inset:0;background:#ffae55;mix-blend-mode:multiply;opacity:.32}
-#vp-volver{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 44px);z-index:4;display:flex;gap:2px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:24px;box-shadow:0 4px 16px rgba(0,0,0,.18);white-space:nowrap}
-#vp-volver[hidden]{display:none}
-#vp-volver .btn{border:0;background:none;border-radius:22px;font-size:.9rem;color:inherit}
-#visor-pdf.chrome #vp-volver{bottom:calc(env(safe-area-inset-bottom) + 70px)}
+/* 3.27: en el renglón del número de página, sin pisar el texto; con las barras a la vista no sale */
+#vp-volver{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(max(env(safe-area-inset-bottom),6px) - 3px);z-index:4;display:flex;align-items:center;height:42px;background:var(--bg);color:var(--fg);box-shadow:0 0 0 1px var(--line);border-radius:22px;white-space:nowrap}
+#vp-volver[hidden],#vp-volver .vv-b[hidden]{display:none}
+#vp-volver .btn{border:0;background:none;border-radius:22px;font-size:.9rem;color:inherit;min-height:44px;padding-top:0;padding-bottom:0}
+#vp-volver .btn:disabled{opacity:.35}
+#vp-volver .vv-b{display:flex;align-items:center;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+#vp-volver .vv-n{font-size:.85rem;font-weight:700;font-variant-numeric:tabular-nums;min-width:3.2em;text-align:center}
+#vp-volver.busca [data-v=volver] [data-i]{display:none}
+#visor-pdf.con-volver #vp-pt{visibility:hidden;min-width:17rem}
+#visor-pdf.chrome #vp-volver{display:none}
 #visor-pdf.marcando #vp-volver{display:none}
 .vp-h3{font-size:1rem;margin:1.2rem 0 .1rem}
 .vp-sub2{padding-left:2rem;margin-top:0}
@@ -143,3 +151,8 @@
 
 /* 3.18.1: a pantalla completa, la barra de abajo del PDF sale solo con las barras */
 #visor-pdf.completa:not(.chrome) #vp-pie{opacity:0;pointer-events:none}
+
+/* 3.27: buscar en el PDF: el último resultado visto (grosor y texto, no solo color) */
+#vp-br .fila-m[aria-current]{box-shadow:inset 4px 0 0 var(--ac);padding-left:.8rem}
+#visor-pdf.chrome~.toast{bottom:calc(env(safe-area-inset-bottom) + 8.4rem)}
+#visor-pdf.marcando~.toast{bottom:calc(env(safe-area-inset-bottom) + 9.4rem)}

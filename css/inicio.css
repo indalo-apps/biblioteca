@@ -71,7 +71,7 @@
 .ini-sl-p{display:flex;flex-direction:column;gap:.3rem;margin-top:auto}
 .ini-sl-p .barra-p{height:6px;border-radius:3px;margin:0}
 .ini-sl-p small{font-size:.8rem;color:var(--mut);font-weight:600}
-.ini-sl-b{align-self:flex-start;min-height:40px;padding:0 1.1em;border-radius:20px}
+.ini-sl-b{align-self:flex-start;min-height:44px;padding:0 1.1em;border-radius:22px}
 @media(min-width:900px){.ini-sl{width:26rem}.ini-sl .lib-p{width:104px;height:156px}}
 /* Objetivos en el iPhone: una tarjeta debajo de otra, sin cortar las frases */
 @media(max-width:699px){

@@ -19,13 +19,15 @@ function pdfjs(){
 function esPDF(buf){const u=new Uint8Array(buf,0,Math.min(1024,buf.byteLength));
   for(let i=0;i+3<u.length;i++)if(u[i]===37&&u[i+1]===80&&u[i+2]===68&&u[i+3]===70)return true;return false}
 const esLibroPDF=m=>!!m&&m.tipo==="pdf";
+// 3.27: los avisos de PDF.js vienen en inglés
+function errorPDF(e){const n=e&&e.name||"",t=n==="PasswordException"?"El PDF tiene contraseña. Quítasela y vuelve a probar.":n==="InvalidPDFException"||/invalid pdf|missing pdf/i.test(e&&e.message||"")?"El PDF está dañado o incompleto. Prueba a descargarlo otra vez.":"No se puede leer este PDF.";return Object.assign(new Error(t),{name:n||"Error",causa:e})}
 async function docPDF(buf){
   if(typeof bytesPDF==="function")buf=await bytesPDF(buf);   // 3.4: un cómic CBZ se pasa a PDF
   const P=await pdfjs();
   // copia: PDF.js se queda con los bytes (los pasa al worker)
   const t=P.getDocument({data:new Uint8Array(buf.slice(0)),cMapUrl:PDFJS_DIR+"cmaps/",cMapPacked:true,standardFontDataUrl:PDFJS_DIR+"standard_fonts/",
     wasmUrl:PDFJS_DIR+"wasm/",isEvalSupported:false,enableXfa:false});
-  const d=await t.promise;d.__tarea=t;return d;
+  let d;try{d=await t.promise}catch(e){throw errorPDF(e)}d.__tarea=t;return d;
 }
 // cierra el documento y su worker
 function cierraDoc(d){try{if(d&&d.__tarea)d.__tarea.destroy();else if(d&&d.destroy)d.destroy()}catch(e){}}
@@ -45,16 +47,16 @@ async function metaPDF(doc,nombre){
 }
 // añadir un PDF (lo llama anadirLibro y anadirLibroFondo al ver que el archivo es un PDF)
 async function anadirPDF(file,buf,o={}){
-  const fondo=!!o.fondo;
+  const lote=o.lote||null,fondo=!!o.fondo||!!lote;   // 3.27: lote, como en anadirLibro
   const h=fondo?null:abrirHoja("Preparando el PDF",`<p id="imp-t">Leyendo «${esc(file.name)}»…</p><div class="barra-p" style="height:8px"><i id="imp-b" style="width:10%"></i></div>`,null);
   try{
     const id=await hashDe(buf),ya=await DB.get("libros",id);
-    if(ya&&!ya.sinArchivo&&await DB.get("archivos",id)){if(h)cerrarHoja(true);if(!o.silencio&&!fondo)toast("Ese libro ya estaba en la biblioteca");return id}
+    if(ya&&!ya.sinArchivo&&await DB.get("archivos",id)){if(lote){lote.estado="ya";lote.titulo=ya.titulo}if(h)cerrarHoja(true);if(!o.silencio&&!fondo)toast("Ese libro ya estaba en la biblioteca");return id}
     const doc=await docPDF(buf);const b=$("#imp-b");if(b)b.style.width="50%";
     const meta=await metaPDF(doc,file.name),por=await portadaPDF(doc),nPag=doc.numPages;
     cierraDoc(doc);
     const rec={id,tipo:"pdf",titulo:meta.titulo,autor:meta.autor,idioma:"",...metaOrden({}),nPag,nCap:0,longs:[],total:0,toc:[],portada:por||undefined,pl:[],
-      anadido:Date.now(),alta:Date.now(),ultimo:fondo?0:Date.now(),pos:{cap:0,off:0},prog:0,resumen:{intro:"",agrupar:"capitulos",notas:true},marcadores:[],colecciones:[]};
+      anadido:Date.now(),alta:Date.now(),ultimo:fondo&&!lote?0:Date.now(),pos:{cap:0,off:0},prog:0,resumen:{intro:"",agrupar:"capitulos",notas:true},marcadores:[],colecciones:[]};
     quitaFuera(id);
     const q=store.get("bib.quitados",{}),prev=q[id];
     if(prev){Object.assign(rec,{pos:prev.pos||rec.pos,prog:prev.prog||0,marcadores:prev.marcadores||[],colecciones:prev.colecciones||[],paraLeer:!!prev.paraLeer,terminado:prev.terminado||0,estT:prev.estT||0,cua:normCua(prev.cua)||undefined});delete q[id];store.set("bib.quitados",q)}
@@ -62,12 +64,14 @@ async function anadirPDF(file,buf,o={}){
     if(ya)Object.assign(rec,usuarioDe(ya));aplicaEd(rec);
     await DB.put("archivos",new Blob([buf],{type:"application/pdf"}),id);
     await DB.put("libros",rec);
+    if(lote){lote.estado=ya?"unido":"nuevo";lote.titulo=rec.titulo}
     if(h)cerrarHoja(true);
     if(!fondo){await renderBiblio();if(!o.silencio)toast(ya?"«"+rec.titulo+"» ya está en este dispositivo. Sigues donde lo dejaste.":"«"+rec.titulo+"» añadido")}
     return id;
   }catch(err){
     if(h)cerrarHoja(true);
-    if(!fondo)abrirHoja("No se ha podido añadir",`<p>${esc(file.name)}: ${esc(/password/i.test(err&&err.name||"")?"el PDF tiene contraseña. Quítasela y vuelve a probar.":err&&err.message||"Error desconocido")}</p>`,null);
+    if(lote)lote.motivo=motivoNo(err,file.name);
+    if(!fondo)abrirHoja("No se ha podido añadir",`<p>${esc(file.name)}: ${esc(motivoNo(err,file.name))}</p>`,null);
     return null;
   }
 }
@@ -112,7 +116,7 @@ function vpHTML(){
         <button class="btn icono" data-v="marcador" aria-label="Marcador en esta página" aria-pressed="false"><span data-i="marcador"></span></button>
       </div>
     </header>
-    <div id="vp-volver" hidden><button class="btn" data-v="volver"><span data-i="atras"></span><span>Volver a donde estaba</span></button><button class="btn icono" data-v="volver-x" aria-label="Quitar «Volver a donde estaba»"><span data-i="cerrar"></span></button></div>
+    <div id="vp-volver" hidden><button class="btn" data-v="volver"><span data-i="atras"></span><span class="vv-t">Volver a donde estaba</span></button><span class="vv-b" role="group" aria-label="Resultados de la búsqueda" hidden><button class="btn icono" data-v="res-ant" aria-label="Resultado anterior"><span data-i="atras"></span></button><span class="vv-n"></span><button class="btn icono" data-v="res-sig" aria-label="Resultado siguiente"><span data-i="adelante"></span></button></span><button class="btn icono" data-v="volver-x" aria-label="Quitar «Volver a donde estaba»"><span data-i="cerrar"></span></button></div>
     <div id="vp-pie">
       <button class="btn icono vp-cap" id="vp-capant" data-v="capant" hidden><span aria-hidden="true">«</span></button>
       <span id="vp-pt" aria-hidden="true"></span>
@@ -126,7 +130,7 @@ function vpHTML(){
       </div>
     </footer>
     <div id="vp-anuncio" class="sr" role="status" aria-live="polite"></div>`;
-  document.body.appendChild(s);iconos(s);vpEnlaza(s);vpEnlazaSub(s);if(typeof vpMasEnlaza==="function")vpMasEnlaza(s);
+  $("#toast").before(s);iconos(s);vpEnlaza(s);vpEnlazaSub(s);if(typeof vpMasEnlaza==="function")vpMasEnlaza(s);
   // pantalla siempre encendida: cada toque cuenta como «estoy leyendo» (extras.js)
   ["pointerdown","keydown","wheel"].forEach(n=>s.addEventListener(n,()=>{if(typeof despiertaToque==="function")despiertaToque()},{passive:true}));
 }
@@ -141,7 +145,7 @@ async function abrirVisorPDF(id){
   $("#vp-titulo").textContent=m.titulo;$("#vp-t").textContent="Abriendo…";$("#vp-pt").textContent="";
   let doc;try{doc=await docPDF(await blob.arrayBuffer())}catch(e){if(tok===VP.tok){toast(e.message||"No se puede abrir este PDF");location.hash=""}return false}
   if(tok!==VP.tok){cierraDoc(doc);return false}
-  Object.assign(VP,{doc,m,id,n:doc.numPages,txt:new Map(),toc:null,busca:null,vistas:new Map(),els:new Map(),tam:new Map(),tam0:null,act:Date.now(),volver:null,senal:null,escaneado:false,rit:null,rec:null,elsDe:""});
+  Object.assign(VP,{doc,m,id,n:doc.numPages,txt:new Map(),toc:null,busca:null,vistas:new Map(),els:new Map(),tam:new Map(),tam0:null,act:Date.now(),volver:null,volN:0,res:[],rk:-1,rUlt:-1,resQ:"",senal:null,escaneado:false,rit:null,rec:null,elsDe:""});
   if(typeof vpRecGuardado==="function")VP.rec=vpRecGuardado(id);
   if(m.nPag!==doc.numPages){m.nPag=doc.numPages}
   const r=$("#vp-r");r.max=VP.n;
@@ -281,8 +285,11 @@ function vpRepinta(o={}){
   if(VP.vista==="texto"&&typeof vtAplica==="function")vtAplica();
   vpIr(an&&antes===VP.vista?an.p:VP.pag,{sinGuardar:true,repinta:true,scroll:o.scroll,ancla:an&&antes===VP.vista?an:null});
 }
+/* 3.27: como en los EPUB desde la 3.26: al pasar página o desplazar se quitan las barras (menos en el modo Subrayar) */
+function vpSinBarras(){if(VP.modo==="off")$("#visor-pdf").classList.remove("chrome")}
 // páginas que avanza un paso (adelante o atrás)
 function vpPaso(d){
+  vpSinBarras();
   if(VP.vista==="cont"||VP.vista==="texto"){const z=$("#vp-z"),b=VP.dY!=null&&Date.now()-VP.dYt<600?VP.dY:z.scrollTop;   // 3.22: las teclas seguidas no se pisan
     VP.dY=Math.max(0,Math.min(z.scrollHeight-z.clientHeight,b+d*z.clientHeight*.88));VP.dYt=Date.now();
     z.scrollTo({top:VP.dY,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});return}
@@ -292,8 +299,9 @@ async function vpIr(i,o={}){
   if(!VP.doc)return;i=Math.max(0,Math.min(VP.n-1,i|0));
   if(VP.vista==="dos")i=vpGrupo(i)[0];
   const antes=VP.pag;
-  if(o.salto&&antes!==i&&VP.volver==null&&!o.primera){VP.volver=antes;vpPintaVolver()}
+  if(o.salto&&antes!==i&&VP.volver==null&&!o.primera){VP.volver=antes;VP.volN=0;vpPintaVolver()}
   if(!o.salto&&!o.repinta&&!o.primera)vpRitmo(antes,i);
+  if(antes!==i&&!o.primera){quitaAvisoSub();if(!o.salto&&!o.repinta)vpCuentaVolver()}
   VP.pag=i;VP.act=Date.now();if(typeof uvAlPasar==="function")uvAlPasar("p"+i);
   if(VP.vista==="cont"||VP.vista==="texto"){
     const tx=VP.vista==="texto",el=tx?vtEl(i):vpEl(i),z=$("#vp-z"),pt=parseFloat(getComputedStyle(z).paddingTop)||0;
@@ -318,7 +326,7 @@ function vpScrollCont(){
   if(Date.now()-(VP.rzT||0)>500)VP.anc=vpAncla();   // 3.22
   const z=$("#vp-z"),y=z.scrollTop+z.clientHeight*.35;
   let lo=0,hi=VP.n-1;while(lo<hi){const m=(lo+hi+1)>>1;const el=VP.els.get(m);if(el&&el.offsetTop<=y)lo=m;else hi=m-1}
-  if(lo!==VP.pag){const a=VP.pag;vpRitmo(a,lo);VP.pag=lo;if(typeof uvAlPasar==="function")uvAlPasar("p"+lo);VP.act=Date.now();vpEstado();vpGuardaPos()}
+  if(lo!==VP.pag){const a=VP.pag;vpRitmo(a,lo);quitaAvisoSub();vpCuentaVolver();VP.pag=lo;if(typeof uvAlPasar==="function")uvAlPasar("p"+lo);VP.act=Date.now();vpEstado();vpGuardaPos()}
 }
 function vpSeccion(i){if(!VP.toc)return "";let s="";for(const t of VP.toc)if(t.pag>=0&&t.pag<=i&&t.nivel===0)s=t.label;return s}
 function vpEstado(){
@@ -360,7 +368,7 @@ function vpGuardaPos(ya){clearTimeout(vpGT);const id=VP.id,i=VP.pag,n=VP.n,g=VP.
 setInterval(()=>{const s=document.getElementById("visor-pdf");if(!s||s.hidden||!VP.id||document.visibilityState!=="visible"||Date.now()-VP.act>180000)return;
   const l=LECT.dias(),k=hoyK();l[k]=(l[k]||0)+15;store.set("bib.lectura",l);
   DB.parche(VP.id,x=>{x.tiempo=(x.tiempo||0)+15},true).catch(()=>{})},15000);
-function vpAplicaNoche(){const s=$("#visor-pdf");s.classList.toggle("noche",!!vpPref().noche)}
+function vpAplicaNoche(){const s=$("#visor-pdf");s.classList.toggle("noche",!!vpPref().noche);for(const i of VP.vistas.keys())vpPintaSubs(i)}
 // el tamaño de todas las páginas (para la vista continua), poco a poco y sin dibujarlas
 async function vpMideTamanos(tok){
   const doc=VP.doc;if(!doc||VP.n>3000)return;
@@ -411,7 +419,26 @@ function vpOfreceTexto(){
   toast("¿Letra pequeña? Lee este PDF como texto, con tu letra y tu tamaño.",{label:"Probar",fn:()=>{const p=vpPref();p.texto=true;vpGuardaPref(p);vpRepinta()}});
 }
 /* --- 3.2: «Volver a donde estaba», capítulos, tiempo que queda y pie --- */
-function vpPintaVolver(){const v=$("#vp-volver");if(v)v.hidden=VP.volver==null}
+/* 3.27: en el renglón del número de página (que se esconde mientras tanto); se quita solo tras cinco páginas. Al venir de Buscar
+   lleva además el resultado anterior y el siguiente */
+function vpPintaVolver(){
+  const v=$("#vp-volver");if(!v)return;const on=VP.volver!=null,r=on&&VP.rk>=0&&!!(VP.res&&VP.res.length);
+  v.hidden=!on;$("#visor-pdf").classList.toggle("con-volver",on);v.classList.toggle("busca",r);v.querySelector(".vv-t").textContent=r?"Volver":"Volver a donde estaba";v.querySelector(".vv-b").hidden=!r;
+  if(r){v.querySelector(".vv-n").textContent=(VP.rk+1)+"/"+VP.res.length;v.querySelector("[data-v=res-ant]").disabled=VP.rk<=0;v.querySelector("[data-v=res-sig]").disabled=VP.rk>=VP.res.length-1}
+}
+function vpCuentaVolver(){if(VP.volver!=null&&++VP.volN>5){VP.volver=null;VP.rk=-1;vpPintaVolver()}}
+// ir a un resultado de la búsqueda y señalarlo
+async function vpIrRes(k){
+  const x=(VP.res||[])[k];if(!x)return;const desde=VP.volver==null?VP.pag:VP.volver;VP.rk=VP.rUlt=k;
+  const r=await vpTexto(x.i),pm=vpMapaP(r),n=VP.busca?VP.busca.length:1,ini=pm[x.k],fin=(pm[x.k+n-1]??ini)+1;
+  VP.senal={i:x.i,ini,fin};clearTimeout(VP.senT);VP.senT=setTimeout(()=>{if(VP.senal&&VP.senal.ini===ini&&VP.senal.i===x.i){VP.senal=null;vpPintaSubs(x.i)}},6000);
+  await vpIr(x.i);await vpPintaSubs(x.i);if(VP.vista==="texto")vtCentra(x.i,ini);else if(true)vpCentraSenal();
+  VP.volver=desde;VP.volN=0;vpPintaVolver();$("#vp-anuncio").textContent=`Resultado ${k+1} de ${VP.res.length}`;
+}
+// si la página no cabe entera, se baja hasta lo señalado
+function vpCentraSenal(){const s=$("#vp-hoja .senal"),z=$("#vp-z");if(!s)return;const a=s.getBoundingClientRect(),b=z.getBoundingClientRect();if(a.top<b.top+60||a.bottom>b.bottom-80){VP.ignoraScroll=Date.now();z.scrollTop+=a.top-b.top-b.height*.35}}
+// de una posición en r.p (el texto con los espacios seguidos juntos) a la del texto de la página
+function vpMapaP(r){if(!r.pmap){const pm=[],t=r.t;let ant=false;for(let k=0;k<t.length;k++){const w=/\s/.test(t[k]);if(w&&ant)continue;pm.push(k);ant=w}r.pmap=pm}return r.pmap}
 // capítulos: entradas del nivel de arriba del índice del PDF (con su página), sin repetir página
 function vpCaps(){
   if(!VP.toc||!VP.toc.length)return [];
@@ -550,6 +577,7 @@ function vpHojaBuscar(btn){
   const q=h.querySelector("#vp-q"),est=h.querySelector("#vp-be"),ul=h.querySelector("#vp-br");
   const busca=async()=>{
     const v=plano(q.value.trim()).replace(/\s+/g," ");VP.ultBusca=q.value.trim();if(v.length<2){est.textContent="Escribe al menos dos letras.";return}
+    if(VP.resQ===v&&VP.res.length){pinta();return}   // 3.27: ya buscado: la lista sale por el último visto
     VP.parar=false;const tok=VP.tok,res=[];ul.innerHTML="";
     for(let i=0;i<VP.n&&!VP.parar&&tok===VP.tok&&h.isConnected;i++){
       if(i%10===0)est.textContent=`Buscando… página ${i+1} de ${VP.n}${res.length?` · ${res.length} encontrado${res.length===1?"":"s"}`:""}`;
@@ -558,31 +586,28 @@ function vpHojaBuscar(btn){
       if(res.length>=300)break;
     }
     if(!h.isConnected||tok!==VP.tok)return;
-    VP.busca=res.length?v:null;
-    est.textContent=res.length?`${res.length>=300?"Más de 300":res.length} resultado${res.length===1?"":"s"}. Toca uno para ir a su página.`:`No aparece «${q.value.trim()}».${VP.escaneado?" Este PDF es un escaneo sin texto: no se puede buscar en él.":""}`;
-    ul.innerHTML=res.map(x=>{const r=VP.txt.get(x.i),a=Math.max(0,x.k-50),b=Math.min(r.p.length,x.k+v.length+60),t=r.t.replace(/\s+/g," ");
-      return `<li><button class="fila-m" data-vir="${x.i}"><span>${a>0?"…":""}${esc(t.slice(a,x.k))}<mark>${esc(t.slice(x.k,x.k+v.length))}</mark>${esc(t.slice(x.k+v.length,b))}${b<t.length?"…":""}</span><small>Pág. ${x.i+1}</small></button></li>`}).join("");
+    VP.busca=res.length?v:null;VP.res=res;VP.resQ=VP.parar?"":v;VP.rUlt=-1;VP.rk=-1;vpPintaVolver();pinta();
     for(const k of VP.vistas.keys())vpPintaResaltes(k);
     if(VP.vista==="texto"&&typeof vtPinta==="function")VP.els.forEach((el,k)=>vtPinta(k));   // 3.6: también en «Leer como texto»
   };
+  const pinta=()=>{const res=VP.res,v=VP.busca||"";
+    est.textContent=res.length?`${res.length>=300?"Más de 300":res.length} resultado${res.length===1?"":"s"}. Toca uno para ir a su página.`:`No aparece «${q.value.trim()}».${VP.escaneado?" Este PDF es un escaneo sin texto: no se puede buscar en él.":""}`;
+    ul.innerHTML=res.map((x,n)=>{const r=VP.txt.get(x.i),a=Math.max(0,x.k-50),b=Math.min(r.p.length,x.k+v.length+60),t=r.t.replace(/\s+/g," ");
+      return `<li><button class="fila-m" data-res="${n}"${n===VP.rUlt?' aria-current="true"':""}><span>${a>0?"…":""}${esc(t.slice(a,x.k))}<mark>${esc(t.slice(x.k,x.k+v.length))}</mark>${esc(t.slice(x.k+v.length,b))}${b<t.length?"…":""}</span><small>Pág. ${x.i+1}${n===VP.rUlt?" · último visto":""}</small></button></li>`}).join("");
+    const b=ul.querySelector("[aria-current]");if(b)setTimeout(()=>{if(b.isConnected){b.scrollIntoView({block:"center"});b.focus({preventScroll:true})}},90);
+  };
   h.querySelector("[data-vb=ir]").addEventListener("click",busca);
   q.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();busca()}});
-  h.addEventListener("click",e=>{const b=e.target.closest("[data-vir]");if(b){cerrarHoja(true);vpIr(+b.dataset.vir,{salto:true})}});
-  setTimeout(()=>q.focus(),60);if(VP.ultBusca)busca();
+  h.addEventListener("click",e=>{const b=e.target.closest("[data-res]");if(b){const k=+b.dataset.res;cerrarHoja(true);vpSinBarras();vpIrRes(k)}});
+  if(!(VP.rUlt>=0))setTimeout(()=>q.focus(),60);if(VP.ultBusca)busca();
 }
 // lo buscado, resaltado en la página (cajas de los trozos de texto que lo contienen)
 async function vpPintaResaltes(i){
   const el=VP.els.get(i),cont=el&&el.querySelector(".vp-marcas");if(!cont)return;if(!VP.busca||!VP.doc){cont.innerHTML="";return}
-  let r;try{r=await vpTexto(i)}catch(e){return}if(!VP.busca){cont.innerHTML="";return}
-  const k=vpEscala(r.vp);if(!(k>0))return;
-  const cajas=[];
-  const plano1=r.p2.replace(/\s/g," ");
-  const reS=new RegExp(VP.busca.split(" ").map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("\\s+"),"g");let mt;
-  while((mt=reS.exec(plano1))&&cajas.length<60){const a=mt.index,b=a+mt[0].length;
-    for(const [ini,it] of r.items){const fin=ini+it.str.length;if(fin<=a||ini>=b||!it.str.trim())continue;
-      const tr=it.transform,x=tr[4],yb=tr[5],h=Math.hypot(tr[2],tr[3])||Math.abs(tr[3])||10,w=it.width||0;
-      const m=r.vp.transform,pt=(px,py)=>[m[0]*px+m[2]*py+m[4],m[1]*px+m[3]*py+m[5]],q1=pt(x,yb),q2=pt(x+w,yb+h),p=[q1[0],q1[1],q2[0],q2[1]];
-      const L=Math.min(p[0],p[2])*k,T=Math.min(p[1],p[3])*k;cajas.push(`<i style="left:${L.toFixed(1)}px;top:${T.toFixed(1)}px;width:${(Math.abs(p[2]-p[0])*k).toFixed(1)}px;height:${(Math.abs(p[3]-p[1])*k+2).toFixed(1)}px"></i>`)}}
+  let r;try{r=await vpGeo(i)}catch(e){return}if(!VP.busca){cont.innerHTML="";return}if(!r||!r.geo)return;
+  const pm=vpMapaP(r),n=VP.busca.length,cajas=[];   // 3.27: solo las palabras buscadas, no el renglón entero
+  for(let k=r.p.indexOf(VP.busca);k>=0&&cajas.length<300;k=r.p.indexOf(VP.busca,k+n)){const a=pm[k],b=pm[k+n-1];if(a==null||b==null)continue;
+    for(const c of vpCajas(r,a,b+1))cajas.push(`<i style="left:${c.x.toFixed(1)}px;top:${c.y.toFixed(1)}px;width:${c.w.toFixed(1)}px;height:${c.h.toFixed(1)}px"></i>`)}
   cont.innerHTML=cajas.join("");
 }
 /* --- tamaño, vista y pantalla --- */
@@ -609,7 +634,7 @@ function vpHojaVer(btn){
     <label class="vp-ck vp-sub2"><input type="checkbox" id="vp-sola"${pr.portadaSola!==false?" checked":""}${pr.cont||tx||pr.dos===false?" disabled":""}> <span>Primera página sola (la portada)</span></label>
     <p class="hint" id="vp-dos-h">Con el iPad o el ordenador en horizontal, dos páginas una al lado de otra, como un libro abierto.</p>
     <p class="hint">Con «Al ancho» o con más tamaño, la página se mueve con el dedo.</p>
-    ${pant?`<h3 class="vp-h3">Pantalla</h3>${pantallaAaHTML()}`:""}`,null,null,{ancla:btn});
+    ${pant?`<h3 class="vp-h3">Pantalla</h3>${pantallaAaHTML()}`:""}${teclasAaHTML()}`,null,null,{ancla:btn});
   h.addEventListener("click",e=>{const p=vpPref();
     const a=e.target.closest("[data-vaj]");if(a){p.ajuste=a.dataset.vaj;vpGuardaPref(p);h.querySelectorAll("[data-vaj]").forEach(x=>x.setAttribute("aria-pressed",String(x===a)));vpRepinta();return}
     const z=e.target.closest("[data-vz]");if(z){const d=+z.dataset.vz;
@@ -632,8 +657,9 @@ function vpEnlaza(s){
     else if(a==="indice")vpHojaIndice(b);else if(a==="marcadores")vpHojaMarcadores(b);
     else if(a==="buscar")vpHojaBuscar(b);else if(a==="ver")vpHojaVer(b);else if(a==="resumen")location.hash="#resumen/"+VP.id;else if(a==="marcador")vpMarcador();
     else if(a==="subrayar"){if(VP.modo==="off"&&VP.escaneado)vpHojaEscaneado(b);else vpModo(VP.modo==="off"?"sub":"off")}else if(a==="listo")vpModo("off");
-    else if(a==="volver"){const v=VP.volver;VP.volver=null;vpPintaVolver();if(v!=null)vpIr(v)}
-    else if(a==="volver-x"){VP.volver=null;vpPintaVolver()}
+    else if(a==="res-ant")vpIrRes(VP.rk-1);else if(a==="res-sig")vpIrRes(VP.rk+1);
+    else if(a==="volver"){const v=VP.volver;VP.volver=null;VP.rk=-1;vpPintaVolver();if(v!=null)vpIr(v)}
+    else if(a==="volver-x"){VP.volver=null;VP.rk=-1;vpPintaVolver()}
     else if(a==="capant")vpSaltaCap("ant");else if(a==="capsig")vpSaltaCap("sig");
   });
   const r=s.querySelector("#vp-r");
@@ -642,6 +668,10 @@ function vpEnlaza(s){
   ["pointerup","pointercancel","blur"].forEach(n=>r.addEventListener(n,()=>setTimeout(()=>{$("#vp-globo").hidden=true},50)));
   const z=s.querySelector("#vp-z");let t0=null;
   z.addEventListener("scroll",()=>{if(VP.vista!=="cont"&&VP.vista!=="texto")return;clearTimeout(VP.scT);VP.scT=setTimeout(vpScrollCont,80)},{passive:true});
+  // 3.27: al desplazar con el dedo o la rueda, las barras se quitan
+  z.addEventListener("scroll",()=>{if(t0&&s.classList.contains("chrome")&&Math.abs(z.scrollTop-t0.st)>24)vpSinBarras()},{passive:true});
+  z.addEventListener("wheel",e=>{if(Math.abs(e.deltaY)>4&&z.scrollHeight>z.clientHeight+2)vpSinBarras()},{passive:true});
+  z.addEventListener("pointerdown",()=>quitaAvisoSub(),true);
   z.addEventListener("pointerdown",e=>{t0={x:e.clientX,y:e.clientY,t:Date.now(),sl:z.scrollLeft,st:z.scrollTop}});
   z.addEventListener("pointerup",e=>{if(!t0)return;if(VP.supr||VP.modo!=="off"){t0=null;return}const dx=e.clientX-t0.x,dy=e.clientY-t0.y,dt=Date.now()-t0.t;const mov=z.scrollLeft!==t0.sl||z.scrollTop!==t0.st;t0=null;VP.act=Date.now();
     const desplaza=z.scrollWidth>z.clientWidth+2;
@@ -659,7 +689,7 @@ function vpEnlaza(s){
     if((cont||VP.vista==="texto")&&(k==="ArrowDown"||k==="ArrowUp"))return;   // en la vista continua, las flechas de arriba y abajo desplazan
     if(k==="ArrowRight"||k==="PageDown"||(k===" "&&!e.shiftKey)){if(!cont&&z.scrollHeight>z.clientHeight+2&&(k===" "||k==="PageDown")&&z.scrollTop+z.clientHeight<z.scrollHeight-2)return;e.preventDefault();vpPaso(1)}
     else if(k==="ArrowLeft"||k==="PageUp"||(k===" "&&e.shiftKey)){e.preventDefault();vpPaso(-1)}
-    else if(k==="Home"){e.preventDefault();vpIr(0,{salto:true})}else if(k==="End"){e.preventDefault();vpIr(VP.n-1,{salto:true})}
+    else if(k==="Home"){e.preventDefault();vpSinBarras();vpIr(0,{salto:true})}else if(k==="End"){e.preventDefault();vpIr(VP.n-1,{salto:true})}
     else if(k==="Escape"){location.hash=""}},true);   // 3.2: en captura, antes de que Escape cierre una hoja (si no, cerraba también el PDF)
   let rz=0;addEventListener("resize",()=>{if(s.hidden)return;VP.rzT=Date.now();clearTimeout(rz);rz=setTimeout(vpRepinta,200)});
 }
@@ -730,15 +760,19 @@ const vpSacar=t=>(a,b)=>t.slice(a,b).replace(/(\p{L})[-‐\u00ad][ \t]*\n\s*(?=\
 function vpCajas(r,a,b){const out=[];
   for(const g of r.geo){if(g.fin<=a||g.ini>=b)continue;const x0=vpXde(g,Math.max(a,g.ini)),x1=vpXde(g,Math.min(b,g.fin));if(x1-x0<.5)continue;out.push({x:x0,y:g.y0,w:x1-x0,h:g.y1-g.y0})}
   return out}
+/* 3.27: con los colores invertidos, los subrayados se pintan para el fondo negro, como en los EPUB: relleno que deja leer la letra y un
+   filo de más claro a más oscuro (Importante, Duda, Idea y Dato). Su capa lleva la misma inversión que la página, para que las dos se anulen */
+const vpFilo=(id,bg=[0,0,0],fg=[255,255,255])=>{const c=colorInfo(id),S=PREF.lector.sub;
+  return `background:${rellenoOsc(c.css,bg,fg,SUB_CONTR[2])};box-shadow:inset 0 -2.5px 0 ${filoOsc(S.cols[c.id]||FILO_OSC[c.id]||c.css,bg)}`};
 async function vpPintaSubs(i,prev){
   if(VP.vista==="texto")return vtPinta(i,prev);
   const el=VP.els.get(i),cont=el&&el.querySelector(".vp-sub");if(!cont)return;
   if(!VP.doc||!el.querySelector("canvas")){cont.innerHTML="";return}
   let r;try{r=await vpGeo(i)}catch(e){return}if(!r||!VP.doc)return;
-  const l=(VP.marcas.get(i)||[]).filter(m=>!VP.oculta||m.id!==VP.oculta);let h="";
+  const l=(VP.marcas.get(i)||[]).filter(m=>!VP.oculta||m.id!==VP.oculta),noche=vpPref().noche;let h="";
   const caja=(b,cls,st)=>`<i class="${cls}" style="left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;width:${b.w.toFixed(1)}px;height:${b.h.toFixed(1)}px;${st}"></i>`;
   for(const m of l){const c=colorInfo(m.color),fl=VP.flash===m.id?" flash":"";
-    for(const b of vpCajas(r,m.ini,m.fin))h+=m.color==="linea"?caja(b,"lin"+fl,`border-bottom-color:${c.css}`):caja(b,"fon"+fl,`background:${c.fondo}`)}
+    for(const b of vpCajas(r,m.ini,m.fin))h+=m.color==="linea"?caja(b,"lin"+fl,`border-bottom-color:${noche?filoOsc(PREF.lector.sub.cols.linea||FILO_OSC.linea,[0,0,0]):c.css}`):caja(b,"fon"+fl,noche?vpFilo(c.id):`background:${c.fondo}`)}
   if(VP.senal&&VP.senal.i===i)for(const b of vpCajas(r,VP.senal.ini,VP.senal.fin))h+=caja(b,"senal","");
   if(prev){const c=colorInfo(prev.color);for(const b of vpCajas(r,prev.ini,prev.fin))h+=prev.borrar?caja(b,"bor",""):prev.color==="linea"?caja(b,"lin",`border-bottom-color:${c.css}`):caja(b,"fon",`background:${c.fondo}`)}
   cont.innerHTML=h;
@@ -759,9 +793,29 @@ async function vpSubraya(i,a,b,borrar){
   const nuevo=borrar?null:(VP.marcas.get(i)||[]).find(m=>m.color===VP.color&&m.ini<=a&&m.fin>=b)||null;
   // 3.18: con Wikipedia, RAE e inglés en el aviso, como en los EPUB
   const cons=nuevo&&typeof consultasSub==="function"?consultasSub(nuevo.texto,VP.m&&VP.m.idioma,{abrir:()=>{const x=(VP.marcas.get(i)||[]).find(y=>y.id===nuevo.id);if(x)vpHojaMarca(x)},vocab:w=>{if(typeof vocAnadir==="function")vocAnadir(w,nuevo,{meta:VP.m,frase:vpFrase(i,nuevo.ini,nuevo.fin)})},consulta:k=>vpConsApunta(i,nuevo.id,k)}):null;
-  toast(borrar?"Subrayado borrado":"Subrayado guardado",{label:"Deshacer",fn:async()=>{vpQuitaAsas();const ahora=VP.marcas.get(i)||[];await vpGuardaPagina(i,deshaceLista(ahora,antes,nueva),ahora);vpPintaSubs(i)}},cons?(()=>{const x=document.createElement("div");x.className="toast-ext";x.append(cons);return x})():undefined);
+  toast(borrar?"Subrayado borrado":"Subrayado guardado",{label:"Deshacer",fn:()=>vpDeshace(i,antes,nueva)},cons?(()=>{const x=document.createElement("div");x.className="toast-ext";x.append(cons);return x})():undefined);
+  vpColocaAviso(nuevo||(borrar?null:{cap:i,ini:a,fin:b}));
   return nuevo;
 }
+/* 3.27: el aviso del subrayado, como en los EPUB: se quita al tocar el texto o pasar página, sale arriba si abajo taparía lo recién
+   subrayado, y «Deshacer» se puede «Rehacer» */
+function vpColocaAviso(m){$("#toast").classList.add("sub-av");avisoAlto(m?vpRects(m):[])}
+async function vpDeshace(i,antes,nueva){
+  vpQuitaAsas();const ahora=(VP.marcas.get(i)||[]).map(m=>({...m}));await vpGuardaPagina(i,deshaceLista(ahora,antes,nueva),ahora);vpPintaSubs(i);
+  const tras=(VP.marcas.get(i)||[]).map(m=>({...m}));
+  toast("Subrayado deshecho",{label:"Rehacer",fn:async()=>{const x=VP.marcas.get(i)||[];await vpGuardaPagina(i,deshaceLista(x,ahora,tras),x);vpPintaSubs(i)}});vpColocaAviso(null);
+}
+// las cajas de un subrayado en la pantalla (en la página o en «Leer como texto»)
+function vpRects(m){
+  const el=VP.els.get(m.cap);if(!el||!el.isConnected)return [];
+  if(VP.vista==="texto")return [...el.querySelectorAll(".vt-c [data-o]")].filter(x=>+x.dataset.o>=m.ini&&+x.dataset.o<m.fin).flatMap(x=>[...x.getClientRects()]);
+  const R=vpGeoListo(m.cap);if(!R)return [];const c=el.getBoundingClientRect(),ox=parseFloat(el.style.getPropertyValue("--ox"))||0,oy=parseFloat(el.style.getPropertyValue("--oy"))||0;
+  return vpCajas(R,m.ini,m.fin).map(b=>({left:b.x+c.left-ox,right:b.x+b.w+c.left-ox,top:b.y+c.top-oy,bottom:b.y+b.h+c.top-oy,width:b.w}));
+}
+// cambia el color de un subrayado (atajos 1 a 5)
+async function vpColorDe(id,color){const m=vpTodas().find(x=>x.id===id);if(!m)return;PREF.lector.color=VP.color=color;guardaPref();
+  await vpGuardaPagina(m.cap,(VP.marcas.get(m.cap)||[]).map(x=>x.id===id?{...x,color}:{...x}));await vpPintaSubs(m.cap);const n=vpTodas().find(x=>x.id===id);if(n)vpAsas(n);
+  toast("Subrayado · "+colorInfo(color).nombre);vpColocaAviso(n)}
 /* 3.7: el subrayado en curso, en su propia capa (los demás no se vuelven a pintar en cada movimiento del dedo) */
 function vpPrev(g,prev){
   if(!g)return;
@@ -795,7 +849,7 @@ function vpAsas(m){
     b.style.cssText=`left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;--h:${h.toFixed(1)}px`;
     b.addEventListener("pointerdown",e=>{const mm=vpTodas().find(y=>y.id===m.id);if(mm&&VP.cogeAsa)VP.cogeAsa(e,cual,mm)});box.appendChild(b)};
   asa("ini",r0.left,r0.top,r0.height);asa("fin",r1.right,r1.top,r1.height);
-  box._p=VP.pag;s.appendChild(box);VP.asas=box;clearTimeout(VP.asasT);VP.asasT=setTimeout(vpQuitaAsas,12000);
+  box._p=VP.pag;box._id=m.id;s.appendChild(box);VP.asas=box;clearTimeout(VP.asasT);VP.asasT=setTimeout(vpQuitaAsas,12000);
 }
 function vpQuitaAsas(){clearTimeout(VP.asasT);if(VP.asas){VP.asas.remove();VP.asas=null}}
 // la geometría de una página si ya está calculada (vpGeo la guarda en VP.txt)
@@ -809,7 +863,7 @@ async function vpAjustaMarca(i,m,x,y){
   const n=nueva.find(z=>z.color===m.color&&z.ini<=a&&z.fin>=b);
   if(n){const nota=[m.nota,n.nota].filter(Boolean).join("\n"),extra={...m,...heredado(m,n)};delete extra.ini;delete extra.fin;delete extra.texto;delete extra.textoRes;Object.assign(n,extra,{id:m.id,nota,mod:Date.now()})}
   await vpGuardaPagina(i,nueva,antes);vpPintaSubs(i);
-  toast("Subrayado cambiado",{label:"Deshacer",fn:async()=>{vpQuitaAsas();const ahora=VP.marcas.get(i)||[];await vpGuardaPagina(i,deshaceLista(ahora,antes,nueva),ahora);vpPintaSubs(i)}});
+  toast("Subrayado cambiado",{label:"Deshacer",fn:()=>vpDeshace(i,antes,nueva)});vpColocaAviso(n);
   return n||null;
 }
 // el subrayado bajo un punto
@@ -907,7 +961,8 @@ function vpEnlazaSub(s){
     vibra();const [a,b]=vpAjusta(r.t,g.a,g.b);vpPrev(g,{ini:a,fin:b,color:g.color})};
   z.addEventListener("scroll",()=>{if(VP.asas&&!VP.subrayando)vpQuitaAsas()},{passive:true});
   z.addEventListener("pointerdown",e=>{if(VP.asas&&!(e.target.closest&&e.target.closest(".asa")))vpQuitaAsas();
-    if(e.isPrimary===false||VP.pinza){VP.cancelaGesto();return}const pg=VP.doc&&pagDe(e);if(!pg)return;VP.supr=false;
+    if(e.isPrimary===false||VP.pinza){VP.cancelaGesto();return}VP.supr=false;const pg=VP.doc&&pagDe(e);if(!pg)return;   // 3.27: también al tocar fuera de la página: si no, tras subrayar el margen no respondía
+
     if(VP.modo!=="off"){e.preventDefault();VP.supr=true;empieza(e,pg);return}
     // 3.11.1: el Apple Pencil y la velocidad de Aa › Subrayado valen también en los PDF
     const S=PREF.lector.sub||{},largo=(SUB_VEL[S.vel]||SUB_VEL.normal).largo;
