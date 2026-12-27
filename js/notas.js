@@ -283,6 +283,7 @@ function ngPinta(cont){
           <button class="btn" data-ngcuad ${l.length?"":"disabled"}>${icono("cuaderno")}Cuaderno con esto</button>
           <button class="btn" data-ngexp ${l.length?"":"disabled"}><span data-i="compartir"></span>Exportar lo que se ve</button>
           <button class="btn" data-ngtemas ${l.length?"":"disabled"}>${icono("xray")}Temas</button>
+          ${etqs.length?`<button class="btn" data-ngetqs><span aria-hidden="true">#</span>&nbsp;Etiquetas</button>`:""}
           <button class="btn" data-ngcifras>${icono("grafica")}Cifras</button>
         </div>
         ${vs.length?`<div class="lab" id="ng-vl">Tus vistas</div><ul class="lista-m ng-vl" aria-labelledby="ng-vl">${vs.map(v=>`<li><span>${esc(v.n)}<small>${esc(filtroTexto(v.f))}</small></span><button class="btn icono" data-ngvx="${esc(v.id)}" aria-label="Quitar la vista «${esc(v.n)}»">✕</button></li>`).join("")}</ul>`:""}
@@ -383,6 +384,7 @@ function elegirDeLista(o){
     if(t.closest("[data-ngacc]")){NG.acc=!NG.acc;store.set("bib.ng-mas",NG.acc?1:0);ngPinta();return}
     if(t.closest("[data-ngrep]")){if(typeof repasar==="function")repasar(repOrdena(ngVisibles(),NG.libro&&NG.orden==="libro"),{titulo:"Repasar · "+filtroTexto(ngFiltro())});return}
     if(t.closest("[data-ngtemas]")){if(typeof abrirTemas==="function")abrirTemas(ngVisibles(),filtroTexto(ngFiltro()));return}
+    if(t.closest("[data-ngetqs]")){abrirEtiquetas();return}   // 3.27
     if(t.closest("[data-ngcifras]")){if(typeof abrirCifras==="function")abrirCifras();return}
     if(t.closest("[data-ngcuad]")){if(typeof cuadernoDeFiltro==="function")cuadernoDeFiltro(ngFiltro(),ngVisibles());return}
     if(t.closest("[data-ngexp]")){if(typeof exportarMarcas==="function")exportarMarcas(ngVisibles(),filtroTexto(ngFiltro()));return}

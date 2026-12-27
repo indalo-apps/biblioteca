@@ -117,6 +117,7 @@ function hayFuente(k){
 const norm=s=>String(s||"").replace(/\s+/g," ").trim();
 const sinBlandos=s=>String(s==null?"":s).replace(/\u00ad/g,"");   // 3.24: sin los guiones blandos que traen algunos libros para partir palabras
 
+const TZ_MIN=150000;   // letras de un capítulo a partir de las que se esconde lo que está lejos
 class Lector{
   constructor(o){
     this.stage=o.stage;this.view=o.view;this.cols=o.cols;this.safe=o.safe;this.cb=o.cb||{};
@@ -307,7 +308,7 @@ class Lector{
     this.medidas();
     const c=this.cols.style;
     this.cols.querySelectorAll(".capa-m,.capa-b").forEach(c=>{c.innerHTML=""});this.capaK=null;
-    this.continuo=!!this.pref.continuo;
+    this.continuo=!!this.pref.continuo;if(this.continuo)this.ventana();
     this.view.classList.toggle("continuo",this.continuo);
     if(this.continuo){c.transition="none";c.width=this.VW+"px";c.height="auto";c.columnWidth="auto";c.columnGap="normal";c.columns="auto";
       const cw=this.view.clientWidth-this.izq;if(cw>0&&cw<this.VW)c.width=cw+"px"}   // 3.22: clientWidth, sin la barra de desplazamiento
@@ -333,7 +334,7 @@ class Lector{
       const {raiz,urls,css}=await EPUB.capitulo(this.libro,i,true,(this.pref.estilo||"libro")!=="app");
       this.liberar();this.urls=urls;this.estiloEl.textContent=css||"";
       this.cols.replaceChildren(raiz);this.raiz=raiz;this.cap=i;
-      this.T=EPUB.textoNodos(raiz);this.Tt=null;this.tokenizar();
+      this.T=EPUB.textoNodos(raiz);this.Tt=null;this.tokenizar();this.trocea();
       const imgs=[...raiz.getElementsByTagName("img")];
       await Promise.all(imgs.map(im=>im.decode?im.decode().catch(()=>{}):Promise.resolve()));
       raiz.classList.toggle("solo-img",this.T.total<30&&imgs.length>0);
@@ -357,6 +358,27 @@ class Lector{
       this.emitir();
     }finally{this.cargando=false;this.tCap=performance.now()}
     return true;
+  }
+  /* ---------- 3.27: capítulos enormes ----------
+     Con todo el libro en un solo archivo (1 MB de texto son unas 900 columnas), el navegador volvía a dibujarlo entero en cada página:
+     cerca de un segundo en un procesador lento. Partirlo en capítulos movería los subrayados ya hechos, así que se queda como está y
+     lo que cae lejos de la página que se ve se esconde (visibility: hidden): sigue ocupando su sitio, se puede medir y no se dibuja.
+     tz: trozos del capítulo en orden, con dónde empieza y acaba su texto. Solo pasando páginas; en continuo no hace falta. */
+  trocea(){
+    this.tz=null;this.tzV=null;if(this.T.total<TZ_MIN)return;
+    const out=[],anda=(el,off)=>{const n=el.textContent.length;
+      if(n<3000||!el.firstElementChild||[...el.childNodes].some(x=>x.nodeType===3&&/\S/.test(x.data))){out.push({el,ini:off,fin:off+n});return off+n}
+      for(const x of el.childNodes)off=x.nodeType===1?anda(x,off):off+(x.nodeType===3?x.data.length:0);return off};
+    anda(this.raiz,0);if(out.length>8)this.tz=out;
+  }
+  ventana(){
+    if(!this.tz||!this.tok)return;
+    if(this.continuo){if(this.tzV)this.tz.forEach(t=>t.el.classList.remove("lejos"));this.tzV=null;return}
+    const a=this.primeroEn(Math.max(0,this.pag-2)),b=this.primeroEn(this.pag+3),A=a<this.tok.len?this.tok.s[a]:0,B=b<this.tok.len?this.tok.s[b]:this.T.total;
+    const v=new Set(this.tz.filter(t=>t.fin>=A&&t.ini<=B));
+    if(!this.tzV)this.tz.forEach(t=>t.el.classList.toggle("lejos",!v.has(t)));
+    else{for(const t of this.tzV)if(!v.has(t))t.el.classList.add("lejos");for(const t of v)t.el.classList.remove("lejos")}
+    this.tzV=v;
   }
   tokenizar(){
     const s=[],e=[],n=[],re=/\S+/g;
@@ -494,6 +516,7 @@ class Lector{
   /* ---------- páginas ---------- */
   mover(anima){
     if(this.asas&&(this.asas.pag!==this.pag||this.asas.cap!==this.cap))this.quitaAsas();
+    this.ventana();
     if(this.continuo){this.pt=null;return}
     const c=this.cols.style;
     c.transition=anima&&!matchMedia("(prefers-reduced-motion: reduce)").matches?"transform .2s ease":"none";

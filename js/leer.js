@@ -33,7 +33,7 @@ let guardaT=null;
 function guardarPos(ya){if(ya&&L&&lector&&lector.continuo&&!$("#lector").hidden)lector.alDia();   // 3.22: con el texto aún moviéndose, la posición de ahora
   clearTimeout(guardaT);if(ya)guardaL(true);else guardaT=setTimeout(()=>guardaL(false),700)}
 /* 3.24: del libro abierto se guarda solo lo que ha cambiado desde la última vez (L._f), sobre la ficha que haya en ese momento */
-const CAMPOS_L=["pos","prog","ultimo","abierto","posD","posN","posAqui","tiempo","terminado","paraLeer","estT","cpp","cppK","marcadores"],CAMPOS_PRISA=["terminado","paraLeer","estT","marcadores"];
+const CAMPOS_L=["pos","prog","ultimo","abierto","posD","posN","posAqui","tiempo","terminado","paraLeer","estT","cpp","cppK","cpps","marcadores"],CAMPOS_PRISA=["terminado","paraLeer","estT","marcadores"];
 const fotoL=l=>{const f={};for(const k of CAMPOS_L)f[k]=JSON.stringify(l[k]);return f};
 async function guardaL(ya){
   const l=L;if(!l)return;const antes=l._f||{},ahora=fotoL(l),ks=CAMPOS_L.filter(k=>ahora[k]!==antes[k]);if(!ks.length)return;
@@ -56,10 +56,44 @@ function midePaginas(){
   if(!L||!lector||!lector.tok||lector.barra)return;   // con la página acortada del modo Subrayar no se mide
   const P=PREF.lector,k=[fsActual(),P.guiones!==false,P.lh,P.margen,P.fuente,P.tema,P.negrita,lector.W,lector.H,!!P.continuo,P.le||0,P.pe||0,lector.pref.pistas||0].join(",");
   if(L.cppK===k)return;
+  // 3.27: ya medido otras veces con estos ajustes (por ejemplo, con el iPad de pie y tumbado)
+  if(L.cpps&&L.cpps[k]>0){L.cpp=L.cpps[k];L.cppK=k;return}
+  mideLibro(k);
+  // un libro sin capítulos que sirvan de muestra se mide, como antes, con el que se esté leyendo
   const np=lector.npag*(lector.dos?2:1);
-  if(np>=3&&(L.longs[lector.cap]||0)>2500){L.cpp=L.longs[lector.cap]/np;L.cppK=k;return}
+  if(L.cppSin===k&&np>=3&&(L.longs[lector.cap]||0)>2500){L.cpp=L.longs[lector.cap]/np;L.cppK=k;return}
   // 3.26: en la portada o en un capítulo corto, por las letras que caben: así el total de páginas no salta al llegar al primer capítulo largo
   if(L.cppE!==k){const lh=parseFloat($("#lector").style.getPropertyValue("--lrh"))||32;L.cppE=k;L.cpp=Math.max(80,CPP_LLENO*lector.W/lector.anchoLetra()*lector.H/lh)}
+}
+/* 3.27: el total de páginas, estable. Se maquetan aparte, sin que se vean, hasta seis capítulos repartidos por el libro (siempre los
+   mismos) y de ahí sale cuántas letras caben por página. Antes se medía con el capítulo largo en el que se estuviera y el total cambiaba
+   según por dónde se abriera el libro. Se hace una vez por libro y ajustes de letra, a ratos cortos, y se guarda (cpps, hasta ocho). */
+let MIDE=null;
+async function mideLibro(k){
+  if(MIDE&&MIDE.k===k&&MIDE.l===L)return;const l=L,yo=MIDE={k,l},vale=()=>MIDE===yo&&L===l&&LIB&&lector&&!$("#lector").hidden;
+  const lib=LIB,ls=l.longs.map((n,i)=>({n,i})).filter(x=>x.n>2500&&x.n<TZ_MIN),m=Math.min(6,ls.length),sel=[];
+  for(let j=0;j<m;j++)sel.push(ls[Math.floor((j+.5)*ls.length/m)]);
+  if(!sel.length){l.cppSin=k;return}
+  let letras=0,pags=0;
+  try{
+    if(document.fonts)await document.fonts.ready;await sleep(500);
+    for(const x of sel){
+      if(!vale())return;const {raiz,urls}=await EPUB.capitulo(lib,x.i,true,false);
+      if(!vale()){urls.forEach(u=>URL.revokeObjectURL(u));return}
+      const caja=document.createElement("div"),c=lector.cols.cloneNode(false),W=lector.W,g=lector.gap;caja.className="mide-caja";caja.setAttribute("aria-hidden","true");caja.inert=true;
+      Object.assign(c.style,{width:W+"px",height:lector.H+"px",columns:"",columnWidth:W+"px",columnGap:g+"px",transform:"none",transition:"none",marginLeft:"0"});
+      c.append(raiz);caja.append(c);$("#lt-stage").append(caja);
+      try{await Promise.all([...raiz.getElementsByTagName("img")].map(im=>im.decode?im.decode().catch(()=>{}):0));
+        if(vale()&&c.isConnected){pags+=Math.max(1,Math.round((c.scrollWidth+g)/(W+g)));letras+=x.n}}
+      finally{caja.remove();urls.forEach(u=>URL.revokeObjectURL(u))}
+      await sleep(30);
+    }
+    if(!vale()||lector.barra)return;if(!pags){l.cppSin=k;return}
+    // lo que cabe en una página llena (cada capítulo acaba, de media, a media página) y, con eso, las páginas de cada capítulo
+    const llena=letras/Math.max(sel.length*.5,pags-sel.length*.5),P=l.longs.reduce((a,n)=>a+Math.max(1,Math.ceil(n/llena)),0);
+    l.cpp=Math.max(80,l.total/Math.max(1,P));l.cppK=k;const o=Object.entries(l.cpps||{}).filter(([q])=>q!==k).slice(-7);l.cpps=Object.fromEntries([...o,[k,l.cpp]]);
+    const r=RIT.prev;lector.emitir(true);RIT.prev=r;   // se vuelve a escribir la página y el total, sin contarlo como pasar página
+  }catch(e){l.cppSin=k}finally{if(MIDE===yo)MIDE=null}
 }
 const CPP_LLENO=.85;   // parte de la página que ocupan de verdad las letras (finales de párrafo, títulos…)
 const cpp=()=>L&&L.cpp||1500;
@@ -384,9 +418,13 @@ function quitaAvisoSub(){const t=$("#toast");if(t.classList.contains("sub-av"))t
 function colocaAvisoSub(id){
   const t=$("#toast");t.classList.add("sub-av");AVISO_PAG=lector?lector.cap+":"+lector.pag:"";
   const m=id&&lector&&lector.marcas.find(x=>x.id===id);if(!m||m._i==null)return;
-  const y0=t.offsetTop-18,y1=t.offsetTop+t.offsetHeight+18,x0=(innerWidth-t.offsetWidth)/2,x1=innerWidth-x0;
-  let tapa=false;try{tapa=[...lector.rangoOff(m._i,m._f).getClientRects()].some(r=>r.width&&r.right>x0&&r.left<x1&&r.bottom>y0&&r.top<y1)}catch(_){}
-  t.classList.toggle("alto",tapa);
+  let rs=[];try{rs=[...lector.rangoOff(m._i,m._f).getClientRects()]}catch(_){}
+  avisoAlto(rs);
+}
+// el aviso, arriba si abajo taparía alguna de estas cajas (3.27: también lo usan los PDF)
+function avisoAlto(rs){
+  const t=$("#toast"),y0=t.offsetTop-18,y1=t.offsetTop+t.offsetHeight+18,x0=(innerWidth-t.offsetWidth)/2,x1=innerWidth-x0;
+  t.classList.toggle("alto",rs.some(r=>r.width&&r.right>x0&&r.left<x1&&r.bottom>y0&&r.top<y1));
 }
 // 3.26: «Deshacer» lo dice y se puede volver atrás, por si se ha tocado sin querer
 async function deshaceSub(partes){

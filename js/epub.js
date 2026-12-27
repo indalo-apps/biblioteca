@@ -336,19 +336,19 @@ async function paginasImpresas(libro){
 /* Importar: recorre todos los capítulos una vez para saber cuánto texto tiene cada uno y dónde empieza cada apartado del índice. */
 async function importar(datos,alProgreso){
   const libro=await abrir(datos);
-  const n=libro.spine.length,longs=[];
+  const n=libro.spine.length,longs=[];let algo=false;
   const porCap=new Map();libro.toc.forEach(t=>{if(!porCap.has(t.cap))porCap.set(t.cap,[]);porCap.get(t.cap).push(t)});
   const plCap=new Map(),pl=[];(libro.pl||[]).forEach(t=>{if(!plCap.has(t.cap))plCap.set(t.cap,[]);plCap.get(t.cap).push(t)});
   for(let i=0;i<n;i++){
     const {raiz}=await capitulo(libro,i,false);
-    const T=textoNodos(raiz);longs.push(T.total);
+    const T=textoNodos(raiz);longs.push(T.total);if(!algo)algo=!!raiz.querySelector("img")||T.nodos.some(x=>/\S/.test(x.data));
     (porCap.get(i)||[]).forEach(t=>{t.off=posicionDeId(T,raiz,t.frag)});
     (plCap.get(i)||[]).forEach(t=>pl.push({cap:i,off:posicionDeId(T,raiz,t.frag),label:t.label}));
     if(alProgreso&&(i%4===0||i===n-1))alProgreso(i+1,n);
     if(i%8===7)await new Promise(r=>setTimeout(r,0));
   }
   libro.toc.forEach(t=>{delete t.frag});
-  return {libro,meta:libro.meta,longs,pl:pl.length>=5?pl:[],toc:libro.toc.map(({label,cap,off,nivel})=>({label,cap,off:off||0,nivel})),limpieza:LIMPIEZA};
+  return {libro,meta:libro.meta,longs,pl:pl.length>=5?pl:[],toc:libro.toc.map(({label,cap,off,nivel})=>({label,cap,off:off||0,nivel})),limpieza:LIMPIEZA,vacio:!algo};
 }
 
 return {abrir,soloMeta,isbnTexto,isbnsDe,capitulo,portada,textoNodos,posicionDeId,importar,paginasImpresas,LIMPIEZA,limpiaAutor};

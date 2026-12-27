@@ -13,10 +13,11 @@ function iosVersion(){const sv=UA.match(/Version\/(\d+)(?:\.(\d+))?.*Safari/);if
 function isStandalone(){return matchMedia("(display-mode: standalone)").matches||navigator.standalone===true}
 addEventListener("beforeinstallprompt",ev=>{ev.preventDefault();diferido=ev;avisoInstalar()});
 addEventListener("appinstalled",()=>{diferido=null;store.set("bib.inst-oculto",1);cerrarHoja(true);avisoInstalar()});
+const dondeInst=()=>IS_IPAD?"tu iPad":IS_IOS?"tu iPhone":IS_ANDROID?"tu móvil":"tu ordenador";
 function avisoInstalar(){
   const c=$("#aviso-inst");
   if(isStandalone()||store.get("bib.inst-oculto",0)||(!IS_IOS&&!IS_ANDROID&&!diferido)){c.innerHTML="";document.body.style.paddingBottom="";return}
-  c.innerHTML=`<div class="inst"><img src="iconos/icon-192.png" alt=""><div><b>Instálala en tu móvil</b><br>Tenla en la pantalla de inicio, como una app. Así el iPhone no borrará tus libros aunque pases días sin abrirla.</div><button class="btn" id="ib-how">${diferido?"Instalar":"Ver cómo"}</button><button class="x" id="ib-x" aria-label="No mostrar más el aviso de instalar">×</button></div>`;
+  c.innerHTML=`<div class="inst"><img src="iconos/icon-192.png" alt=""><div><b>Instálala en ${dondeInst()}</b><br>${IS_IOS||IS_ANDROID?"Tenla en la pantalla de inicio, como una app.":"Tenla como una app más, en su propia ventana."}${IS_IOS?` Así el ${IS_IPAD?"iPad":"iPhone"} no borrará tus libros aunque pases días sin abrirla.`:""}</div><button class="btn" id="ib-how">${diferido?"Instalar":"Ver cómo"}</button><button class="x" id="ib-x" aria-label="No mostrar más el aviso de instalar">×</button></div>`;
 }
 $("#aviso-inst").addEventListener("click",e=>{if(e.target.closest("#ib-how"))abrirInstalar();if(e.target.closest("#ib-x")){store.set("bib.inst-oculto",1);avisoInstalar()}});
 async function instalarYa(){if(!diferido)return;diferido.prompt();try{await diferido.userChoice}catch(e){}diferido=null}
@@ -47,7 +48,10 @@ function abrirInstalar(){
   }else if(IS_ANDROID){
     body=`<p>En el móvil Android, con Chrome:</p><ol class="steps-list"><li><span>Toca el menú ${DOTS_SVG} (arriba a la derecha).</span></li><li><span>Elige <b>«Añadir a pantalla de inicio»</b> o <b>«Instalar aplicación»</b>.</span></li><li><span>Pulsa <span class="kbd">Instalar</span>. El icono aparecerá en tu pantalla de inicio.</span></li></ol>`;
   }else{
-    body=`<p>Está pensada para el móvil: abre este mismo enlace en el teléfono y sigue los pasos que salen allí.</p><ol class="steps-list"><li><span>En el ordenador también se puede instalar con Chrome o Edge: busca el icono de instalar ${PLUS_SVG} a la derecha de la barra de direcciones.</span></li></ol>`;
+    const mac=/Macintosh/.test(UA),saf=mac&&/Safari/.test(UA)&&!/Chrome|Chromium|Edg|Firefox/.test(UA);
+    body=(saf?`<p>En el Mac, con Safari:</p><ol class="steps-list"><li><span>En el menú de arriba, abre <b>Archivo</b> y elige <b>«Añadir al Dock…»</b> (o el botón Compartir ${SHARE_SVG} › «Añadir al Dock»).</span></li><li><span>Pulsa <span class="kbd">Añadir</span>. <b>Biblioteca</b> queda en el Dock y en Launchpad.</span></li></ol><p class="hint">Hace falta macOS Sonoma (14) o posterior. La app del Dock guarda sus libros aparte de los de Safari.</p>`
+      :`<p>En el ordenador, con Chrome o Edge:</p><ol class="steps-list"><li><span>Busca el icono de instalar ${PLUS_SVG} a la derecha de la barra de direcciones y pulsa <b>«Instalar»</b>.</span></li></ol>${mac?`<p>Con Safari: menú <b>Archivo › «Añadir al Dock…»</b>.</p>`:""}`)
+      +`<p>También puedes tenerla en el iPhone, el iPad o el móvil: abre allí este mismo enlace y sigue los pasos.</p>`;
   }
   const h=abrirHoja("Instalar la app",`<div class="about"><img src="iconos/icon-192.png" alt="" width="56" height="56"><span class="hint" style="margin:0">Gratis, sin tienda y sin registrarse</span></div>${body}<p class="hint">Una vez instalada se abre a pantalla completa, funciona sin conexión y se actualiza sola.</p>`,diferido?`<button class="btn primario block" id="inst-now">Instalar ahora</button>`:null);
   const c=h.querySelector("#inst-copy");if(c)c.addEventListener("click",async()=>{toast(await copiarTexto(location.origin+location.pathname)?"Enlace copiado":"No se ha podido copiar")});
@@ -94,6 +98,7 @@ addEventListener("focus",()=>buscarVersion());addEventListener("pageshow",()=>bu
 (async function(){
   if(document.readyState==="loading")await new Promise(r=>document.addEventListener("DOMContentLoaded",r,{once:true}));   // 2.27: que todos los scripts estén cargados antes de arrancar
   aplicaTema();iconos();
+  await GRANDE.listo();   // 3.27: vocabulario, Wikipedia y cuadernos, antes de que nadie los use
   if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{});
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   if(!(await DB.prueba()))$("#aviso-guardado").hidden=false;

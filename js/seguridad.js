@@ -156,7 +156,7 @@ async function verPlan(j,titulo){
      <button class="btn block" data-cerrar="1" style="margin-top:8px">${nada?"Cerrar":"Cancelar"}</button>`);
   h.addEventListener("click",async e=>{
     const b=e.target.closest("[data-x]");if(!b)return;
-    if(b.dataset.x==="seg-json"){await entregar(new Blob([JSON.stringify(j)],{type:"application/json"}),"Biblioteca copia "+new Date(j.fecha||Date.now()).toISOString().slice(0,10)+".json");return}
+    if(b.dataset.x==="seg-json"){await entregar(new Blob([JSON.stringify(j)],{type:"application/json"}),"Biblioteca copia "+hoyK(new Date(j.fecha||Date.now()))+".json");return}
     if(b.dataset.x==="seg-ok"){b.disabled=true;const pg=!!(h.querySelector("#seg-pag")||{}).checked;
       try{await segAplica(p,pg);cerrarHoja(true);
         const partes=[];if(p.marcas.length)partes.push(segPl(p.marcas.length,"subrayado","subrayados"));if(p.notas.length)partes.push(segPl(p.notas.length,"nota","notas"));

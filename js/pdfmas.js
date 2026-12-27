@@ -195,24 +195,27 @@ function vtPrepara(r){
   par.forEach((q,k)=>{q.ini=k?q.ini:0;q.fin=k+1<par.length?par[k+1].ini:t.length;q.tit=q.lin.every(grande)&&q.lin.length<=4;delete q.lin});
   return {par,hid};
 }
+// 3.27: el fondo y la letra del tema, si es oscuro (también «Silencio», que lo es siempre); si no, null
+function vtOscuro(){const s=$("#visor-pdf"),cs=getComputedStyle(s),nu=v=>(v.match(/[\d.]+/g)||[]).slice(0,3).map(Number),bg=nu(cs.backgroundColor),fg=nu(cs.color);
+  return bg.length===3&&fg.length===3&&lumR(bg)<lumR(fg)?{bg,fg}:null}
 function vtHTML(i,r,prev){
   const t=r.t,{par,hid}=r.vt;
   if(!par.length)return `<p class="vt-vacio">Esta página no tiene texto (es una imagen o un escaneo). Toca «Pág. ${i+1}» para verla.</p>`;
-  const marcas=(VP.marcas.get(i)||[]).filter(m=>!VP.oculta||m.id!==VP.oculta),osc=lectorOscuro(),sn=VP.senal&&VP.senal.i===i?VP.senal:null;
+  const marcas=(VP.marcas.get(i)||[]).filter(m=>!VP.oculta||m.id!==VP.oculta),osc=vtOscuro(),sn=VP.senal&&VP.senal.i===i?VP.senal:null;
   const oculto=(a,b)=>hid.some(([x,y])=>a>=x&&b<=y);
   // 3.6: lo buscado, señalado también en «Leer como texto»
   // (r.p junta los espacios seguidos: pmap pasa de su posición a la del texto de la página)
   const bus=[];if(VP.busca&&r.p){
-    if(!r.pmap){const pm=[];let ant=false;for(let k=0;k<t.length;k++){const w=/\s/.test(t[k]);if(w&&ant)continue;pm.push(k);ant=w}r.pmap=pm}
+    vpMapaP(r);
     const L=VP.busca.length;let k=r.p.indexOf(VP.busca);
     while(k>=0&&bus.length<200){const a=r.pmap[k],b=r.pmap[k+L-1];if(a!=null&&b!=null)bus.push([a,b+1]);k=r.p.indexOf(VP.busca,k+L)}}
   const cortes=new Set();hid.forEach(([x,y])=>{cortes.add(x);cortes.add(y)});
   const estilo=(o,e,sp)=>{
     const dentro=m=>sp?m.ini<=o&&m.fin>=e:m.ini<e&&m.fin>o;
     let cls="",st="",mid="";
-    if(prev&&dentro(prev)){if(prev.borrar)cls+=" vt-bor";else{const c=colorInfo(prev.color);st=prev.color==="linea"?`text-decoration-line:underline;-webkit-text-decoration-line:underline;text-decoration-color:${c.css};-webkit-text-decoration-color:${c.css};text-decoration-thickness:2px;text-underline-offset:3px`:`background:${osc?c.fondoN:c.fondo}`}}
+    if(prev&&dentro(prev)){if(prev.borrar)cls+=" vt-bor";else{const c=colorInfo(prev.color);st=prev.color==="linea"?`text-decoration-line:underline;-webkit-text-decoration-line:underline;text-decoration-color:${c.css};-webkit-text-decoration-color:${c.css};text-decoration-thickness:2px;text-underline-offset:3px`:osc?vpFilo(prev.color,osc.bg,osc.fg):`background:${c.fondo}`}}
     else{const m=marcas.find(dentro);if(m){const c=colorInfo(m.color);mid=m.id;
-      st=m.color==="linea"?`text-decoration-line:underline;-webkit-text-decoration-line:underline;text-decoration-color:${c.css};-webkit-text-decoration-color:${c.css};text-decoration-thickness:2px;text-underline-offset:3px`:`background:${osc?c.fondoN:c.fondo}`;if(VP.flash===m.id)cls+=" vt-fl"}}
+      st=m.color==="linea"?`text-decoration-line:underline;-webkit-text-decoration-line:underline;text-decoration-color:${c.css};-webkit-text-decoration-color:${c.css};text-decoration-thickness:2px;text-underline-offset:3px`:osc?vpFilo(m.color,osc.bg,osc.fg):`background:${c.fondo}`;if(VP.flash===m.id)cls+=" vt-fl"}}
     if(sn&&dentro(sn))cls+=" vt-sn";
     if(!sp&&bus.some(([a,b])=>a<e&&b>o))cls+=" vt-bu";
     return (cls?` class="${cls.trim()}${sp?" vt-s":""}"`:sp?` class="vt-s"`:"")+(st?` style="${st}"`:"")+(mid?` data-mid="${esc(mid)}"`:"");
