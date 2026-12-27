@@ -36,6 +36,9 @@
 /* 3.13: arrastrar colecciones */
 #lat-cols .lat-i{position:relative}
 #lat-cols .lat-i.arrastrando{opacity:.45}
+/* 3.29: colección donde caerá el libro que se arrastra: marco grueso y letra gruesa, no solo color */
+.lat-i.suelta-lib,.sub-b.suelta-lib{outline:3px solid var(--foco);outline-offset:-3px;font-weight:700}
+.arr-n{position:fixed;left:-999px;top:0;padding:8px 14px;border-radius:10px;background:var(--fg);color:var(--bg);font-weight:700}
 #lat-cols .lat-i.drop-antes::before,#lat-cols .lat-i.drop-despues::after{content:"";position:absolute;left:.5rem;right:.5rem;height:3px;border-radius:2px;background:var(--foco)}
 #lat-cols .lat-i.drop-antes::before{top:-2px}
 #lat-cols .lat-i.drop-despues::after{bottom:-2px}

@@ -103,6 +103,41 @@ $("#lat-cols").addEventListener("dragend",()=>{COL_ARR=null;colDropLimpia()});
 $("#lat-cols").addEventListener("drop",async e=>{const d=colDestino(e),c=COL_ARR;colDropLimpia();COL_ARR=null;if(!d)return;e.preventDefault();
   const her=colHermanas(c).filter(x=>x!==c),i=her.indexOf(d.b.dataset.ncol),ante=d.antes?her[i]:(her[i+1]||"");
   if(colMueve(c,ante)){avisaCambio();await renderBiblio()}});
+/* 3.29: arrastrar un libro (o los elegidos) hasta una colección: de la barra lateral o de las de dentro que salen arriba.
+   Solo donde se ve la barra lateral. Se añade, sin quitarlo de las demás. En el iPad, manteniendo el dedo. */
+let LIB_ARR=null,libAbreT=0,libEn=null;
+const latVisible=()=>{const l=$("#lateral");return !!l&&l.offsetWidth>0};
+// La portada es una imagen, que el navegador arrastraría por su cuenta (y como si fuera un archivo): se arrastra el botón entero
+document.addEventListener("pointerdown",e=>{const b=e.target.closest&&e.target.closest(".lib-p[data-abrir]");if(!b)return;
+  b.draggable=latVisible();b.querySelectorAll("img").forEach(i=>{i.draggable=false})},true);
+document.addEventListener("dragstart",e=>{LIB_ARR=null;const b=e.target.closest&&e.target.closest(".lib-p[data-abrir]");if(!b||!b.draggable)return;
+  const id=b.dataset.abrir,m=LIBROS.find(x=>x.id===id);if(!m)return;
+  LIB_ARR=SEL.on&&SEL.ids.has(id)?[...SEL.ids]:[id];const n=LIB_ARR.length;
+  e.dataTransfer.effectAllowed="copy";try{e.dataTransfer.setData("text/plain",n>1?`${n} libros`:m.titulo)}catch(x){}
+  if(n>1){const g=document.createElement("div");g.className="arr-n";g.textContent=`${n} libros`;document.body.append(g);e.dataTransfer.setDragImage(g,-12,-8);setTimeout(()=>g.remove(),0)}
+  document.body.classList.add("arr-libro")});
+const libDestino=e=>{if(!LIB_ARR||!e.target.closest)return null;const b=e.target.closest("#lateral .lat-i[data-nav=col]");if(b)return {b,c:b.dataset.ncol};
+  const s=FILTRO.vista==="col"&&e.target.closest("#b-sub .sub-b[data-sub]");return s?{b:s,c:s.dataset.sub}:null};
+function libMarca(b){if(libEn===b)return;if(libEn)libEn.classList.remove("suelta-lib");libEn=b;if(b)b.classList.add("suelta-lib")}
+function libFin(){clearTimeout(libAbreT);libAbreT=0;libMarca(null);if(LIB_ARR){LIB_ARR=null;latPliega()}document.body.classList.remove("arr-libro")}
+document.addEventListener("dragover",e=>{if(!LIB_ARR)return;const d=libDestino(e);libMarca(d?d.b:null);
+  if(d){e.preventDefault();e.dataTransfer.dropEffect="copy"}
+  // un grupo plegado se abre al quedarse encima, mientras dura el arrastre
+  const g=e.target.closest&&e.target.closest("#lateral [data-lg=cols],#lateral [data-lg=anio]");
+  if(!g){clearTimeout(libAbreT);libAbreT=0}
+  else if(!libAbreT)libAbreT=setTimeout(()=>{const c=document.getElementById("lat-g-"+g.dataset.lg);if(LIB_ARR&&c){c.hidden=false;g.setAttribute("aria-expanded","true")}},500)});
+document.addEventListener("dragend",libFin);
+document.addEventListener("drop",async e=>{const d=libDestino(e),ids=LIB_ARR;if(!ids)return;e.preventDefault();libFin();if(d)await colMete(ids,d.c)});
+async function colMete(ids,c){
+  const puestos=new Set(),n=ids.length,nom=COL.nombre(c),pinta=async()=>{await renderBiblio();selPinta()};
+  try{for(const id of ids)await DB.parche(id,r=>{const l=r.colecciones||[];if(l.includes(c))return;r.colecciones=[...l,c];puestos.add(id)})}
+  catch(x){await pinta();toast("No se ha podido guardar en la colección");return}
+  const k=puestos.size;if(!k){toast(n>1?`Los ${n} libros ya estaban en «${nom}»`:`Ya estaba en «${nom}»`);return}
+  await pinta();
+  const uno=k===1&&LIBROS.find(m=>puestos.has(m.id));
+  toast(uno?`«${uno.titulo}», en «${nom}»`:`${k} libros añadidos a «${nom}»`+(k<n?` (${n-k} ya ${n-k===1?"estaba":"estaban"})`:""),{label:"Deshacer",fn:async()=>{
+    for(const id of puestos)await DB.parche(id,r=>{r.colecciones=(r.colecciones||[]).filter(x=>x!==c)});await pinta();toast(k>1?`Quitados de «${nom}»`:`Quitado de «${nom}»`)}});
+}
 const LAT_PLEG0={cols:false,anio:true,vistas:false,carp:true};
 const latPlegado=g=>{const p=store.get("bib.lat-pleg",{})||{};return g in p?!!p[g]:!!LAT_PLEG0[g]};
 function latGrupo(g,titulo,items){
