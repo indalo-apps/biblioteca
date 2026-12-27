@@ -30,7 +30,7 @@ with sync_playwright() as p:
         pg.goto(URL); pg.wait_for_timeout(800); pg.evaluate("()=>{store.set('bib.inst-oculto',1);store.set('bib.como','rejilla');store.set('bib.como38',0)}")
         pg.reload(); pg.wait_for_timeout(800)
         ok(pg.evaluate("()=>FILTRO.como") == "titulos", "la cuadrícula sin títulos pasa una vez a «Con títulos»")
-        pg.set_input_files("#f-libro", ["tests/datos/prueba.epub", "tests/datos/prueba.pdf"]); pg.wait_for_timeout(4000)
+        pg.set_input_files("#f-libro", ["tests/datos/prueba.epub", "tests/datos/prueba.pdf"]); pg.wait_for_timeout(4000); pg.evaluate("()=>cerrarHoja(true)")   # 3.27: el resumen de varios libros
         i = pg.evaluate("()=>DB.todos('libros').then(l=>l.find(x=>x.tipo!=='pdf').id)")
         ip = pg.evaluate("()=>DB.todos('libros').then(l=>l.find(x=>x.tipo==='pdf').id)")
         # Inicio sin nada empezado: «Añadidos» antes que los objetivos, que van en una fila, y el botón de Estadísticas

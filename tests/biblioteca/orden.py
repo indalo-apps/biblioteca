@@ -37,7 +37,7 @@ with tempfile.TemporaryDirectory() as d:
         b = p.chromium.launch(); pg = b.new_context(bypass_csp=True, viewport={"width": 1280, "height": 900}).new_page()
         pg.on("pageerror", lambda e: ok(False, "error de página: " + str(e)))
         pg.goto(URL); pg.wait_for_timeout(800)
-        pg.set_input_files("#f-libro", rutas); pg.wait_for_function("()=>DB.todos('libros').then(l=>l.length===5)", timeout=30000); pg.wait_for_timeout(800)
+        pg.set_input_files("#f-libro", rutas); pg.wait_for_function("()=>DB.todos('libros').then(l=>l.length===5)", timeout=30000); pg.wait_for_timeout(800); pg.evaluate("()=>cerrarHoja(true)")   # 3.27: el resumen de varios libros
         pg.evaluate("()=>irVista('todo')"); pg.wait_for_timeout(300)
         orden = lambda: pg.evaluate("()=>[...document.querySelectorAll('#estante .lib-t b')].map(b=>b.textContent)")
         def pon(k, asc=None):
