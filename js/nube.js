@@ -352,9 +352,9 @@ async function nubeVerLibros(){
   });
 }
 
-/* ---------- Ajustes › Sincronizar entre dispositivos ---------- */
+/* ---------- Ajustes › Sincronizar ---------- */
 function nubeAjustesHTML(){
-  const titulo=`<h3>Sincronizar entre dispositivos</h3>`;
+  const titulo=`<h3>Sincronizar</h3>`;
   if(nubeConectada())return titulo+`<p class="hint">Tus subrayados, notas, marcadores y por dónde vas son los mismos en todos los dispositivos conectados con tu clave. ${typeof LN!=="undefined"&&LN.llave&&!LN.sinR2?"Los archivos de los libros van aparte, cifrados: están en «Libros en tu nube».":"Los archivos de los libros van aparte: con «Libros en tu nube» se guardan cifrados en tu servidor y se bajan solos; sin activarlo, en cada dispositivo eliges tú el archivo (de iCloud Drive, por ejemplo)."}</p>
     <p class="nube-est" id="n-est" role="status">${esc(NUBE.corre?NUBE.estado||"Sincronizando…":NUBE.estado&&!/^✓/.test(NUBE.estado)?NUBE.estado:nubeTextoEstado())}</p>
     ${nubeEstadoHTML()}
@@ -456,7 +456,7 @@ setInterval(()=>{if(nubeConectada()&&document.visibilityState==="visible"&&Date.
 
 /* ---------- 3.11: el estado de la sincronización, a la vista ----------
    «Al día», «Sincronizando…», «Cambios por subir» o «Sin sincronizar desde…», con la hora de la última vez que fue bien.
-   Sale abajo en la barra lateral (pantallas anchas) y al final de Inicio; al tocarlo se abre Ajustes › Sincronizar entre dispositivos.
+   Sale abajo en la barra lateral (pantallas anchas) y al final de Inicio; al tocarlo se abre Ajustes › Sincronizar.
    Dispositivos conectados: cada uno se apunta en «bib.disps» = {id: {n: nombre, t: cuándo se sincronizó, ver: versión}}
    como mucho cada 6 horas (o al cambiar de nombre o de versión) y la lista viaja en el paquete «base».
    Al fusionar gana la fecha más reciente; los quitados de la lista van en «bib.disps-borr» (id → fecha) y vuelven si se
@@ -510,12 +510,13 @@ function nubeChipHTML(r,clase){
 }
 function nubeChips(){
   const r=nubeResumen();
+  if(typeof ajRefresca==="function")ajRefresca("Sincronizar");
   for(const [sel,cl] of [["#lat-nube","nc-lat"],["#ini-nube","nc-ini"]]){const e=document.querySelector(sel);if(!e)continue;
     const html=r?nubeChipHTML(r,cl):"";if(e.dataset.h!==html){e.dataset.h=html;e.innerHTML=html}}
 }
 function abrirAjustesNube(){
   abrirAjustes();
-  const d=[...document.querySelectorAll("#sheet details.aj-d")].find(x=>(x.querySelector(".aj-t")||{}).textContent==="Sincronizar entre dispositivos");
+  const d=[...document.querySelectorAll("#sheet details.aj-d")].find(x=>(x.querySelector(".aj-t")||{}).textContent==="Sincronizar");
   if(d){d.open=true;setTimeout(()=>d.scrollIntoView({block:"start",behavior:"instant"}),60);const s=d.querySelector("summary");if(s)s.focus({preventScroll:true})}
 }
 document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("[data-nubechip]"))abrirAjustesNube()});

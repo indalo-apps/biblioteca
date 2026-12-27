@@ -47,9 +47,28 @@
 .aj-c{padding:0 0 1rem}
 .aj-c>h4:first-child{margin-top:.2rem}
 .aj-c h4{margin:1.1rem 0 .4rem;font-size:.82rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
-/* 3.12: títulos de los cuatro bloques de Ajustes */
-.sheet h3.aj-bloque{margin:1.5rem 0 .2rem;padding-bottom:.35rem;border-bottom:1px solid var(--line)}
-.sheet h3.aj-bloque:first-of-type{margin-top:.6rem}
+/* 3.28: Ajustes en tarjetas (.aj-lista), con un icono por apartado. La hoja «Limpiar» y el resumen de añadir usan .aj-d sin tarjeta */
+.sheet.h-aj{background:var(--side)}
+.sheet.h-aj h2{font-size:1.6rem;margin:.35rem 52px 1rem .25rem;line-height:1.2}
+.h-aj .xbtn{right:calc(1rem - 6px);top:1.05rem;padding:6px;background:color-mix(in srgb,var(--fg) 9%,transparent) content-box;color:var(--fg);font-size:.95rem}
+.sheet h3.aj-bloque{margin:1.4rem 0 .45rem .9rem;font-size:.9rem;font-weight:600;text-transform:none;letter-spacing:0}
+.sheet h3.aj-bloque:first-of-type{margin-top:0}
+.aj-lista{background:var(--card);border-radius:14px;box-shadow:0 0 0 1px color-mix(in srgb,var(--line) 60%,transparent)}
+.aj-lista>.aj-d{border:0;padding:0 .9rem}
+.aj-lista>.aj-d>summary{gap:0;min-height:52px;align-items:stretch;border-radius:10px}
+.aj-lista>.aj-d>summary::after{align-self:center;width:.45rem;height:.45rem;border-width:1.5px;margin:0 .15rem 0 .55rem}
+.aj-i{flex:none;display:grid;place-items:center;width:1.5rem;margin-right:.6rem;color:var(--ac)}
+html .aj-lista .aj-i svg.ic{width:1.4rem;height:1.4rem;margin:0;stroke-width:1.7}
+.aj-f{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;align-content:center;gap:0 .45rem;padding:.45rem 0}
+.aj-lista .aj-t{font-weight:500;font-size:1.02rem}
+.aj-lista>.aj-d+.aj-d>summary{position:relative}
+.aj-lista>.aj-d+.aj-d>summary::before{content:"";position:absolute;top:0;left:2.1rem;right:-.9rem;border-top:1px solid var(--line)}
+.aj-e.aj-pend{color:var(--fg);font-weight:700}
+.aj-pend::before{content:"";display:inline-block;width:.5rem;height:.5rem;border-radius:50%;background:var(--ac);margin-right:.4rem;vertical-align:.08em}
+@media(max-width:385px){html[data-fs=m] .aj-lista .aj-t{font-size:.96rem}html[data-fs=m] .aj-lista .aj-e{font-size:.85rem}.aj-pend::before{margin-right:.3rem}}
+/* con la letra de la app grande, en el móvil el estado va debajo del nombre */
+@media(max-width:480px){html:is([data-fs=g],[data-fs=xg]) .aj-lista .aj-e{flex:1 0 100%;margin-left:0;text-align:left}html:is([data-fs=g],[data-fs=xg]) .aj-lista .aj-e:empty{display:none}}
+@media(forced-colors:active){.aj-lista{border:1px solid}.aj-pend::before{background:CanvasText}}
 a.btn{color:var(--fg);text-decoration:none}
 .aa-ayuda{margin:.4rem 0}.aa-ayuda>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--mut);font-size:.9rem}
 /* 2.38 · Limpiar la biblioteca */

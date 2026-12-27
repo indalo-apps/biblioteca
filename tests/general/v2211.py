@@ -38,7 +38,7 @@ with sync_playwright() as p:
     t = pg.evaluate("()=>document.getElementById('aviso-nube').textContent")
     ok("su clave ya no vale" in t and "Abrir Ajustes" in t, "si la clave deja de valer, el aviso sale en seguida y lleva a Ajustes")
     pg.click("#aviso-nube [data-nb=ajustes]"); pg.wait_for_timeout(500)
-    ok(pg.evaluate("()=>!document.getElementById('sheet').hidden&&/Sincronizar entre dispositivos/.test(document.getElementById('sheet').textContent)"), "«Abrir Ajustes» abre Ajustes")
+    ok(pg.evaluate("()=>!document.getElementById('sheet').hidden&&/Dispositivos conectados|Sincronizar/.test(document.getElementById('sheet').textContent)"), "«Abrir Ajustes» abre Ajustes")
     pg.evaluate("()=>{cerrarHoja(true);nubeFallo(null)}")
     ok(pg.evaluate("()=>document.getElementById('aviso-nube').textContent===''"), "cuando vuelve a ir bien, el aviso se quita")
     ok(not errs, "sin errores de JavaScript" + ("" if not errs else " → " + "; ".join(errs[:3])))

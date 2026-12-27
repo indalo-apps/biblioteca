@@ -43,7 +43,7 @@ with sync_playwright() as p:
     sitio = pg.evaluate("""()=>{const r={};let b='';for(const n of document.querySelectorAll('#sheet h3.aj-bloque, #sheet details.aj-d')){
         if(n.tagName==='H3')b=n.textContent;else r[n.querySelector('.aj-t').textContent]=b}return r}""")
     ok(sitio.get("Apariencia") == "Lectura y aspecto" and sitio.get("Al copiar una cita") == "Lectura y aspecto", "Apariencia y Al copiar una cita en Lectura y aspecto")
-    ok(sitio.get("Copia de seguridad") == "Tus libros y tus dispositivos" and sitio.get("Sincronizar entre dispositivos") == "Tus libros y tus dispositivos" and sitio.get("Carpeta de tus libros", "Tus libros y tus dispositivos") == "Tus libros y tus dispositivos", "Copia de seguridad junto a Sincronizar")
+    ok(sitio.get("Copia de seguridad") == "Tus libros y tus dispositivos" and sitio.get("Sincronizar") == "Tus libros y tus dispositivos" and sitio.get("Carpeta de tus libros", "Tus libros y tus dispositivos") == "Tus libros y tus dispositivos", "Copia de seguridad junto a Sincronizar")
     ok(sitio.get("Importar de Libros de Apple") == "Tus libros y tus dispositivos", "sin importar nada, Importar va con Tus libros")
     ok(sitio.get("Registro de parones") == "Mantenimiento" and sitio.get("Papelera") == "Mantenimiento", "Registro de parones y Papelera en Mantenimiento")
     ok(sitio.get("Instalar la app") == "Acerca de" and sitio.get("Acerca de y versión") == "Acerca de", "Instalar y Acerca de y versión en Acerca de")

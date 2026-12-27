@@ -29,7 +29,7 @@ const PAPEL=(()=>{
     return ms;
   }
   async function cuenta(){if(n==null)try{await todas()}catch(e){n=0}return n}
-  return {todas:idbReintenta("biblioteca-papelera",todas),guarda:idbReintenta("biblioteca-papelera",guarda),quita:idbReintenta("biblioteca-papelera",quita),recupera,cuenta,get n(){return n||0},DIAS};
+  return {todas:idbReintenta("biblioteca-papelera",todas),guarda:idbReintenta("biblioteca-papelera",guarda),quita:idbReintenta("biblioteca-papelera",quita),recupera,cuenta,get n(){return n},DIAS};
 })();
 setTimeout(()=>PAPEL.cuenta().catch(()=>{}),2500);
 
