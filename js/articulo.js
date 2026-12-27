@@ -65,7 +65,7 @@ function artArchivo(titulo,autor,cuerpo,u,fecha){
   return new File([md],nom,{type:"text/markdown"});
 }
 async function artTrae(u){
-  if(typeof nubeConectada!=="function"||!nubeConectada())throw Object.assign(new Error("Para traer artículos hace falta tener conectada la sincronización (Ajustes › Sincronizar entre dispositivos): es tu servidor el que abre la página. Mientras tanto, puedes pegar el texto."),{sinNube:true});
+  if(typeof nubeConectada!=="function"||!nubeConectada())throw Object.assign(new Error("Para traer artículos hace falta tener conectada la sincronización (Ajustes › Sincronizar): es tu servidor el que abre la página. Mientras tanto, puedes pegar el texto."),{sinNube:true});
   let r;try{r=await nubePide("/articulo?u="+encodeURIComponent(u),{espera:35000})}catch(e){throw new Error("No se ha podido hablar con tu servidor. ¿Hay conexión?")}
   if(r.status===404)throw new Error("Tu servidor todavía no sabe traer artículos. Se pone al día solo en unos minutos; vuelve a probar más tarde.");
   if(!r.ok)throw await nubeError(r);
@@ -114,7 +114,7 @@ function abrirArticulo(uIni){
     <label class="lab" for="art-u">Dirección del artículo</label>
     <div class="fila art-fila"><input type="url" id="art-u" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…" value="${esc(uIni||"")}">${navigator.clipboard&&navigator.clipboard.readText?`<button class="btn" data-art="pegar">Pegar</button>`:""}</div>
     <button class="btn primario block" data-art="traer"><span data-i="web"></span>Traer el artículo</button>
-    <p class="hint" id="art-est" role="status" aria-live="polite">${typeof nubeConectada==="function"&&nubeConectada()?"Lo trae tu servidor de sincronización: la página no ve nada tuyo.":"Para traerlo hace falta tener conectada la sincronización (Ajustes › Sincronizar entre dispositivos). Si no, pega el texto aquí abajo."}</p>
+    <p class="hint" id="art-est" role="status" aria-live="polite">${typeof nubeConectada==="function"&&nubeConectada()?"Lo trae tu servidor de sincronización: la página no ve nada tuyo.":"Para traerlo hace falta tener conectada la sincronización (Ajustes › Sincronizar). Si no, pega el texto aquí abajo."}</p>
     <details class="aa-sec art-pega"${typeof nubeConectada==="function"&&nubeConectada()?"":" open"}><summary>O pega el texto<small>si la página no se deja</small></summary><div class="aa-sec-c">
       <label class="lab" for="art-t">Título</label><input type="text" id="art-t" maxlength="200" autocomplete="off">
       <label class="lab" for="art-x">Texto</label><textarea id="art-x" rows="8" placeholder="Copia el artículo en la web y pégalo aquí."></textarea>

@@ -4,6 +4,12 @@ Historial técnico de cada versión: qué se cambió, en qué archivo y con qué
 
 Desde la 3.12 el código de la app está en `js/`, los iconos en `iconos/` y las pruebas en carpetas por tema dentro de `tests/`; las entradas anteriores citan los archivos por su nombre, sin la carpeta.
 
+- **Ajustes en tarjetas (3.28, `js/ajustes.js`, `css/ajustes.css`; prueba `tests/general/v328.py`):**
+  - Cada bloque es una `.aj-lista`; la hoja lleva la clase `h-aj`. «Limpiar la biblioteca» y el resumen de añadir usan `.aj-d` sin tarjeta y no cambian.
+  - `AJ_ESTADOS[título]()` da `[texto, ¿pendiente?]` y sustituye a `ajustesEstados()`. Lo pendiente lleva `.aj-pend`: punto y letra gruesa, no solo color. `ajRefresca(título)` lo pone al día con la hoja abierta (lo llaman `nubeChips()` y los botones de Apariencia).
+  - El apartado «Sincronizar entre dispositivos» se llama «Sincronizar». `abrirAjustesNube()` lo busca por ese nombre.
+  - `PAPEL.n` es `null` hasta que se cuenta por primera vez (antes, 0).
+  - Iconos nuevos en `IC`: `comillas`, `escudo`, `importar`, `pulso`, `info`.
 - **Muchos libros, etiquetas, PDF y teclado (3.27, `js/anadir.js`, `etiquetas.js`, `teclas.js` y `grande.js`, nuevos; `estante.js`, `lector.js`, `leer.js`, `visorpdf.js`, `pdfmas.js`, `epub.js`, `arranque.js`; prueba `tests/general/v327.py`):**
   - *Añadir varios:* `anadirVarios([{f,col}],{col})` es la única entrada (selector, «Elegir archivos», soltar y carpeta); con un solo archivo llama a `anadirLibro` como siempre. `anadirLibro` y `anadirPDF` aceptan `o.lote` (apuntan ahí `estado`, `titulo` y `motivo`, sin ventanas ni repintar). `motivoNo(err,nombre)` y `errorPDF(e)`: los motivos, en castellano. `eligeCarpeta` usa `webkitdirectory`; al soltar, `webkitGetAsEntry`. `EPUB.importar` devuelve `vacio` (ni texto ni imágenes).
   - *Etiquetas:* `etqCambia(t,a)` cambia, une (si `a` ya existe) o quita (`a=null`) y devuelve cómo deshacerlo. Al quitar, las vistas y los cuadernos que filtran por ella no se tocan: sin filtro enseñarían todo.
