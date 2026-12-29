@@ -34,6 +34,8 @@ with sync_playwright() as p:
     for tema in ("claro", "oscuro"):
         pg.evaluate("t=>{document.documentElement.dataset.t=t}", tema); v = pg.evaluate(AXEJS)
         ok(not v, f"axe sin avisos con el aviso a la vista ({tema})" + ("" if not v else " → " + "; ".join(v)))
+    # la sincronización programada al abrir puede estar en marcha: que acabe antes, o su fallo de red pisaría el de la clave
+    pg.wait_for_timeout(1600); pg.evaluate("async()=>{while(NUBE.corre)await NUBE.corre;clearTimeout(NUBE.t)}")
     pg.evaluate("()=>{store.set('bib.nube-fallo',{t:Date.now(),tipo:'clave',m:''});NUBE.conf=null;nubeGuarda();nubeAvisoBiblio()}")
     t = pg.evaluate("()=>document.getElementById('aviso-nube').textContent")
     ok("su clave ya no vale" in t and "Abrir Ajustes" in t, "si la clave deja de valer, el aviso sale en seguida y lleva a Ajustes")
