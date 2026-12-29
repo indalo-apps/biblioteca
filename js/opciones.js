@@ -368,7 +368,7 @@ async function fusionarDatos(j){
 async function importarCopia(f){
   await segCopia("antes");   // por si la copia que se fusiona no es la que se quería
   try{
-    let j,nl=0;
+    let j,nl=0;const antes=new Set((await DB.crudo("libros")).map(l=>l.id));
     const NOCOPIA="Este archivo no es una copia de Biblioteca. Elige el archivo «Biblioteca copia completa (fecha).zip» o «Biblioteca copia (fecha).json».";
     const buf=await f.arrayBuffer(),cab=new Uint8Array(buf.slice(0,2));
     // Se reconoce el zip por su contenido (empieza por «PK»), no por el nombre: el iPhone y el Mac a veces cambian el nombre o el tipo.
@@ -398,6 +398,10 @@ async function importarCopia(f){
     }else{try{j=JSON.parse(new TextDecoder().decode(buf))}catch(e){throw new Error(NOCOPIA)}}
     if(!j||j.app!=="biblioteca"||!Array.isArray(j.marcas))throw new Error(NOCOPIA);
     const {nuevas,cambiadas,quitar,fuera}=await fusionarDatos(j);
+    /* 3.30: los libros que vuelven con esta copia traen todos sus subrayados, también si se quitaron con el libro (están apuntados como
+       borrados y la fusión sola no los devolvería) */
+    const vuelven=new Set((await DB.crudo("libros")).map(l=>l.id).filter(id=>!antes.has(id))),hay=new Set((await DB.todos("marcas")).map(m=>m.id));
+    const faltan=j.marcas.filter(m=>m&&m.id&&vuelven.has(m.libro)&&!hay.has(m.id)).map(m=>({...m}));if(faltan.length){await DB.cambiarMarcas(faltan,[]);nuevas.push(...faltan)}
     avisaCambio();   // 3.30: lo recuperado sube a los demás dispositivos
     cerrarHoja(true);await renderBiblio();
     const pl=(n,s,p)=>n+" "+(n===1?s:p),partes=[];

@@ -69,8 +69,8 @@ with sync_playwright() as p:
         if B.evaluate("()=>document.activeElement.id") == "f-libro": break
         B.keyboard.press("Shift+Tab")
     ok(B.evaluate("()=>getComputedStyle($('#b-anadir')).outlineStyle") == "solid", "11 · y se ve dónde está el foco"); foto(B, "foco-anadir")
-    with B.expect_file_chooser(timeout=5000) as fc: B.keyboard.press("Enter")
-    fc.value.set_files([EPUB, PDF]); B.wait_for_function("()=>LIBROS.length>1&&!ANAD.on", timeout=30000); B.wait_for_timeout(500); ok(True, "11 · Intro abre el selector"); B.evaluate("()=>cerrarHoja(true)"); axe(B, "la biblioteca")
+    with B.expect_file_chooser(timeout=5000) as fc: B.keyboard.press("Space")
+    fc.value.set_files([EPUB, PDF]); B.wait_for_function("()=>LIBROS.length>1&&!ANAD.on", timeout=30000); B.wait_for_timeout(500); ok(True, "11 · el espacio abre el selector"); B.evaluate("()=>cerrarHoja(true)"); axe(B, "la biblioteca")
     for nom, js in (("Ajustes", "()=>abrirAjustes()"), ("Datos del libro", "()=>editarDatos(LIBROS[0].id)")):
         B.evaluate(js); B.wait_for_timeout(500); fuera = 0; s = set()
         for k in range(50): B.keyboard.press("Shift+Tab" if k % 25 > 18 else "Tab"); fuera += B.evaluate("()=>!document.activeElement.closest('#sheet .sheet')"); s.add(B.evaluate("()=>document.activeElement.outerHTML.slice(0,90)"))
