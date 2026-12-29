@@ -13,7 +13,7 @@
 "use strict";
 const NUBE_SERVIDOR="https://biblioteca-nube.carlos-bd9.workers.dev";
 const NUBE_MAX_LIBRO=95*1024*1024;   // el servidor guarda los libros grandes en partes; Cloudflare admite peticiones de hasta 100 MB
-const NUBE={conf:store.get("bib.nube",null),corre:null,sucio:false,t:null,fusionando:false,estado:"",fallos:0};
+const NUBE={conf:store.get("bib.nube",null),corre:null,sucio:false,t:null,estado:"",fallos:0};
 // conf = {url, token, v, lc}  (token: SHA-256 de la clave; v: versión del servidor con la que está al día este dispositivo;
 //   lc (2.23): 1 si la clave tiene CLAVE_MIN caracteres o más, 0 si menos; sin lc, conectado antes de la 2.23 y no se sabe)
 const CLAVE_MIN=12;
@@ -151,7 +151,7 @@ async function npSube(local,serv,v,legado){
 const NUBE_ESPERA={pronto:15000,tope:30000,lento:180000};
 function nubePrograma(ms){clearTimeout(NUBE.t);NUBE.prox=Date.now()+ms;NUBE.t=setTimeout(()=>nubeSincronizar(),ms)}
 function nubeCambio(lento){
-  if(!nubeConectada()||NUBE.fusionando)return;
+  if(!nubeConectada())return;   // 3.30: también mientras se fusiona: lo que guarda la fusión ya no avisa (DB.put con «_fus»), así que esto es tuyo
   NUBE.sucio=true;store.set("bib.nube-sucio",1);
   const ahora=Date.now(),E=NUBE_ESPERA;
   if(lento===true){if(!(NUBE.prox>ahora))nubePrograma(E.lento)}
@@ -200,12 +200,11 @@ async function nubeVuelta(manual){
         if(r.status===200){v=+r.headers.get("X-Version")||info.v;j=JSON.parse(await nubeDescomprime(await r.arrayBuffer()));if(j.app!=="biblioteca"||!Array.isArray(j.marcas))j=null}
       }
       if(j){
-        NUBE.fusionando=true;
-        try{
+        {
           const f=await fusionarDatos(j);
           cuenta.fichas+=f.fichas||0;cuenta.nuevas+=f.nuevas.length;cuenta.cambiadas+=f.cambiadas.length;cuenta.quitar+=f.quitar.length;cuenta.fuera+=f.fuera;
           if(f.fichas||f.nuevas.length||f.cambiadas.length||f.quitar.length||f.fuera)cambioAqui=true;
-        }finally{NUBE.fusionando=false}
+        }
       }
       // 2) los libros que se quitaron a propósito se borran también del servidor (de cuando se subían, hasta la 2.8)
       const fuera=store.get("bib.fuera",{}),locales=new Set((await DB.todos("libros")).map(l=>l.id));

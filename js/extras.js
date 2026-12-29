@@ -310,7 +310,8 @@ function letrasAaEnlaza(h){
 function letraParaCopia(){const P=PREF.lector;return P.fuenteT?{f:P.fuente,n:P.fuenteN||"",t:P.fuenteT}:null}
 function letraFusiona(x){
   const P=PREF.lector;if(!x||typeof x!=="object"||typeof x.f!=="string"||!(+x.t>(P.fuenteT||0)))return;
-  P.fuente=(LETRA_ALIAS[x.f]||x.f).slice(0,60);   // 2.22: nombre viejo de una letra de un solo archivo → su familiaP.fuenteN=String(x.n||"").slice(0,40);P.fuenteT=+x.t;guardaPref();
+  P.fuente=(LETRA_ALIAS[x.f]||x.f).slice(0,60);   // 2.22: nombre viejo de una letra de un solo archivo → su familia
+  P.fuenteN=String(x.n||"").slice(0,40);P.fuenteT=+x.t;guardaPref();
   if(L&&lector){aplicaPrefLector(true);letraAvisoFalta()}
 }
 

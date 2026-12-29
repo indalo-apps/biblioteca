@@ -70,7 +70,10 @@ let actPendiente=false;
 // 3.26: ni leyendo: con un libro abierto se espera a salir de él, o a volver a la app después de diez minutos fuera
 let fueraDesde=0,vuelveLarga=0;
 const leyendoAhora=()=>document.body.classList.contains("en-lector")||(typeof VP!=="undefined"&&!!VP.id);
+// 3.30: ni con libros añadiéndose, importándose de Libros de Apple o bajando de la nube (siguen aunque se cierre su ventana)
+const conTarea=()=>(typeof ANAD!=="undefined"&&!!ANAD.on)||(typeof APIMP!=="undefined"&&APIMP.ocupado)||(typeof LN!=="undefined"&&LN.baja.size>0)||(typeof LIMP!=="undefined"&&LIMP.buscando);
 function seguroRecargar(){
+  if(conTarea())return false;
   if(leyendoAhora()&&Date.now()-vuelveLarga>8000)return false;
   if(!$("#sheet").hidden)return false;
   const a=document.activeElement;if(a&&/^(TEXTAREA|INPUT)$/.test(a.tagName))return false;

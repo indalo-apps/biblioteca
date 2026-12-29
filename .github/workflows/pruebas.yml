@@ -7,8 +7,21 @@ on:
 permissions:
   contents: read
 jobs:
+  codigo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: npm install --no-save --prefix /tmp/eslint eslint@9 globals
+      - run: ESLINT=/tmp/eslint node herramientas/analizar.mjs
+  # 3.30: en cinco grupos a la vez (de una en una tardaban 36 minutos, con tope de 40)
   pruebas:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { grupo: [1, 2, 3, 4, 5] }
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -26,7 +39,7 @@ jobs:
       - run: npm install --no-save --prefix /tmp/axe axe-core
       - run: npm ci
         working-directory: servidor
-      - run: AXE=/tmp/axe/node_modules/axe-core/axe.min.js bash tests/todas.sh
+      - run: AXE=/tmp/axe/node_modules/axe-core/axe.min.js GRUPO=${{ matrix.grupo }}/5 bash tests/todas.sh
       - if: failure()
         uses: actions/upload-artifact@v4
-        with: { name: registros, path: /tmp/prueba_*.log }
+        with: { name: "registros-${{ matrix.grupo }}", path: /tmp/prueba_*.log }

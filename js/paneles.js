@@ -84,8 +84,9 @@ async function mueveNota(id,dir){
   const todas=todasMarcas().sort(porOrden),vis=notasVisibles().filter(m=>!!m.fija===!!(buscaMarca(id)||{}).fija);
   const i=vis.findIndex(m=>m.id===id),n=vis[i+dir];if(i<0||!n)return false;
   const a=todas.findIndex(m=>m.id===id),b=todas.findIndex(m=>m.id===n.id);[todas[a],todas[b]]=[todas[b],todas[a]];
-  const pos=new Map(todas.map((m,k)=>[m.id,k]));
-  await cambiaMarcas(todas.map(m=>m.id),m=>({...m,ord:pos.get(m.id)}));return true;
+  // 3.30: solo los que cambian de sitio (los que aún no tienen orden van detrás, por página: no hace falta apuntárselo a todos)
+  const hasta=Math.max(a,b),pos=new Map(todas.map((m,k)=>[m.id,k]).filter(([id,k])=>{const o=todas[k].ord;return o==null?k<=hasta:o!==k}));
+  await cambiaMarcas([...pos.keys()],m=>({...m,ord:pos.get(m.id)}));return true;
 }
 function citaDe(m){return citaTexto(m,L,pagDe(m.cap,m.ini),etiquetaPos(m.cap,m.ini))}   // 2.28: con la referencia elegida en Ajustes
 function itemNota(m){

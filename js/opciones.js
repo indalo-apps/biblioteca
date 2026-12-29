@@ -7,15 +7,45 @@ async function abrirResumen(id){
   const meta=await DB.get("libros",id);if(!meta){location.hash="";return false}
   const marcas=await DB.marcasDe(id);
   R={meta,marcas,tab:"editar",ret:null};
-  R.meta.resumen=Object.assign({intro:"",agrupar:"capitulos",notas:true,ubicacion:false,excluir:[],caps:{},indice:false,saltos:false},R.meta.resumen||{});
+  R.meta.resumen=Object.assign(resBase(),R.meta.resumen||{});
   if(!R.meta.resumen.caps||typeof R.meta.resumen.caps!=="object")R.meta.resumen.caps={};
+  R.foto=resFoto(R.meta.resumen);
   $("#biblio").hidden=true;$("#lector").hidden=true;$("#resumen").hidden=false;
   pintaResumen();$("#resumen").scrollTop=0;return true;
 }
 const modeloR=(todos)=>{const r=R.meta.resumen;return RESUMEN.modelo(R.meta,R.marcas,{agrupar:r.agrupar,notas:r.notas,intro:r.intro,ubicacion:r.ubicacion,excluir:r.excluir,caps:r.caps,indice:r.indice,saltos:r.saltos,glosario:r.glosario!==false,ficha:r.ficha===false?null:cuaFicha(R.meta),todos})};
 const cuentaR=()=>{const ex=R.meta.resumen.excluir||[],incl=R.marcas.filter(m=>m.incluir!==false&&!ex.includes(m.color)).length;return `${incl} de ${R.marcas.length} subrayados en el resumen. Quita la marca a los que no quieras incluir.`};
 let guardaRT=null;
-const guardaResumen=()=>{clearTimeout(guardaRT);const m=R.meta;m.resumen.mod=Date.now();guardaRT=setTimeout(()=>DB.put("libros",m).catch(()=>{}),500)};
+/* 3.30: con el resumen abierto se guarda solo lo que has cambiado, sobre lo que haya guardado en ese momento. Antes se guardaban la ficha
+   y los subrayados enteros que se leyeron al abrirlo, y se deshacía lo que hubiera llegado de otro dispositivo (colecciones, marcadores,
+   notas, colores). R.foto: el resumen tal como está guardado, clave a clave. */
+function resBase(){return {intro:"",agrupar:"capitulos",notas:true,ubicacion:false,excluir:[],caps:{},indice:false,saltos:false}}
+function resFoto(r){const o={};for(const k of Object.keys(r||{}))if(k!=="mod"&&r[k]!==undefined)o[k]=JSON.stringify(r[k]);return o}
+const guardaResumen=()=>{clearTimeout(guardaRT);guardaRT=setTimeout(()=>resYa(),500)};
+function resYa(r=R){
+  clearTimeout(guardaRT);if(!r)return Promise.resolve();
+  const a=r.foto,n=resFoto(r.meta.resumen),ks=Object.keys(n).filter(k=>n[k]!==a[k]);if(!ks.length)return Promise.resolve();
+  const mod=r.meta.resumen.mod=Date.now();r.foto=n;
+  return DB.parche(r.meta.id,x=>{const s=Object.assign({intro:"",agrupar:"capitulos",notas:true},x.resumen||{});
+    for(const k of ks){const v=JSON.parse(n[k]);
+      if(k==="caps"){const c0=JSON.parse(a.caps||"{}"),c={...(s.caps||{})};for(const q of new Set([...Object.keys(c0),...Object.keys(v)]))if(c0[q]!==v[q]){if(v[q]===undefined)delete c[q];else c[q]=v[q]}s.caps=c}
+      else s[k]=v}
+    s.mod=mod;x.resumen=s}).catch(()=>{if(r.foto===n)r.foto=a;avisoNoGuarda("El resumen no se ha guardado.")});
+}
+// cambia solo unos datos de un subrayado, sobre el que haya guardado
+let resP=Promise.resolve();
+function resMarca(id,campos){return resP=resP.then(async()=>{const m=await DB.get("marcas",id);if(m)await DB.cambiarMarcas([{...m,...campos}],[])}).catch(()=>{avisoNoGuarda("Lo último no se ha guardado.")})}
+// ha llegado algo de otro dispositivo con el resumen abierto: se enseña (si no estás escribiendo)
+async function recargaResumen(){
+  const r=R;if(!r)return;await resYa(r);await resP;
+  const m=await DB.get("libros",r.meta.id),ms=await DB.marcasDe(r.meta.id);if(R!==r||!m)return;
+  const pend=Object.keys(resFoto(r.meta.resumen)).some(k=>resFoto(r.meta.resumen)[k]!==r.foto[k]);if(pend)return;   // se ha tocado algo mientras se leía: ya se verá
+  const s=Object.assign(resBase(),m.resumen||{}),sin=l=>JSON.stringify(l.map(x=>({...x,mod:0})).sort((a,b)=>a.id<b.id?-1:1)),igual=JSON.stringify(resFoto(s))===JSON.stringify(resFoto(r.meta.resumen))&&sin(ms)===sin(r.marcas);
+  r.meta=m;r.meta.resumen=s;r.foto=resFoto(s);if(igual)return;
+  const a=document.activeElement,escribe=a&&a.tagName==="TEXTAREA"&&a.closest("#resumen");
+  if(escribe&&a._pend){const k=r.marcas.find(x=>x.id===a._pend),n=k&&ms.find(x=>x.id===k.id);if(n){n.nota=k.nota;n.textoRes=k.textoRes}}
+  r.marcas=ms;if(!escribe)pintaResumen();
+}
 function pintaResumen(){
   const r=R.meta.resumen,total=R.marcas.length;
   const el=$("#resumen");
@@ -58,14 +88,14 @@ function pintaResumen(){
 function autosize(t){t.style.height="auto";t.style.height=Math.max(44,t.scrollHeight+2)+"px"}
 $("#resumen").addEventListener("input",e=>{
   const t=e.target;
-  if(t.matches("textarea[data-nota]")){autosize(t);const m=R.marcas.find(x=>x.id===t.dataset.nota);m.nota=t.value;clearTimeout(t._g);t._g=setTimeout(()=>DB.cambiarMarcas([{...m}],[]),400)}
+  if(t.matches("textarea[data-nota]")){autosize(t);const m=R.marcas.find(x=>x.id===t.dataset.nota);if(!m)return;m.nota=t.value;t._pend=m.id;const id=m.id,v=t.value;clearTimeout(t._g);t._g=setTimeout(()=>{t._pend="";resMarca(id,{nota:v})},400)}
   else if(t.id==="o-intro"){autosize(t);R.meta.resumen.intro=t.value;guardaResumen()}
   else if(t.matches("textarea[data-rcap]")){autosize(t);const c=Object.assign({},R.meta.resumen.caps);if(t.value.trim())c[t.dataset.rcap]=t.value;else delete c[t.dataset.rcap];R.meta.resumen.caps=c;guardaResumen()}
-  else if(t.matches("textarea[data-ret]")){autosize(t);const m=R.marcas.find(x=>x.id===t.dataset.ret);const v=t.value.replace(/\s+/g," ").trim();m.textoRes=v&&v!==m.texto?v:"";clearTimeout(t._g);t._g=setTimeout(()=>DB.cambiarMarcas([{...m}],[]),400)}
+  else if(t.matches("textarea[data-ret]")){autosize(t);const m=R.marcas.find(x=>x.id===t.dataset.ret);if(!m)return;const v=t.value.replace(/\s+/g," ").trim();m.textoRes=v&&v!==m.texto?v:"";t._pend=m.id;const id=m.id,tr=m.textoRes;clearTimeout(t._g);t._g=setTimeout(()=>{t._pend="";resMarca(id,{textoRes:tr})},400)}
 });
 $("#resumen").addEventListener("change",e=>{
   const t=e.target;
-  if(t.dataset.inc){const m=R.marcas.find(x=>x.id===t.dataset.inc);m.incluir=t.checked;DB.cambiarMarcas([{...m}],[]);t.closest(".cita").classList.toggle("fuera",!t.checked||(R.meta.resumen.excluir||[]).includes(m.color));
+  if(t.dataset.inc){const m=R.marcas.find(x=>x.id===t.dataset.inc);if(!m)return;m.incluir=t.checked;resMarca(m.id,{incluir:t.checked});t.closest(".cita").classList.toggle("fuera",!t.checked||(R.meta.resumen.excluir||[]).includes(m.color));
     const c=$("#r-cuenta");if(c)c.textContent=cuentaR()}
   else if(t.id==="o-notas"){R.meta.resumen.notas=t.checked;guardaResumen()}
   else if(t.id==="o-ubic"){R.meta.resumen.ubicacion=t.checked;guardaResumen();pintaResumen()}
@@ -78,14 +108,15 @@ $("#resumen").addEventListener("change",e=>{
 $("#resumen").addEventListener("click",async e=>{
   const ag=e.target.closest("[data-ag]");if(ag){R.meta.resumen.agrupar=ag.dataset.ag;guardaResumen();pintaResumen();return}
   const tab=e.target.closest("[data-tab]");if(tab){R.tab=tab.dataset.tab;pintaResumen();$("#resumen").scrollTop=0;return}
-  const rb=e.target.closest("[data-ret-b]");if(rb){const ya=R.ret===rb.dataset.retB;if(ya){const t=$("#resumen textarea.ret");if(t){const m=R.marcas.find(x=>x.id===rb.dataset.retB);await DB.cambiarMarcas([{...m}],[])}}R.ret=ya?null:rb.dataset.retB;pintaResumen();return}
-  const ob=e.target.closest("[data-orig]");if(ob){const m=R.marcas.find(x=>x.id===ob.dataset.orig);m.textoRes="";await DB.cambiarMarcas([{...m}],[]);R.ret=null;pintaResumen();toast("Cita con el texto original");return}
+  const rb=e.target.closest("[data-ret-b]");if(rb){const ya=R.ret===rb.dataset.retB;if(ya){const t=$("#resumen textarea.ret");if(t){clearTimeout(t._g);const m=R.marcas.find(x=>x.id===rb.dataset.retB);if(m)await resMarca(m.id,{textoRes:m.textoRes||""})}if(!R)return}R.ret=ya?null:rb.dataset.retB;pintaResumen();return}
+  const ob=e.target.closest("[data-orig]");if(ob){const m=R.marcas.find(x=>x.id===ob.dataset.orig);if(!m)return;const tr=$("#resumen textarea.ret");if(tr)clearTimeout(tr._g);m.textoRes="";await resMarca(m.id,{textoRes:""});if(!R)return;R.ret=null;pintaResumen();toast("Cita con el texto original");return}
   const b=e.target.closest("[data-r]");if(!b)return;
   const a=b.dataset.r;
   if(a==="atras"){history.back();return}
-  if(a==="todos-si"||a==="todos-no"){R.marcas.forEach(m=>{m.incluir=a==="todos-si"});await DB.cambiarMarcas(R.marcas.map(m=>({...m})),[]);pintaResumen();return}
+  if(a==="todos-si"||a==="todos-no"){const si=a==="todos-si",id=R.meta.id;R.marcas.forEach(m=>{m.incluir=si});
+    await (resP=resP.then(async()=>{const l=(await DB.marcasDe(id)).filter(m=>(m.incluir!==false)!==si).map(m=>({...m,incluir:si}));if(l.length)await DB.cambiarMarcas(l,[])}).catch(()=>{avisoNoGuarda("Lo último no se ha guardado.")}));if(R)pintaResumen();return}
   if(a==="leer"){location.hash="#leer/"+R.meta.id;return}
-  if(a==="cua"){clearTimeout(guardaRT);await DB.put("libros",R.meta).catch(()=>{});abrirCuaderno(R.meta.id,b,{alCerrar:()=>setTimeout(()=>{if(R&&!$("#resumen").hidden)pintaResumen()},650)});return}
+  if(a==="cua"){await resYa();if(!R)return;abrirCuaderno(R.meta.id,b,{alCerrar:()=>setTimeout(()=>{if(R&&!$("#resumen").hidden)pintaResumen()},650)});return}
   const M=modeloR(false);
   if(!M.total){toast("No hay ningún subrayado incluido");return}
   if(a==="docx"){b.disabled=true;try{const blob=await RESUMEN.aDocx(M);await entregar(blob,RESUMEN.nombreArchivo(M.titulo,"docx"))}finally{b.disabled=false}}
@@ -109,7 +140,7 @@ async function ruta(){
   if(m&&m[1]==="leer"&&typeof esLibroPDF==="function"&&esLibroPDF(LIBROS.find(x=>x.id===m[2])||await DB.get("libros",m[2]).catch(()=>null)))m[1]="pdf";
   if(typeof cerrarVisorPDF==="function"&&!(m&&m[1]==="pdf"&&VP.id===m[2]))cerrarVisorPDF();
   if(m&&m[1]==="pdf"){if(tok!==ruta0)return;cerrarLector();$("#resumen").hidden=true;if(VP.id!==m[2]||document.getElementById("visor-pdf").hidden)await abrirVisorPDF(m[2]);return}
-  if(R&&(!m||m[1]!=="resumen")){R=null}
+  if(R&&!(m&&m[1]==="resumen"&&m[2]===R.meta.id)){resYa(R);if(!m||m[1]!=="resumen")R=null}
   if(!m){
     cerrarLector();$("#resumen").hidden=true;const vuelve=$("#biblio").hidden;$("#biblio").hidden=false;if(vuelve)sitioVuelve(SITIO.get(sitioK()));
     try{await renderBiblio();if(TRAS_RUTA){const i=TRAS_RUTA;TRAS_RUTA=null;hojaSinArchivo(i)}}catch(e){$("#estante").innerHTML='<div class="vacio"><h2>No se puede usar el almacenamiento</h2><p>Este navegador no deja guardar libros aquí. Prueba a abrir la app desde Safari, fuera de la navegación privada.</p></div>'}
@@ -146,7 +177,7 @@ function abrirAjustes(){
     <div class="lista-b"><button class="btn block" data-x="exportar">Guardar copia de subrayados y notas (.json)</button>
     <button class="btn block" data-x="exportar-todo">Guardar copia completa, con los libros (.zip)</button>
     <button class="btn block" data-x="perdido"><span data-i="salvavidas"></span>Recuperar lo perdido (copias automáticas)</button>
-    <label class="btn block">Recuperar o fusionar una copia<input type="file" id="f-copia" accept=".json,.zip,application/json,application/zip" hidden></label></div>
+    <label class="btn block">Recuperar o fusionar una copia<input type="file" id="f-copia" accept=".json,.zip,application/json,application/zip" class="f-oc"></label></div>
     <p class="hint">Para tener lo mismo en otro iPhone, iPad o Mac: guarda aquí la copia completa en iCloud Drive y ábrela allí con «Recuperar o fusionar». No pisa lo que ya tienes: suma los libros y subrayados nuevos y se queda con la versión más reciente de cada nota.</p>
     ${HUERF?`<p class="hint">Hay ${HUERF} subrayado${HUERF===1?"":"s"} guardado${HUERF===1?"":"s"} de libros que quitaste. Vuelven solos si añades otra vez el mismo libro.</p><button class="btn block peligro" data-x="huerfanos">Borrar esos subrayados</button>`:""}
     <h3>Acerca de</h3>
@@ -179,7 +210,7 @@ function abrirAjustes(){
     else if(x==="limpieza"){if(typeof abrirLimpieza==="function")abrirLimpieza()}
     else if(x==="exportar")exportarCopia(false);
     else if(x==="exportar-todo")exportarCopia(true);
-    else if(x==="huerfanos"){const h2=abrirHoja("¿Borrar esos subrayados?",`<p>Se borrarán para siempre los ${HUERF} subrayados de libros que ya no están en la biblioteca.</p>`,`<button class="btn block peligro" data-hb="1">Sí, borrarlos</button><button class="btn block" data-cerrar="1" style="margin-top:8px">Cancelar</button>`);
+    else if(x==="huerfanos"){const h2=abrirHoja("¿Borrar esos subrayados?",`<p>${HUERF===1?"Se borrará el subrayado":`Se borrarán los ${HUERF} subrayados`} de libros que ya no están en la biblioteca, aquí y en tus otros dispositivos. ${HUERF===1?"Queda":"Quedan"} ${PAPEL.DIAS} días en la Papelera.</p>`,`<button class="btn block peligro" data-hb="1">Sí, borrarlos</button><button class="btn block" data-cerrar="1" style="margin-top:8px">Cancelar</button>`);
       h2.querySelector("[data-hb]").addEventListener("click",async()=>{const ids=new Set((await DB.todos("libros")).map(l=>l.id));await DB.cambiarMarcas([],(await DB.todos("marcas")).filter(m=>!ids.has(m.libro)).map(m=>m.id));store.set("bib.quitados",{});cerrarHoja(true);await renderBiblio();toast("Subrayados borrados")})}
     else if(x==="privacidad")abrirHoja("Privacidad",`<p>Esta app <b>no recoge ningún dato</b>. No hay cuentas, ni publicidad, ni rastreo.</p><p>Tus libros, subrayados, notas y ajustes se guardan en este dispositivo, dentro del navegador o de la app instalada. Si borras los datos del navegador o desinstalas la app, se pierden: por eso conviene guardar de vez en cuando una copia de seguridad.</p><p>Si activas «Sincronizar», tus subrayados, notas, marcadores, posiciones de lectura y los datos de cada libro (título, autor, índice) se guardan también en tu propio servidor de Cloudflare (no en uno de la app ni de nadie más), protegidos con tu clave. La clave no sale del dispositivo: solo se envía una huella de ella.</p><p>Si activas «Libros en tu nube», los archivos de tus libros se suben también a ese servidor tuyo, <b>cifrados en el dispositivo</b> (AES-256) con una llave que sale de tu clave y que no sale nunca del dispositivo: Cloudflare solo guarda datos que no puede leer. Sin tu clave nadie puede abrirlos. Con ellos van, cifradas igual, unas miniaturas pequeñas de sus portadas, para verlas en los dispositivos que no tienen el libro.</p><p>«Traducir», en los subrayados de libros en otro idioma, envía solo el texto de ese subrayado al servicio gratuito de traducción MyMemory; «Traductor de Google» lo abre en la web de Google.</p><p>Los botones de consulta («Buscar en Google», «Imágenes», «Mapa», «Sinónimos», «Diccionario jurídico», «Dudas») abren la web de Google, Apple Maps, WordReference o la RAE con el texto de ese subrayado, y solo cuando los tocas. «Escuchar» lo lee el propio dispositivo.</p><p>«Wikipedia», en los subrayados cortos, envía solo el texto de ese subrayado a Wikipedia para buscar el artículo. El artículo que eliges (título, principio y enlace) se guarda en este dispositivo y viaja con tu copia y tu sincronización; las imágenes pequeñas de esos artículos no se guardan: se piden a Wikimedia cada vez que se ven en Notas › Wikipedia.</p><p>El botón «en el diccionario» abre la web de la RAE (o de Wiktionary) en el navegador: solo se envía la palabra que buscas.</p><p>Para las palabras de la lista Inglés de Vocabulario, la app pide su definición a Free Dictionary API (dictionaryapi.dev): también se envía solo la palabra.</p><p>Las letras que añades en Aa se guardan solo en este dispositivo; no se suben a ningún sitio.</p><p>«Añadir un artículo de la web» envía la dirección del artículo a tu propio servidor de sincronización, que abre esa página y devuelve su contenido; la página solo ve que la pide tu servidor. El texto del artículo se guarda en este dispositivo como un libro más. Las pistas de palabras y el X-Ray se hacen en el dispositivo: no envían nada (la lista de palabras de las pistas se baja una vez de la propia app).</p><p>«Buscar», en Datos del libro, solo envía a openlibrary.org y a la Biblioteca Nacional de España (catalogo.bne.es, a través de tu servidor si tienes conectada la sincronización) el ISBN o el título y el autor que tengas escritos, y a Apple (itunes.apple.com) el título y el autor, y solo cuando tocas Buscar. «Limpiar la biblioteca › Libros sin portada» hace lo mismo, solo cuando lo eliges, con los libros que no tienen portada.</p>`);
     else if(x==="buscar"){const v=await buscarVersion(true);$("#a-act").textContent=!v?"No se ha podido comprobar (¿sin conexión?).":(verCmp(v,VERSION)>0?"Hay una versión nueva ("+v+"): se está instalando…":"✓ Tienes la última versión ("+VERSION+")")}
@@ -314,7 +345,7 @@ async function fusionarDatos(j){
         const f=fichaDe(l,bl),prev=q[l.id];
         if(prev){const ids=new Set(f.marcadores.map(x=>x.id));f.marcadores.push(...(prev.marcadores||[]).filter(x=>x&&!ids.has(x.id)&&!(bl[x.id]&&bl[x.id]>=(x.mod||x.fecha||0))));
           if((prev.fecha||0)>(f.ultimo||0)&&prev.pos){f.pos=prev.pos;f.prog=prev.prog||0}delete q[l.id];c=true}
-        await DB.put("libros",f);ya.add(l.id);fichas++;continue}
+        f._fus=1;await DB.put("libros",f);ya.add(l.id);fichas++;continue}
       const fe=l.ultimo||0;if(q[l.id]&&(q[l.id].fecha||0)>=fe)continue;
       q[l.id]={titulo:l.titulo,pos:l.pos,prog:l.prog,resumen:l.resumen,marcadores:(l.marcadores||[]).filter(x=>x&&!(bl[x.id]&&bl[x.id]>=(x.mod||x.fecha||0))),colecciones:l.colecciones||[],paraLeer:!!l.paraLeer,terminado:l.terminado||0,estT:+l.estT||0,cua:normCua(l.cua),fecha:fe,quitado:1};c=true}
     if(c)store.set("bib.quitados",q)}
@@ -325,18 +356,19 @@ async function fusionarDatos(j){
   for(const m of await DB.todos("libros")){const ts=fl[m.id];if(!ts)continue;
     if(entroDespues(m,ts)){delete fl[m.id];continue}
     const q=store.get("bib.quitados",{});q[m.id]=Object.assign({titulo:m.titulo,pos:m.pos,prog:m.prog,resumen:m.resumen,marcadores:m.marcadores||[],colecciones:m.colecciones||[],paraLeer:!!m.paraLeer,terminado:m.terminado||0,estT:m.estT||0,cua:m.cua||null,fecha:Date.now()},q[m.id]||{},{quitado:1});store.set("bib.quitados",q);
-    await DB.borrarLibro(m.id,false);portadas.delete(m.id);fuera++;if(L&&L.id===m.id)location.hash="";}
+    await DB.borrarLibro(m.id,false,true);portadas.delete(m.id);fuera++;if(L&&L.id===m.id)location.hash="";}
   for(const l of j.libros||[])if(fl[l.id]&&entroDespues(l,fl[l.id]))delete fl[l.id];
   store.set("bib.fuera",fl);
-  fichas+=await fichasDeQuitados();
+  fichas+=await fichasDeQuitados(true);
   if(L&&(nuevas.length||cambiadas.length||quitar.length))await recargaMarcasLector();
   if(typeof VP!=="undefined"&&VP.id&&(nuevas.length||cambiadas.length||quitar.length))await vpRecargaMarcas();   // 3.24
+  if(R)recargaResumen().catch(()=>{});   // 3.30
   return {nuevas,cambiadas,quitar,fuera,fichas};
 }
 async function importarCopia(f){
   await segCopia("antes");   // por si la copia que se fusiona no es la que se quería
   try{
-    let j,nl=0;
+    let j,nl=0;const antes=new Set((await DB.crudo("libros")).map(l=>l.id));
     const NOCOPIA="Este archivo no es una copia de Biblioteca. Elige el archivo «Biblioteca copia completa (fecha).zip» o «Biblioteca copia (fecha).json».";
     const buf=await f.arrayBuffer(),cab=new Uint8Array(buf.slice(0,2));
     // Se reconoce el zip por su contenido (empieza por «PK»), no por el nombre: el iPhone y el Mac a veces cambian el nombre o el tipo.
@@ -366,6 +398,11 @@ async function importarCopia(f){
     }else{try{j=JSON.parse(new TextDecoder().decode(buf))}catch(e){throw new Error(NOCOPIA)}}
     if(!j||j.app!=="biblioteca"||!Array.isArray(j.marcas))throw new Error(NOCOPIA);
     const {nuevas,cambiadas,quitar,fuera}=await fusionarDatos(j);
+    /* 3.30: los libros que vuelven con esta copia traen todos sus subrayados, también si se quitaron con el libro (están apuntados como
+       borrados y la fusión sola no los devolvería) */
+    const vuelven=new Set((await DB.crudo("libros")).map(l=>l.id).filter(id=>!antes.has(id))),hay=new Set((await DB.todos("marcas")).map(m=>m.id));
+    const faltan=j.marcas.filter(m=>m&&m.id&&vuelven.has(m.libro)&&!hay.has(m.id)).map(m=>({...m}));if(faltan.length){await DB.cambiarMarcas(faltan,[]);nuevas.push(...faltan)}
+    avisaCambio();   // 3.30: lo recuperado sube a los demás dispositivos
     cerrarHoja(true);await renderBiblio();
     const pl=(n,s,p)=>n+" "+(n===1?s:p),partes=[];
     if(nl)partes.push(pl(nl,"libro nuevo","libros nuevos"));

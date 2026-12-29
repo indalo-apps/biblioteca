@@ -169,7 +169,7 @@ async function editarDatos(id,btn){
   const h=abrirHoja("Datos del libro",`
     <div class="ed-por"><div class="ed-img" id="ed-img" aria-hidden="true"></div>
       <div class="ed-pb"><span class="hint" id="ed-pt" role="status"></span>
-        <label class="btn">Elegir imagen<input type="file" id="ed-pf" accept="image/*" hidden></label>
+        <label class="btn">Elegir imagen<input type="file" id="ed-pf" accept="image/*" class="f-oc"></label>
         <button class="btn" data-e="p-arch">Portada del archivo</button>
         <button class="btn" data-e="p-no">Sin portada</button></div></div>
     ${campo("titulo","Título")}

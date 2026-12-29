@@ -2,6 +2,7 @@
 "use strict";
 const VERSION=document.querySelector('meta[name="app-version"]').content;
 const NOVEDADES=[
+  ["3.30",["🖍 Repaso: la nota que escribes se guarda siempre en su subrayado, aunque pases en seguida al siguiente o cierres la ventana. Antes podía acabar en el siguiente y borrar la suya.","🔄 Sincronizar: con el Resumen abierto ya no se deshace lo que llega de otro dispositivo; lo que subrayas mientras la app se pone al día se sube en seguida, y la letra que eliges se queda en todos.","🗑️ Al quitar un libro con sus subrayados, estos pasan a la Papelera 30 días y no vuelven solos desde otro dispositivo.","🛟 «Recuperar lo perdido» enseña también cuadernos, vocabulario, Wikipedia, notas del libro, resúmenes de capítulo, colecciones, etiquetas y vistas, y eliges qué recuperar.","📄 Los PDF, los textos y los cómics de la carpeta conectada también dicen dónde están y salen en sus colecciones.","⌨️ Con el teclado, «Añadir libro» se alcanza con el tabulador, y este ya no se sale de las ventanas."]],
   ["3.29",["🗂️ Arrastra un libro hasta una colección de la barra lateral (en el iPad, manteniendo el dedo) y se añade a ella, sin salir de las que ya tenía. Con varios elegidos, van todos juntos. Siempre con «Deshacer».","📱 En el iPhone, como hasta ahora: ··· del libro › «Colecciones»."]],
   ["3.28",["⚙️ Ajustes, más claro a la vista: cada grupo en su tarjeta, un icono por apartado, letra más ligera y el estado en un solo renglón.","👉 Lo que está pendiente (cambios por subir, libros por revisar, sin copia) se señala con un punto y letra más gruesa.","🔄 «Sincronizar entre dispositivos» se llama ahora «Sincronizar» y va el primero de su grupo. La Papelera dice cuánto tiene."]],
   ["3.27",["📚 Añadir muchos libros de una vez: una sola ventana con el progreso y, al final, qué ha pasado con cada uno. En ··· › «Añadir carpeta» entra una carpeta entera, y cada subcarpeta puede ser una colección. En el ordenador, suelta archivos o carpetas en cualquier pantalla. Si estás dentro de una colección, entran en ella.","🏷️ Notas › ··· › «Etiquetas»: cuántos subrayados tiene cada una, cambiarle el nombre, unir dos o borrarla, siempre con «Deshacer».","📄 Los PDF, más cómodos: el aviso de subrayado no tapa lo que acabas de marcar y se quita al seguir, las barras se esconden al pasar página, «Volver» va en el renglón de la página, pasas de un resultado de búsqueda a otro y, con los colores invertidos, los subrayados se distinguen de más claro a más oscuro.","🔢 El total de páginas ya no baila: se mide con varios capítulos la primera vez y no cambia mientras no cambies la letra.","⌨️ Atajos de teclado en el Mac y el PC: F busca, M pone el marcador, C abre el contenido, S subraya y del 1 al 5 eliges el color. Con «?» los ves todos.","⚡ Los libros con capítulos enormes pasan de página sin atascarse.","💾 Vocabulario, Wikipedia y cuadernos se guardan ahora en la base de datos, donde caben muchos más. Y avisos más claros cuando un archivo no se puede abrir."]],
@@ -282,9 +283,10 @@ const CANAL=typeof BroadcastChannel==="function"?new BroadcastChannel("bibliotec
 const canalDice=m=>{if(CANAL)try{CANAL.postMessage(m)}catch(e){}};
 if(CANAL)CANAL.onmessage=async e=>{const m=e.data||{};
   try{
-    if(m.t==="grande"){await GRANDE.relee(m.k);if(m.k==="bib.wiki")wkIdx=null}   // 3.27
+    if(m.t==="grande"){await GRANDE.relee(m.k);if(m.k==="bib.wiki")wkIdx=null;if(m.k==="bib.rep"&&!repT)REPM=null}   // 3.27
     else if(m.t==="marcas"){DB.olvidaMarcas();const toca=id=>!m.libros||m.libros.includes(id);
-      if(L&&toca(L.id))await recargaMarcasLector();if(typeof VP!=="undefined"&&VP.id&&toca(VP.id))await vpRecargaMarcas()}
+      if(L&&toca(L.id))await recargaMarcasLector();if(typeof VP!=="undefined"&&VP.id&&toca(VP.id))await vpRecargaMarcas();if(R&&toca(R.meta.id))await recargaResumen()}
+    else if(m.t==="libro"&&R&&R.meta.id===m.id)await recargaResumen();
     else if(m.t==="libro"&&L&&L.id===m.id){const r=await DB.get("libros",m.id);if(r&&L&&L.id===m.id){L.marcadores=r.marcadores||[];if(L._f)L._f.marcadores=JSON.stringify(L.marcadores);if(lector&&lector.tok)pintaCinta()}}
   }catch(_){}};
 /* 3.24: en qué colecciones está cada libro. «colM» = {colección: cuándo}, con el número en negativo si se quitó. Al fusionar gana el
@@ -379,7 +381,7 @@ const DB=(()=>{
     async get(n,k){if(n==="libros")await PORT.listo();const d=await abre();const r=await req(d.transaction(n).objectStore(n).get(k));return n==="libros"?conPortada(r):r},
     async crudo(n){const d=await abre();return req(d.transaction(n).objectStore(n).getAll())},
     async crudo1(k){const d=await abre();return req(d.transaction("libros").objectStore("libros").get(k))},
-    async put(n,v,k){if(n==="libros")v=await sinPortadaBlob(v);const d=await abre();const t=d.transaction(n,"readwrite");n==="libros"?ponLibro(t.objectStore(n),v):k===undefined?t.objectStore(n).put(v):t.objectStore(n).put(v,k);await hecho(t);if(n==="marcas")mcPon(v);if(n==="libros"){avisaCambio();canalDice({t:"libro",id:v.id})}},
+    async put(n,v,k){const callado=n==="libros"&&!!v._fus;if(n==="libros")v=await sinPortadaBlob(v);const d=await abre();const t=d.transaction(n,"readwrite");n==="libros"?ponLibro(t.objectStore(n),v):k===undefined?t.objectStore(n).put(v):t.objectStore(n).put(v,k);await hecho(t);if(n==="marcas")mcPon(v);if(n==="libros"){if(!callado)avisaCambio();canalDice({t:"libro",id:v.id})}},
     /* 3.24: cambia solo unos datos de una ficha, sobre lo que hay guardado en ese momento. Antes se guardaba la ficha entera que
        tenía en memoria quien fuera, y con dos ventanas abiertas una pisaba los marcadores que había puesto la otra. */
     async parche(id,fn,lento){const d=await abre(),t=d.transaction("libros","readwrite"),s=t.objectStore("libros");let r=null;
@@ -403,7 +405,10 @@ const DB=(()=>{
           if(c){for(const k of Object.keys(b))if(ahora-b[k]>730*864e5)delete b[k];store.set("bib.borradas",b)}}}
       puts.forEach(m=>s.put(m));dels.forEach(k=>s.delete(k));await hecho(t);puts.forEach(mcPon);dels.forEach(mcQuita);if(!fusion)avisaCambio();if(puts.length||dels.length)canalDice({t:"marcas",libros:dels.length?null:[...new Set(puts.map(m=>m.libro))]});
       if(viejas.length)try{await PAPEL.guarda(viejas)}catch(e){}},
-    async borrarLibro(id,conMarcas=true){avisaCambio();const d=await abre();const t=d.transaction(["libros","archivos","marcas"],"readwrite");t.objectStore("libros").delete(id);t.objectStore("archivos").delete(id);
+    /* 3.30: los subrayados que se quitan con el libro se borran como los demás: pasan a la Papelera y se apunta su borrado, para que otro
+       dispositivo no los devuelva. «callado»: lo pide una fusión, no la persona. */
+    async borrarLibro(id,conMarcas=true,callado){if(conMarcas){const l=await api.marcasDe(id);if(l.length)await api.cambiarMarcas([],l.map(m=>m.id))}
+      if(!callado)avisaCambio();const d=await abre();const t=d.transaction(["libros","archivos","marcas"],"readwrite");t.objectStore("libros").delete(id);t.objectStore("archivos").delete(id);
       if(!conMarcas)return hecho(t);
       const ix=t.objectStore("marcas").index("libro"),c=ix.openKeyCursor(IDBKeyRange.only(id));
       c.onsuccess=()=>{const cur=c.result;if(cur){t.objectStore("marcas").delete(cur.primaryKey);mcQuita(cur.primaryKey);cur.continue()}};return hecho(t)},
@@ -449,6 +454,22 @@ function cerrarHoja(sinFoco){
   if(cb)try{cb()}catch(e){}
   if(!sinFoco&&ultimoFoco&&document.contains(ultimoFoco))try{ultimoFoco.focus({preventScroll:true})}catch(e){}
 }
+/* 3.30: con una ventana abierta, el tabulador da la vuelta dentro de ella (y pasa por el botón del aviso, si lo hay) */
+function focoDe(raiz){
+  const cerrado=x=>{for(let d=x.closest("details:not([open])");d;d=d.parentElement&&d.parentElement.closest("details:not([open])"))if(!(x.tagName==="SUMMARY"&&x.parentNode===d))return true;return false};
+  const l=[...raiz.querySelectorAll("a[href],button,input,select,textarea,summary,[tabindex]")].filter(x=>!x.disabled&&x.tabIndex>=0&&x.getClientRects().length&&getComputedStyle(x).visibility!=="hidden"&&!cerrado(x));
+  // de un grupo de opciones, el tabulador solo para en la elegida (o en la primera)
+  return l.filter(x=>{if(x.type!=="radio"||!x.name)return true;const g=l.filter(y=>y.type==="radio"&&y.name===x.name);return x===(g.find(y=>y.checked)||g[0])});
+}
+document.addEventListener("keydown",e=>{
+  if(e.key!=="Tab"||e.altKey||e.ctrlKey||e.metaKey||e.defaultPrevented||$("#sheet").hidden)return;
+  const z=$("#zoom");if(z&&!z.hidden)return;
+  const h=$("#sheet .sheet");if(!h)return;const t=$("#toast"),d=focoDe(h),l=t.classList.contains("on")?[...d,...focoDe(t)]:d;if(!l.length){e.preventDefault();return}
+  const i=l.indexOf(document.activeElement),dentro=h.contains(document.activeElement),k=e.shiftKey?-1:1,n=(i+k+l.length)%l.length;
+  if(i<0){if(!dentro){e.preventDefault();l[e.shiftKey?l.length-1:0].focus()}return}
+  // dentro de la ventana, el navegador; solo se ayuda al dar la vuelta y al ir o volver del aviso
+  if(i+k<0||i+k>=l.length||i>=d.length||n>=d.length){e.preventDefault();l[n].focus()}
+});
 $("#sheet").addEventListener("click",e=>{
   if(Date.now()-hojaT0<450)return; // el «clic fantasma» del dedo que acaba de abrir la hoja no la cierra
   if(e.target.dataset&&e.target.dataset.cerrar)return cerrarHoja();

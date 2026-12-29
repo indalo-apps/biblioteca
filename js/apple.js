@@ -278,7 +278,7 @@ function abrirImportarApple(){
   const carp=typeof CARP!=="undefined"&&CARP.h&&CARP.permiso==="granted";
   const h=abrirHoja("Importar de Libros de Apple",`<div id="ap-c">
     <p>1. Elige el archivo <b>libros-de-apple.json</b> (está en iCloud Drive › Apps (Claude) › 6 Vida › biblioteca › importar-libros).</p>
-    <label class="btn block"><span data-i="sobre"></span>Elegir libros-de-apple.json<input type="file" id="ap-json" accept=".json,application/json" hidden></label>
+    <label class="btn block"><span data-i="sobre"></span>Elegir libros-de-apple.json<input type="file" id="ap-json" accept=".json,application/json" class="f-oc"></label>
     <div id="ap-2"></div></div>`,null);
   const c2=()=>h.querySelector("#ap-2");
   const pinta=()=>{
@@ -288,8 +288,8 @@ function abrirImportarApple(){
       <p>2. ¿Dónde están los libros?</p>
       <div class="lista-b">
       ${carp?`<button class="btn block primario" data-ap="carpeta"><span data-i="carpeta"></span>Usar la carpeta conectada${CARP.nombre?" («"+esc(CARP.nombre)+"»)":""}</button>`:""}
-      ${soportaDir?`<label class="btn block${carp?"":" primario"}"><span data-i="carpeta"></span>Elegir la carpeta Biblioteca<input type="file" id="ap-dir" webkitdirectory multiple hidden></label>`:""}
-      <label class="btn block"><span data-i="libros"></span>Elegir los libros (EPUB)<input type="file" id="ap-fs" accept=".epub,application/epub+zip" multiple hidden></label></div>
+      ${soportaDir?`<label class="btn block${carp?"":" primario"}"><span data-i="carpeta"></span>Elegir la carpeta Biblioteca<input type="file" id="ap-dir" webkitdirectory multiple class="f-oc"></label>`:""}
+      <label class="btn block"><span data-i="libros"></span>Elegir los libros (EPUB)<input type="file" id="ap-fs" accept=".epub,application/epub+zip" multiple class="f-oc"></label></div>
       <p class="hint">${carp||soportaDir?"Lo más cómodo es la carpeta: se buscan los libros por su ruta (por ejemplo, Libros › - de Apple Books -). ":""}También puedes elegir los EPUB a mano: se buscan por el nombre del archivo.</p>
       ${ok.length-pend.length?`<label class="fila" style="gap:.5rem;align-items:center"><input type="checkbox" id="ap-otra"> Repasar también los ya importados (no se duplica nada)</label>`:""}`;
     const ot=c2().querySelector("#ap-otra");if(ot)ot.addEventListener("change",()=>{otraVez=ot.checked});

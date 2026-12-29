@@ -245,7 +245,7 @@ function selColecciones(){
 async function selQuitar(){
   const l=selLibros();let n=0;for(const m of l)n+=NMARC.get(m.id)||0;const conArch=l.filter(m=>!m.sinArchivo);
   const h=abrirHoja(`¿Quitar ${l.length} libro${l.length===1?"":"s"}?`,`<p>Se quitarán de tu biblioteca${nubeConectada()?", en este dispositivo y en los demás que tengas sincronizados":""}. Los archivos originales (en iCloud Drive o donde los tengas) no se tocan.</p>
-    ${n?`<p>Entre todos tienen <b>${n}</b> subrayado${n===1?"":"s"}. Si los guardas, volverán solos cuando añadas otra vez esos mismos libros.</p>`:""}
+    ${n?`<p>Entre todos tienen <b>${n}</b> subrayado${n===1?"":"s"}. Si los guardas, volverán solos cuando añadas otra vez esos mismos libros. Si los quitas, quedan ${PAPEL.DIAS} días en la Papelera.</p>`:""}
     ${conArch.length?`<p class="hint">Si solo quieres liberar sitio aquí, usa «Quitar solo de este dispositivo»: siguen en tu biblioteca, en gris.</p>`:""}`,
     (conArch.length?`<button class="btn block" data-q="aqui">Quitar solo de este dispositivo (${conArch.length})</button>`:"")+
     (n?`<button class="btn block primario" data-q="libro" style="margin-top:8px">Quitar y guardar los subrayados</button><button class="btn block peligro" data-q="todo" style="margin-top:8px">Quitar los libros y sus subrayados</button>`:`<button class="btn block peligro" data-q="todo" style="margin-top:8px">Sí, quitar ${l.length===1?"el libro":"los libros"}</button>`)+
