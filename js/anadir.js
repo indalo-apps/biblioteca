@@ -21,17 +21,18 @@ async function anadirVarios(lista,o={}){
     <p class="hint">Puedes cerrar esta ventana: sigue sola y te avisa al acabar. No cierres la app.</p>`,`<button class="btn block" data-an="parar">Parar aquí</button>`);
   h.addEventListener("click",e=>{const b=e.target.closest("[data-an=parar]");if(b){T.para=true;b.disabled=true;b.textContent="Parando…"}});
   let tPinta=Date.now();
-  for(const x of lista){
+  try{for(const x of lista){
     if(T.para){res.para=n-T.i;break}
     T.i++;if(h.isConnected){h.querySelector("#an-t").textContent=`Añadiendo ${T.i} de ${n}…`;h.querySelector("#an-n").textContent=x.f.name;h.querySelector("#an-b").style.width=Math.max(1,100*(T.i-1)/n)+"%"}
-    const L0={},id=await anadirLibro(x.f,{lote:L0,silencio:true}),r={n:x.f.name,t:L0.titulo||nombreSinExt(x.f.name),id,m:L0.motivo||""};
+    const L0={};let id=null;try{id=await anadirLibro(x.f,{lote:L0,silencio:true})}catch(e){L0.motivo=motivoNo(e,x.f.name)}
+    const r={n:x.f.name,t:L0.titulo||nombreSinExt(x.f.name),id,m:L0.motivo||""};
     if(id){(L0.estado==="ya"?res.ya:L0.estado==="unido"?res.unidos:res.nuevos).push(r);
       try{for(const c of new Set([x.col,o.col].filter(Boolean)))await anPonCol(id,c)}catch(e){}}
     else res.mal.push(r);
-    if(Date.now()-tPinta>6000&&$("#lector").hidden){tPinta=Date.now();await renderBiblio()}   // se van viendo entrar
+    if(Date.now()-tPinta>6000&&$("#lector").hidden){tPinta=Date.now();try{await renderBiblio()}catch(e){}}   // se van viendo entrar
     await sleep(0);
-  }
-  ANAD.on=null;await renderBiblio();if(o.fin)o.fin(res);
+  }}finally{ANAD.on=null}   // 3.30: pase lo que pase, se puede volver a añadir
+  await renderBiblio();if(o.fin)o.fin(res);
   if(h.isConnected){anResumen(res,o,lista)}
   else toast(anTexto(res)||"No se ha añadido ningún libro",{label:"Ver",fn:()=>anResumen(res,o,lista)});
   return res;

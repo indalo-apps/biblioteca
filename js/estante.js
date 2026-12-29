@@ -463,7 +463,7 @@ function avisoSinArchivo(){
   // carpeta conectada (2.10) a la que el navegador quiere volver a dar permiso
   if(typeof CARP!=="undefined"&&CARP.h&&CARP.permiso&&CARP.permiso!=="granted"){c.innerHTML=`<div class="aviso" role="note"><div><b>${icono("carpeta")}Biblioteca necesita permiso para usar tu carpeta «${esc(CARP.nombre)}».</b><br>Con él une sola los libros que te faltan y pone al día tus subrayados en «_subrayados».</div><button class="btn" data-carp="permiso">Dar permiso</button></div>`;return}
   c.innerHTML=s>store.get("bib.aviso-arch-oculto",0)?`<div class="aviso" role="note"><div><b>${icono("carpeta")}${s===1?"Un libro de tu biblioteca no tiene":s+" libros de tu biblioteca no tienen"} el archivo en este dispositivo.</b><br>Aparecen en gris. Elige sus archivos (puedes elegir varios a la vez) y cada uno se une solo a su libro, con sus subrayados.${!nubeConectada()||LN.sinR2?"":LN.llave?" Tampoco están en tu nube.":" O actívalos en Ajustes › Libros en tu nube y se bajarán al tocarlos."}</div>
-    <label class="btn">Elegir archivos<input type="file" accept="${ACEPTA}" multiple id="f-arch" hidden></label><button class="x" data-x="ocultar" aria-label="Ocultar este aviso">×</button></div>`:"";
+    <label class="btn">Elegir archivos<input type="file" accept="${ACEPTA}" multiple id="f-arch" class="f-oc"></label><button class="x" data-x="ocultar" aria-label="Ocultar este aviso">×</button></div>`:"";
 }
 $("#aviso-arch").addEventListener("change",async e=>{if(e.target.id!=="f-arch")return;const fs=[...e.target.files];e.target.value="";await unirVarios(fs)});
 /* varios archivos elegidos a la vez: cada uno se une a su libro sin archivo (o entra como libro nuevo) */
@@ -511,7 +511,7 @@ async function opcionesLibro(id,btn){
     else if(x.dataset.x==="terminado"){m.terminado=m.terminado?0:Date.now();if(m.terminado)m.paraLeer=false;m.estT=Date.now();await DB.parche(id,r=>{r.terminado=m.terminado;r.paraLeer=m.paraLeer;r.estT=m.estT});cerrarHoja(true);await renderBiblio();if(m.terminado)ofreceCierre(id,"Marcado como terminado");else toast("Ya no está en «Terminados»")}
     else if(x.dataset.x==="cols")editarColecciones(id);
     else if(x.dataset.x==="quitar"){
-      const h2=abrirHoja("¿Quitar este libro?",`<p>Se quitará <b>«${esc(m.titulo)}»</b> de tu biblioteca${nubeConectada()?", en este dispositivo y en los demás que tengas sincronizados":""}. El archivo original (en iCloud Drive o donde lo tengas) no se toca.</p>${m.sinArchivo?"":`<p class="hint">Si solo quieres liberar sitio aquí, usa mejor «Quitar solo de este dispositivo».</p>`}${n?`<p>Tiene <b>${n}</b> subrayado${n===1?"":"s"}. Si los guardas, volverán solos cuando añadas otra vez este mismo libro.</p>`:""}`,
+      const h2=abrirHoja("¿Quitar este libro?",`<p>Se quitará <b>«${esc(m.titulo)}»</b> de tu biblioteca${nubeConectada()?", en este dispositivo y en los demás que tengas sincronizados":""}. El archivo original (en iCloud Drive o donde lo tengas) no se toca.</p>${m.sinArchivo?"":`<p class="hint">Si solo quieres liberar sitio aquí, usa mejor «Quitar solo de este dispositivo».</p>`}${n?`<p>Tiene <b>${n}</b> subrayado${n===1?"":"s"}. Si los guardas, volverán solos cuando añadas otra vez este mismo libro. Si los quitas, quedan ${PAPEL.DIAS} días en la Papelera.</p>`:""}`,
         (n?`<button class="btn block primario" data-borrar="libro">Quitar y guardar los subrayados</button><button class="btn block peligro" data-borrar="todo" style="margin-top:8px">Quitar el libro y sus subrayados</button>`:`<button class="btn block peligro" data-borrar="todo">Sí, quitar el libro</button>`)+`<button class="btn block" data-cerrar="1" style="margin-top:8px">Cancelar</button>`);
       h2.addEventListener("click",async e2=>{const b=e2.target.closest("[data-borrar]");if(!b)return;const todo=b.dataset.borrar==="todo";
         await quitarLibroYa(m,todo);cerrarHoja(true);await renderBiblio();toast(todo||!n?"Libro quitado":"Libro quitado; sus subrayados quedan guardados")});
@@ -541,7 +541,7 @@ async function hojaSinArchivo(id){
     ${ubicHtml(m,true)}${lnDondeHtml(m)}
     ${lnPuedeBajar(id)?`<button class="btn block primario" data-x="ln-bajar">${icono("nube")}Bajarlo de tu nube</button>`:""}
     <p class="hint">Búscalo ahí al tocar «Elegir el archivo» (en el selector también puedes escribir su nombre en la lupa). Tiene que ser el mismo archivo: otra edición del libro no vale.</p>
-    <div class="lista-b"><label class="btn block primario">Elegir el archivo<input type="file" accept="${ACEPTA}" id="f-este" hidden></label>
+    <div class="lista-b"><label class="btn block primario">Elegir el archivo<input type="file" accept="${ACEPTA}" id="f-este" class="f-oc"></label>
     <div id="sa-srv"></div>
     ${n?`<button class="btn block" data-x="resumen">Resumen de subrayados (${n})</button>`:""}
     <button class="btn block" data-x="opciones">Más opciones</button></div>
@@ -567,7 +567,7 @@ async function unirArchivo(m,f){
   if(id===m.id){const ok=await anadirLibro(f);if(ok===m.id)location.hash="#leer/"+m.id;return}
   const h=abrirHoja("Ese archivo no es este libro",`<p><b>«${esc(f.name)}»</b> no es exactamente el archivo de <b>«${esc(m.titulo)}»</b>: puede ser otra edición, o el mismo libro retocado.</p>
     <p class="hint">Los subrayados van unidos al archivo exacto, para que cada uno caiga en su sitio. Si eliges otro archivo, entra en la biblioteca como un libro aparte, sin estos subrayados.</p>`,
-    `<label class="btn block primario">Elegir otro archivo<input type="file" accept="${ACEPTA}" id="f-otro" hidden></label>
+    `<label class="btn block primario">Elegir otro archivo<input type="file" accept="${ACEPTA}" id="f-otro" class="f-oc"></label>
      <button class="btn block" data-x="aparte" style="margin-top:8px">Añadirlo como libro aparte</button>
      <button class="btn block" data-cerrar="1" style="margin-top:8px">Cancelar</button>`);
   h.querySelector("#f-otro").addEventListener("change",async e=>{const g=e.target.files[0];e.target.value="";if(g){cerrarHoja(true);await unirArchivo(m,g)}});
@@ -703,10 +703,10 @@ async function quitarArchivo(id){
 }
 // Hasta la 2.8 la ficha de un libro que no estaba aquí se guardaba en «bib.quitados»: pasa a ser un libro sin archivo
 // (también al fusionar: un dispositivo que aún tenga la 2.8 las sigue mandando así). Las de libros quitados a propósito, no.
-async function fichasDeQuitados(){
+async function fichasDeQuitados(callado){
   const q=store.get("bib.quitados",{}),fl=store.get("bib.fuera",{}),ya=new Set((await DB.crudo("libros")).map(x=>x.id));let n=0;
   for(const [id,prev] of Object.entries(q)){if(ya.has(id)||fl[id]||!prev||prev.quitado)continue;
-    await DB.put("libros",fichaDe({...prev,id,ultimo:prev.fecha||0}));delete q[id];n++}
+    await DB.put("libros",{...fichaDe({...prev,id,ultimo:prev.fecha||0}),...(callado?{_fus:1}:{})});delete q[id];n++}
   if(n)store.set("bib.quitados",q);
   return n;
 }

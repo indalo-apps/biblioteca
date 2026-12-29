@@ -4,6 +4,16 @@ Historial técnico de cada versión: qué se cambió, en qué archivo y con qué
 
 Desde la 3.12 el código de la app está en `js/`, los iconos en `iconos/` y las pruebas en carpetas por tema dentro de `tests/`; las entradas anteriores citan los archivos por su nombre, sin la carpeta.
 
+- **No perder nada (3.30, los 15 puntos de la auditoría a fondo de la 3.29; pruebas `tests/general/v330.py` y `tests/sincronizar/v330s.py`):**
+  - *Repaso (`subrayados.js`):* `rsNotaPend` lleva el id de su subrayado y `rsNotaYa()` la guarda antes de cualquier toque, al cerrar y al salir. `rsCambia(fn,id)`. «bib.rep» va en `GRANDE` y olvida lo borrado hace más de 31 días (`repFuera`).
+  - *Resumen (`opciones.js`):* `R.foto` es el resumen guardado, clave a clave; `resYa()` guarda con `DB.parche` solo lo que difiere (los capítulos, uno a uno) y `resMarca(id,campos)` cambia un subrayado sobre el que haya guardado. `recargaResumen()` enseña lo que llega (fusión y `CANAL`) sin tocar lo que se escribe.
+  - *Fusión (`nube.js`, `app.js`):* ya no existe `NUBE.fusionando`. Lo que guarda la fusión no avisa: `DB.put` con «_fus» y `DB.borrarLibro(id,conMarcas,callado)`. Todo lo demás cuenta como cambio de la persona, también durante la fusión. `importarCopia` avisa al terminar. Para probarlo hace falta un servidor usado: con uno nuevo, `info.v` es 0 y se sube siempre (`v330s` empieza con un `/estado` de antes de la 2.24).
+  - *Quitar con subrayados:* `borrarLibro` los pasa por `cambiarMarcas`: Papelera y «bib.borradas».
+  - *Recuperar (`seguridad.js`):* `SEG_CLASES` dice qué se compara y si sale marcado; `segAplica(p,conPaginas,clases)`. «prog» ya es un porcentaje.
+  - *Letra (`extras.js`):* tres órdenes de `letraFusiona` estaban dentro de un comentario desde la 2.22. `herramientas/analizar.mjs` (ESLint, en GitHub) busca eso y nombres que no existen.
+  - *Teclado:* los campos de archivo llevan `.f-oc` en vez de `hidden`; `focoDe(raíz)` y un `keydown` dan la vuelta al tabulador dentro de la hoja, pasando por el botón del aviso.
+  - *Otros:* `conTarea()` en `seguroRecargar`; `carpApuntaUbic` vale para todos los formatos; `mueveNota` solo toca los que se mueven; `anadirVarios` se cierra siempre.
+  - *Pruebas:* `GRUPO=2/5 bash tests/todas.sh` pasa una parte; en GitHub van cinco grupos a la vez.
 - **Arrastrar libros a una colección (3.29, `js/estante.js`; prueba `tests/biblioteca/v329.py`):** `LIB_ARR` son los libros que se llevan (los elegidos si el arrastrado es uno de ellos). El `draggable` se pone en `pointerdown` y se quita a la imagen: si no, Chrome arrastra la portada como archivo y sale «Suelta aquí tus libros». Destinos en `libDestino`: `.lat-i[data-nav=col]` y las `.sub-b` de una colección. `colMete(ids,c)` añade con `DB.parche` y «Deshacer» quita solo de los que entraron.
 - **Ajustes en tarjetas (3.28, `js/ajustes.js`, `css/ajustes.css`; prueba `tests/general/v328.py`):**
   - Cada bloque es una `.aj-lista`; la hoja lleva la clase `h-aj`. «Limpiar la biblioteca» y el resumen de añadir usan `.aj-d` sin tarjeta y no cambian.

@@ -85,7 +85,7 @@ async function carpUnirFichas(){
 /* ---- Dónde está cada archivo (2.16): se apunta en la ficha del libro («ubic») y viaja a los demás dispositivos.
    Solo para libros cuya huella ya se conoce (o con el mismo nombre y tamaño); nunca pisa una nota escrita a mano. ---- */
 async function carpApuntaUbic(){
-  const lista=(CARP.lista||[]).filter(x=>x.tipo==="epub");if(!lista.length)return 0;
+  const lista=CARP.lista||[];if(!lista.length)return 0;
   const libros=await DB.todos("libros"),idx=carpIdx(),porId=new Map(libros.map(m=>[m.id,m]));
   const porNombre=new Map(libros.filter(m=>m.archivo&&m.tam).map(m=>[m.archivo+"|"+m.tam,m.id]));
   let n=0;const hechos=new Set();

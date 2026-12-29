@@ -15,14 +15,17 @@
 /* ---------- memoria del repaso ---------- */
 const REP_K="bib.rep";
 let REPM=null,repT=null;
-const repMapa=()=>{if(!REPM){const v=store.get(REP_K,{});REPM=v&&typeof v==="object"&&!Array.isArray(v)?v:{}}return REPM};
+/* 3.30: va en la base de datos (grande.js) y se olvida lo de subrayados borrados hace más de un mes (el tiempo de la Papelera) */
+const repFuera=(b,id,ahora)=>b[id]>0&&ahora-b[id]>31*864e5;
+const repMapa=()=>{if(!REPM){const v=store.get(REP_K,{});REPM=v&&typeof v==="object"&&!Array.isArray(v)?v:{};
+  const b=store.get("bib.borradas",{}),ahora=Date.now();for(const id of Object.keys(REPM))if(repFuera(b,id,ahora))delete REPM[id]}return REPM};
 const repVeces=id=>{const x=repMapa()[id];return x?+x[0]||0:0};
 const repUltima=id=>{const x=repMapa()[id];return x?+x[1]||0:0};
 function repGuarda(){clearTimeout(repT);repT=null;store.set(REP_K,repMapa());if(typeof avisaCambio==="function")avisaCambio()}
 function repVisto(id){const r=repMapa(),x=r[id]||[0,0];r[id]=[(+x[0]||0)+1,Date.now()];clearTimeout(repT);repT=setTimeout(repGuarda,600)}
 function repFusiona(o){
-  if(!o||typeof o!=="object")return 0;const r=repMapa();let n=0;
-  for(const [id,x] of Object.entries(o)){if(!Array.isArray(x))continue;const y=r[id]||[0,0],v=[Math.max(+y[0]||0,+x[0]||0),Math.max(+y[1]||0,+x[1]||0)];
+  if(!o||typeof o!=="object")return 0;const r=repMapa(),b=store.get("bib.borradas",{}),ahora=Date.now();let n=0;
+  for(const [id,x] of Object.entries(o)){if(!Array.isArray(x)||repFuera(b,id,ahora))continue;const y=r[id]||[0,0],v=[Math.max(+y[0]||0,+x[0]||0),Math.max(+y[1]||0,+x[1]||0)];
     if(v[0]!==(+y[0]||0)||v[1]!==(+y[1]||0)){r[id]=v;n++}}
   if(n)store.set(REP_K,r);return n;
 }
@@ -93,7 +96,7 @@ async function repasar(ms,o){
   if(!ms.length){toast("No hay subrayados que repasar con esto");return}
   const tanda=o.tanda==null?20:o.tanda;
   RS.todo=ms;RS.l=tanda?ms.slice(0,tanda):ms.slice();RS.i=0;RS.o={...o,tanda};RS.vistos=new Set();RS.esen=0;RS.ed=null;RS.tot=null;
-  const h=abrirHoja(esc(o.titulo||"Repasar"),`<div id="rs" class="rs"></div>`,null,()=>{if(repT)repGuarda();RS.todo=[];RS.l=[];repTrasCambio()},{clase:"h-rs"});
+  const h=abrirHoja(esc(o.titulo||"Repasar"),`<div id="rs" class="rs"></div>`,null,()=>{if(repT)repGuarda();const p=rsNotaYa();RS.todo=[];RS.l=[];p.then(repTrasCambio)},{clase:"h-rs"});
   h.addEventListener("click",rsClic);h.addEventListener("input",rsInput);h.addEventListener("keydown",rsTecla);
   repTodas().then(t=>{RS.tot={n:t.length,r:t.filter(m=>repVeces(m.id)).length};const p=$("#rs-tot");if(p)p.textContent=repTotTexto()});
   rsPinta(true);
@@ -145,19 +148,25 @@ function rsFin(c){
       <button class="btn" data-rs="formas">Otras formas de repasar</button><button class="btn" data-cerrar="1">Cerrar</button></div></div>`;
   iconos(c);const b=c.querySelector(".rs-fin-b .btn");if(b)b.focus();
 }
-async function rsCambia(fn){
-  const m=RS.l[RS.i];if(!m)return null;
-  const r=await cambiaMarcasDonde([m.id],fn),n=r.get(m.id);
-  if(n){RS.l[RS.i]=n;const k=RS.todo.findIndex(x=>x.id===m.id);if(k>=0)RS.todo[k]=n}
+async function rsCambia(fn,id){
+  id=id||(RS.l[RS.i]||{}).id;if(!id)return null;
+  const r=await cambiaMarcasDonde([id],fn),n=r.get(id);
+  if(n)for(const l of [RS.l,RS.todo]){const k=l.findIndex(x=>x.id===id);if(k>=0)l[k]=n}
   return n;
 }
+/* 3.30: la nota que se está escribiendo sabe de qué subrayado es y se guarda antes de pasar al siguiente, de cambiar otra cosa o de
+   cerrar. Antes se miraba a los 450 ms qué subrayado había en pantalla, y podía acabar en el siguiente, encima de su nota. */
+let rsNotaPend=null,rsNotaP=Promise.resolve(),rsNotaOn=0;
+function rsNotaYa(){const p=rsNotaPend;if(!p)return rsNotaP;rsNotaPend=null;clearTimeout(p.t);rsNotaOn++;
+  return rsNotaP=rsNotaP.then(()=>rsCambia(x=>({...x,nota:p.v.trim()}),p.id)).catch(()=>{}).finally(()=>{rsNotaOn--})}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible")rsNotaYa()});addEventListener("pagehide",()=>{rsNotaYa()});
 async function rsEtq(v,quitar){
   v=etqNorm(v);if(!v)return;
   await rsCambia(x=>({...x,etiq:quitar?(x.etiq||[]).filter(y=>plano(y)!==plano(v)):tieneEtq(x,v)?x.etiq:[...(x.etiq||[]),v]}));
   rsPinta(true);if(!quitar)toast("Etiqueta «"+v+"» puesta");
 }
 async function rsClic(e){
-  const t=e.target;
+  const t=e.target;if(rsNotaPend||rsNotaOn){rsNotaYa();await rsNotaP}
   const ex=t.closest("[data-rsetx]");if(ex)return rsEtq(ex.dataset.rsetx,true);
   const sg=t.closest("[data-rsetsug]");if(sg)return rsEtq(sg.dataset.rsetsug);
   const cd=t.closest("[data-rscd]");if(cd){const m=RS.l[RS.i],c=cdDe(cd.dataset.rscd);if(m&&c){cdCambia(c.id,z=>{if(z.it.some(y=>y.k==="m"&&y.m===m.id))return false;z.it.push(fragDe(m))});RS.ed=null;rsPinta(true);toast(`Añadido a «${corto(c.t,40)}»`)}return}
@@ -177,8 +186,8 @@ async function rsClic(e){
   if(a==="ir"){cerrarHoja(true);if(typeof L!=="undefined"&&L&&L.id===m.libro&&!$("#lector").hidden&&typeof saltaA==="function")saltaA(m.cap,m.ini,[m.ini,m.fin]);else ngIr(m);return}
 }
 function rsInput(e){
-  if(e.target.id!=="rs-nota")return;autosize(e.target);const v=e.target.value;clearTimeout(e.target._g);
-  e.target._g=setTimeout(()=>rsCambia(x=>({...x,nota:v.trim()})),450);
+  if(e.target.id!=="rs-nota")return;autosize(e.target);const m=RS.l[RS.i],v=e.target.value;if(!m)return;
+  if(rsNotaPend&&rsNotaPend.id!==m.id)rsNotaYa();if(rsNotaPend)clearTimeout(rsNotaPend.t);rsNotaPend={id:m.id,v,t:setTimeout(rsNotaYa,450)};
 }
 function rsTecla(e){
   if(e.target.id==="rs-et"&&e.key==="Enter"){e.preventDefault();rsEtq(e.target.value);return}
@@ -226,9 +235,9 @@ async function repOpciones(){
       if(k==="autor"){const aut=new Map();ms.forEach(m=>ngAutores(ngLibro(m.libro)).forEach(a=>{const x=aut.get(a.k)||{v:a.k,t:a.n,n:0};x.n++;aut.set(a.k,x)}));
         return elegirDeLista({titulo:"¿Qué autor?",lista:[...aut.values()].sort((a,b)=>a.t.localeCompare(b.t,"es")),
           alElegir:v=>{if(!v)return;let l=filtraMarcas(ms,{autor:v});if(solo)l=l.filter(m=>!repVeces(m.id));if(!l.length)return toast("Ya has repasado todos los de ese autor");repasar(repOrdena(l),{titulo:"Repasar · "+((aut.get(v)||{}).t||"")})}})}
-      if(k==="col"){const cols=coleccionesDe().map(c=>({v:c,t:c.split("/").join(" › "),n:filtraMarcas(ms,{col:c}).length})).filter(x=>x.n);
+      if(k==="col"){const cols=coleccionesDe().map(c=>({v:c,t:c,n:filtraMarcas(ms,{col:c}).length})).filter(x=>x.n);
         return elegirDeLista({titulo:"¿Qué colección?",lista:cols,
-          alElegir:v=>{if(!v)return;let l=filtraMarcas(ms,{col:v});if(solo)l=l.filter(m=>!repVeces(m.id));if(!l.length)return toast("Ya has repasado todos los de esa colección");repasar(repOrdena(l),{titulo:"Repasar · "+v.split("/").pop()})}})}
+          alElegir:v=>{if(!v)return;let l=filtraMarcas(ms,{col:v});if(solo)l=l.filter(m=>!repVeces(m.id));if(!l.length)return toast("Ya has repasado todos los de esa colección");repasar(repOrdena(l),{titulo:"Repasar · "+COL.nombre(v)})}})}
       return}
     const tp=e.target.closest("[data-rsot]");if(tp)return ve(ms.filter(m=>m.color===tp.dataset.rsot),{titulo:"Repasar · "+colorInfo(tp.dataset.rsot).nombre});
     const et=e.target.closest("[data-rsoe]");if(et)return ve(ms.filter(m=>tieneEtq(m,et.dataset.rsoe)),{titulo:"Repasar · #"+et.dataset.rsoe});

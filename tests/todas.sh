@@ -3,16 +3,21 @@
 # Pasa todas las pruebas de Biblioteca (2.21.1). Uso, desde la carpeta de la app:
 #   AXE=/ruta/a/axe.min.js bash tests/todas.sh            todas
 #   AXE=… bash tests/todas.sh margen v2211                solo esas
+#   GRUPO=2/5 AXE=… bash tests/todas.sh                    uno de cinco grupos (así van en GitHub, a la vez)
 # Necesita: python3 con playwright y Pillow, node, y «npm ci» hecho en servidor/ (para las de sincronización).
 # Las que usan el servidor de sincronización arrancan uno local vacío cada una (wrangler, puerto 8787).
 # Al añadir una prueba nueva, se pone en la carpeta de su tema y hay que apuntarla aquí (en SIN o en CON).
 set -u
 cd "$(dirname "$0")/.."
 export AXE="${AXE:-node_modules/axe-core/axe.min.js}"
-SIN="v329 v328 v327 prueba v3151 v314 v313 v312 v311 v3111 rendimiento v219 v220 v221 v2211 v222 v223 organizar fusion orden recuperar v214 v215 subrayado continuo estilo safari paginas tamano ubicacion portadas margen guiones alineacion carpeta v226 v227 v228 v229 v230 v2301 v231 v232 v233 v234 v236 v237 v238 v300 v310 v320 v330 v340 v350 v370 v380 v390 v3100 v317 v318 v319 consultas v321 v3211 v322 v3221 v323 v3232 v3233 v324 v3241 v325 v326"
-CON="nube seguridad sinarchivo limpieza v224 librosnube v316 v324s"
+SIN="v330 v329 v328 v327 prueba v3151 v314 v313 v312 v311 v3111 rendimiento v219 v220 v221 v2211 v222 v223 organizar fusion orden recuperar v214 v215 subrayado continuo estilo safari paginas tamano ubicacion portadas margen guiones alineacion carpeta v226 v227 v228 v229 v230 v2301 v231 v232 v233 v234 v236 v237 v238 v300 v310 v320 v330 v340 v350 v370 v380 v390 v3100 v317 v318 v319 consultas v321 v3211 v322 v3221 v323 v3232 v3233 v324 v3241 v325 v326"
+CON="nube seguridad sinarchivo limpieza v224 librosnube v316 v324s v330s"
 elige(){ local f="" t; for t in $1; do [[ "$PEDIDAS" == *" $t "* ]] && f="$f $t"; done; echo "$f"; }
 if [ $# -gt 0 ]; then PEDIDAS=" $* "; SIN=$(elige "$SIN"); CON=$(elige "$CON"); fi
+# 3.30: GRUPO=2/5 pasa solo el segundo de cinco grupos (una de cada cinco); las del servidor sueltas, en el primero
+G=${GRUPO:-1/1}; GI=${G%/*}; GN=${G#*/}
+parte(){ local n=0 t; for t in $1; do n=$((n+1)); [ $(( (n-1) % GN + 1 )) -eq "$GI" ] && printf ' %s' "$t"; done; }
+SIN=$(parte "$SIN"); CON=$(parte "$CON"); [ "$GN" -gt 1 ] && echo "Grupo $GI de $GN:$SIN$CON"
 # v222 (letras con varias caras) necesita archivos de letra que no van en el repositorio: solo se pasa con LETRAS=carpeta
 if [ -z "${LETRAS:-}" ]; then SIN=$(echo " $SIN " | sed 's/ v222 / /'); echo "(v222 no se pasa: falta LETRAS=, la carpeta con los archivos de Literata)"; fi
 node herramientas/sellar.js --comprobar || exit 1
@@ -43,7 +48,7 @@ for t in $CON; do
   done
   if [ -n "$bien" ]; then echo "    bien ($(grep -c '✓' /tmp/prueba_$t.log) comprobaciones)"; else echo "    FALLA"; grep '✗' "/tmp/prueba_$t.log" | head -8; tail -4 "/tmp/prueba_$t.log"; FALLAN="$FALLAN $t"; fi
 done
-if [ -n "$CON" ]; then
+if [ -n "$CON" ] && [ "$GI" = 1 ]; then
   arranca "$(mktemp -d)" srv
   echo "=== servidor"; if (cd servidor && timeout 120 node pruebas.mjs > /tmp/prueba_servidor.log 2>&1); then echo "    bien"; else echo "    FALLA"; tail -5 /tmp/prueba_servidor.log; FALLAN="$FALLAN servidor"; fi
   para

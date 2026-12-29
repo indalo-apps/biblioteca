@@ -15,6 +15,10 @@ body{margin:0;background:var(--bg);color:var(--fg);font:1rem/1.45 system-ui,-app
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 button,input,textarea,select{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--foco);outline-offset:2px}
+/* 3.30: el campo de elegir archivos ocupa su botón sin verse: se alcanza con el tabulador y lo dice el lector de pantalla */
+label.btn{position:relative}
+.f-oc{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}
+label.btn:has(.f-oc:focus-visible){outline:3px solid var(--foco);outline-offset:2px}
 svg.ic{width:1.35em;height:1.35em;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:.45em;min-height:44px;min-width:44px;padding:0 1em;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer;font-weight:600;line-height:1.1;text-align:center}
 .btn.primario{background:var(--ac);color:var(--acf);border-color:var(--ac)}
