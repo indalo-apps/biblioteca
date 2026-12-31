@@ -4,6 +4,11 @@ Historial técnico de cada versión: qué se cambió, en qué archivo y con qué
 
 Desde la 3.12 el código de la app está en `js/`, los iconos en `iconos/` y las pruebas en carpetas por tema dentro de `tests/`; las entradas anteriores citan los archivos por su nombre, sin la carpeta.
 
+- **Ordenar las colecciones y «Sin colección» (3.31, `js/colecciones.js`, nuevo; `estante.js`, `organizar.js`; prueba `tests/biblioteca/v331.py`):**
+  - `colCambia(mapa)` es la única manera de cambiar rutas (unir, mover, renombrar, borrar): `mapa(c)` da la ruta nueva o `null`. Cambia libros (`DB.parche`), «bib.colecciones», orden, filtro y vistas, y devuelve `{deshaz,libros,cambia}`. Al deshacer, solo toca lo que cambió, con fechas nuevas para que gane al sincronizar. `cambiaColeccion` pasa por ahí.
+  - `colRevive` y `colRetira`: el alta siempre es posterior a la baja, aunque caigan en el mismo milisegundo.
+  - `COLMAPA.unir/mover/borrar`: con una elegida y otra de dentro también elegida, al unir manda la más cercana y al mover o borrar, la de fuera.
+  - Vista «sin-col»: `sinCol(m)` no cuenta las «Leídos en AAAA». `abrirRepasoCols(ids)` guarda al tocar y repinta la biblioteca al cerrar.
 - **No perder nada (3.30, los 15 puntos de la auditoría a fondo de la 3.29; pruebas `tests/general/v330.py` y `tests/sincronizar/v330s.py`):**
   - *Repaso (`subrayados.js`):* `rsNotaPend` lleva el id de su subrayado y `rsNotaYa()` la guarda antes de cualquier toque, al cerrar y al salir. `rsCambia(fn,id)`. «bib.rep» va en `GRANDE` y olvida lo borrado hace más de 31 días (`repFuera`).
   - *Resumen (`opciones.js`):* `R.foto` es el resumen guardado, clave a clave; `resYa()` guarda con `DB.parche` solo lo que difiere (los capítulos, uno a uno) y `resMarca(id,campos)` cambia un subrayado sobre el que haya guardado. `recargaResumen()` enseña lo que llega (fusión y `CANAL`) sin tocar lo que se escribe.
