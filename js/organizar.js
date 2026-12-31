@@ -117,7 +117,7 @@ function hojaGuardarVista(f,cuando){
 }
 
 /* ---- hoja Filtrar ---- */
-const VISTAS_LIB=["todo","para-leer","terminados","col","carp","vg","aut","ser","buscar"];
+const VISTAS_LIB=["todo","para-leer","terminados","sin-col","col","carp","vg","aut","ser","buscar"];
 function opcionesArbol(lista,elegida,vacio){
   return `<option value="">${esc(vacio)}</option>`+lista.map(c=>`<option value="${esc(c)}"${c===elegida?" selected":""}>${"   ".repeat(COL.nivel(c))}${esc(COL.nombre(c))}</option>`).join("");
 }
@@ -156,7 +156,7 @@ function menuFiltro(btn){
 // lo que muestra la vista (sin el filtro): para contar en la hoja Filtrar
 function pasaBase(m){
   const v=FILTRO.vista;
-  return v==="para-leer"?(m.paraLeer&&!m.terminado):v==="terminados"?!!m.terminado:v==="col"?enCol(m,FILTRO.col):v==="carp"?enCarp(m,FILTRO.col):v==="aut"?enAutor(m,FILTRO.col):v==="ser"?enSerie(m,FILTRO.col):true;
+  return v==="para-leer"?(m.paraLeer&&!m.terminado):v==="terminados"?!!m.terminado:v==="sin-col"?sinCol(m):v==="col"?enCol(m,FILTRO.col):v==="carp"?enCarp(m,FILTRO.col):v==="aut"?enAutor(m,FILTRO.col):v==="ser"?enSerie(m,FILTRO.col):true;
 }
 // Línea bajo las fichas: qué filtro hay puesto, con Guardar y Quitar (no depende del color: va escrito)
 function pintaFiltroRes(n){
@@ -165,9 +165,11 @@ function pintaFiltroRes(n){
   if(v==="vg"){const g=vistaDe(FILTRO.col);
     el.innerHTML=g&&!mismoF(g.f,FILTRO.f)?`<div class="filtro-res"><span>Has cambiado el filtro de esta vista.</span><button class="btn" data-fx="cambios">Guardar en la vista</button><button class="btn" data-fx="deshacer">Deshacer</button></div>`
       :g?`<div class="filtro-res"><span><b>Vista:</b> ${esc(textoFiltro(g.f)||"todos los libros")} · ${n} libro${n===1?"":"s"}</span></div>`:"";return}
-  el.innerHTML=k?`<div class="filtro-res"><span><b>Filtro:</b> ${esc(textoFiltro(FILTRO.f))} · ${n} libro${n===1?"":"s"}</span><button class="btn" data-fx="guardar">Guardar como vista</button><button class="btn" data-fx="quitar">Quitar el filtro</button></div>`:"";
+  const rep=v==="sin-col"&&n&&!SEL.on?`<div class="filtro-res"><span>${n} libro${n===1?"":"s"} sin colección. Las de «Leídos en…» no cuentan.</span><button class="btn primario" data-fx="repasar">Repasar uno a uno</button></div>`:"";
+  el.innerHTML=rep+(k?`<div class="filtro-res"><span><b>Filtro:</b> ${esc(textoFiltro(FILTRO.f))} · ${n} libro${n===1?"":"s"}</span><button class="btn" data-fx="guardar">Guardar como vista</button><button class="btn" data-fx="quitar">Quitar el filtro</button></div>`:"");
 }
 document.getElementById("filtro-res").addEventListener("click",e=>{const b=e.target.closest("[data-fx]");if(!b)return;const x=b.dataset.fx;
+  if(x==="repasar")return abrirRepasoCols(LIBROS.filter(m=>pasaBase(m)&&pasaFiltro(m,FILTRO.f)).sort(ORDEN.comparador(FILTRO.orden,FILTRO.orden2)).map(m=>m.id));
   if(x==="quitar"){FILTRO.f=F0();store.set("bib.filtro",FILTRO.f);pintaEstante()}
   else if(x==="guardar")hojaGuardarVista({...FILTRO.f});
   else if(x==="cambios"){const v=vistaDe(FILTRO.col);if(v){v.f=normF(FILTRO.f);guardaVista(v);pintaEstante();toast("Vista guardada")}}

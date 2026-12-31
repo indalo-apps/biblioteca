@@ -17,7 +17,7 @@ const FILTRO={q:"",orden:ORDEN.de(store.get("bib.orden","ultimo")).k,orden2:stor
 if(!ORDEN.POR[FILTRO.orden2]||FILTRO.orden2===FILTRO.orden)FILTRO.orden2="";
 if(FILTRO.col&&!CON_CLAVE.includes(FILTRO.vista))FILTRO.vista="col";
 if(FILTRO.vista==="vg"){const g=vistaDe(FILTRO.col);FILTRO.f=normF(g&&g.f)}
-const VISTAS={inicio:"Inicio",notas:"Notas",todo:"Biblioteca","para-leer":"Para leer",terminados:"Terminados",buscar:"Buscar",autores:"Autores",series:"Series"};
+const VISTAS={inicio:"Inicio",notas:"Notas",todo:"Biblioteca","para-leer":"Para leer",terminados:"Terminados","sin-col":"Sin colección",buscar:"Buscar",autores:"Autores",series:"Series"};
 const coleccionesDe=()=>ordenaCols([...new Set([...store.get("bib.colecciones",[]),...LIBROS.flatMap(m=>m.colecciones||[])])].filter(colViva));
 async function renderBiblio(){
   LIBROS=await DB.todos("libros");
@@ -66,15 +66,17 @@ function pintaNav(){
   $("#lat-extra").innerHTML=latGrupo("anio","Por año",anio.map(c=>item("col",c,"coleccion",COL.nombre(c),COL.nivel(c),dentro(c))).join(""))+
     latGrupo("vistas","Tus vistas",vgs.map(g=>item("vg",g.id,"filtro",g.n,0)).join(""))+
     latGrupo("carp","Carpeta de libros",carps.map(c=>item("carp",c,"carpeta",COL.nombre(c),COL.nivel(c),dentro(c))).join(""));
+  // 3.31: «Sin colección» solo sale si hay colecciones y algún libro fuera de ellas
+  const nSin=propias.length?LIBROS.filter(sinCol).length:0;$("#lat-sin").hidden=!nSin&&v!=="sin-col";$("#lat-sin-n").textContent=nSin||"";$("#lat-ord").hidden=!cols.length;
   document.querySelectorAll("[data-nav]").forEach(b=>{
     const n=b.dataset.nav,enTab=!!b.closest("#pestanas");
-    const on=["col","carp","vg"].includes(n)?(FILTRO.vista===n&&b.dataset.ncol===FILTRO.col):(n===FILTRO.vista||(n==="autores"&&v==="aut")||(n==="series"&&v==="ser")||(enTab&&n==="todo"&&["para-leer","terminados","col","carp","vg","autores","series","aut","ser"].includes(FILTRO.vista)));
+    const on=["col","carp","vg"].includes(n)?(FILTRO.vista===n&&b.dataset.ncol===FILTRO.col):(n===FILTRO.vista||(n==="autores"&&v==="aut")||(n==="series"&&v==="ser")||(enTab&&n==="todo"&&["para-leer","terminados","sin-col","col","carp","vg","autores","series","aut","ser"].includes(FILTRO.vista)));
     b.classList.toggle("on",on);if(on)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");
   });
-  const bc=$("#b-cols"),lib=["todo","para-leer","terminados","col","carp","vg","autores","series","aut","ser"].includes(FILTRO.vista),arriba=FILTRO.col.split(SEP)[0];
+  const bc=$("#b-cols"),lib=["todo","para-leer","terminados","sin-col","col","carp","vg","autores","series","aut","ser"].includes(FILTRO.vista),arriba=FILTRO.col.split(SEP)[0];
   bc.hidden=!lib||!LIBROS.length||SEL.on;
   const bcX=bc.scrollLeft;
-  bc.innerHTML=[`<button data-col="" aria-pressed="${FILTRO.vista==="todo"}">Todo</button>`,`<button data-v="para-leer" aria-pressed="${FILTRO.vista==="para-leer"}">Para leer</button>`,`<button data-v="terminados" aria-pressed="${FILTRO.vista==="terminados"}">Terminados</button>`,`<button data-v="autores" aria-pressed="${v==="autores"||v==="aut"}"><span data-i="persona"></span>Autores</button>`,...(LIBROS.some(m=>m.serie)?[`<button data-v="series" aria-pressed="${v==="series"||v==="ser"}"><span data-i="serie"></span>Series</button>`]:[]),
+  bc.innerHTML=[`<button data-col="" aria-pressed="${FILTRO.vista==="todo"}">Todo</button>`,`<button data-v="para-leer" aria-pressed="${FILTRO.vista==="para-leer"}">Para leer</button>`,`<button data-v="terminados" aria-pressed="${FILTRO.vista==="terminados"}">Terminados</button>`,...(nSin||v==="sin-col"?[`<button data-v="sin-col" aria-pressed="${v==="sin-col"}">Sin colección</button>`]:[]),`<button data-v="autores" aria-pressed="${v==="autores"||v==="aut"}"><span data-i="persona"></span>Autores</button>`,...(LIBROS.some(m=>m.serie)?[`<button data-v="series" aria-pressed="${v==="series"||v==="ser"}"><span data-i="serie"></span>Series</button>`]:[]),
     ...propias.filter(c=>!COL.nivel(c)).map(c=>`<button data-col="${esc(c)}" aria-pressed="${FILTRO.vista==="col"&&arriba===c}">${esc(c)}</button>`),
     ...vgs.map(g=>`<button data-vg="${esc(g.id)}" aria-pressed="${FILTRO.vista==="vg"&&FILTRO.col===g.id}"><span data-i="filtro"></span>${esc(g.n)}</button>`),
     ...anio.filter(c=>!COL.nivel(c)).map(c=>`<button data-col="${esc(c)}" aria-pressed="${FILTRO.vista==="col"&&arriba===c}">${esc(c)}</button>`),
@@ -296,7 +298,7 @@ function pintaEstante(){
   pintaFiltroRes(libros.length);
   if(v==="buscar"){pintaBuscarTodo(cont,FILTRO.q,libros,l=>l.map(m=>fichaLibro(m,datoLibro(ord,m))).join(""));return}
   if(!libros.length){
-    const vac={"para-leer":"Aún no hay libros en «Para leer». Añádelos desde el botón ··· de cada libro.",terminados:"Aún no has terminado ningún libro. Al llegar a la última página, el libro pasa aquí solo.",col:"Esta colección está vacía. Añade libros desde el botón ··· de cada libro o con «Elegir».",carp:"No hay libros en esta carpeta.",vg:"Ahora mismo ningún libro cumple el filtro de esta vista."}[v];
+    const vac={"para-leer":"Aún no hay libros en «Para leer». Añádelos desde el botón ··· de cada libro.",terminados:"Aún no has terminado ningún libro. Al llegar a la última página, el libro pasa aquí solo.",col:"Esta colección está vacía. Añade libros desde el botón ··· de cada libro o con «Elegir».","sin-col":"Todos tus libros están en alguna colección.",carp:"No hay libros en esta carpeta.",vg:"Ahora mismo ningún libro cumple el filtro de esta vista."}[v];
     cont.innerHTML=`<div class="vacio"><p>${q?`No hay ningún libro que coincida con «${esc(FILTRO.q)}».`:nf&&v!=="vg"&&LIBROS.some(pasaBase)?"Ningún libro cumple el filtro.":esc(vac||"No hay ningún libro.")}</p></div>`;return}
   // 3.24: con muchos libros, los primeros al momento y los demás a tandas, para que la pantalla no se pare
   const tok=++pintaTok,ficha=m=>fichaLibro(m,datoLibro(ord,m)),n0=SEL.on||libros.length<=TANDA_1*2?libros.length:TANDA_1;
@@ -336,7 +338,7 @@ function menuVista(btn){
   const hayElegir=VISTAS_LIB.includes(FILTRO.vista)&&LIBROS.length>0;
   // 3.23: primero lo de ver; las acciones, en una fila aparte
   const enLib=VISTAS_LIB.includes(FILTRO.vista),bAcc=(k,ic,t,l)=>`<button class="btn" data-vx2="${k}" aria-label="${l}"><span data-i="${ic}"></span>${t}</button>`;
-  const acc=(hayElegir?bAcc("elegir","terminado","Elegir varios","Elegir varios libros"):"")+(hayElegir&&typeof abrirLimpieza==="function"?bAcc("limpiar","escoba","Limpiar","Limpiar la biblioteca"):"")+(enLib&&typeof abrirArticulo==="function"?bAcc("articulo","web","Artículo web","Artículo web: añadirlo como libro"):"")+(enLib&&puedeCarpeta()?bAcc("carpeta","carpeta","Añadir carpeta","Añadir carpeta: todos los libros de una carpeta"):"");
+  const acc=(hayElegir?bAcc("elegir","terminado","Elegir varios","Elegir varios libros"):"")+(hayElegir&&typeof abrirLimpieza==="function"?bAcc("limpiar","escoba","Limpiar","Limpiar la biblioteca"):"")+(enLib&&coleccionesDe().length?bAcc("cols","coleccion","Colecciones","Colecciones: ordenarlas, unirlas o borrarlas"):"")+(enLib&&typeof abrirArticulo==="function"?bAcc("articulo","web","Artículo web","Artículo web: añadirlo como libro"):"")+(enLib&&puedeCarpeta()?bAcc("carpeta","carpeta","Añadir carpeta","Añadir carpeta: todos los libros de una carpeta"):"");
   const h=abrirHoja("Ordenar y ver",`<div class="hint" id="mv-c">Ver como</div><div class="seg mv-seg" role="group" aria-labelledby="mv-c"><button data-como="titulos" aria-pressed="${FILTRO.como==="titulos"}">Con títulos</button><button data-como="rejilla" aria-pressed="${FILTRO.como==="rejilla"}">Solo portadas</button><button data-como="lista" aria-pressed="${FILTRO.como==="lista"}">Lista</button></div>
     <div class="hint" id="mv-t" style="margin-top:.8rem">Tamaño de las portadas</div><div class="seg mv-seg" role="group" aria-labelledby="mv-t"><button data-tam="s" aria-pressed="${TAM_P()==="s"}">Pequeñas</button><button data-tam="m" aria-pressed="${TAM_P()==="m"}">Medianas</button><button data-tam="g" aria-pressed="${TAM_P()==="g"}">Grandes</button></div>
     ${acc?`<div class="hint" id="mv-a" style="margin-top:.8rem">Con tus libros</div><div class="acc4 mv-acc" role="group" aria-labelledby="mv-a">${acc}</div>`:""}
@@ -360,6 +362,7 @@ function menuVista(btn){
     const tp=e.target.closest("[data-tam]");if(tp){store.set("bib.tam",tp.dataset.tam);h.querySelectorAll("[data-tam]").forEach(x=>x.setAttribute("aria-pressed",x===tp));pintaEstante();return}
     const c=e.target.closest("[data-como]");if(c){FILTRO.como=c.dataset.como;store.set("bib.como",FILTRO.como);h.querySelectorAll("[data-como]").forEach(x=>x.setAttribute("aria-pressed",x===c));pintaEstante();return}
     if(e.target.closest("[data-vx2=elegir]")){cerrarHoja(true);selEmpieza();return}
+    if(e.target.closest("[data-vx2=cols]")){cerrarHoja(true);abrirOrdenaCols();return}   // 3.31
     if(e.target.closest("[data-vx2=limpiar]")){cerrarHoja(true);abrirLimpieza();return}
     if(e.target.closest("[data-vx2=carpeta]")){cerrarHoja(true);eligeCarpeta();return}   // 3.27
     if(e.target.closest("[data-vx2=articulo]")){cerrarHoja(true);abrirArticulo();return}   // 3.14
@@ -385,26 +388,21 @@ function hojaMoverColeccion(c){
   const sitios=coleccionesDe().filter(x=>!COL.dentro(x,c));
   const h=abrirHoja("Cambiar el nombre o el lugar",`<label class="lab" for="col-r">Nombre de la colección</label><input type="text" id="col-r" maxlength="40" value="${esc(COL.nombre(c))}" autocomplete="off">
     <label class="lab" for="col-p">Dentro de</label><select id="col-p">${opcionesArbol(sitios,COL.padre(c),"Ninguna (colección principal)")}</select>
-    <p class="hint">Las colecciones que tenga dentro se mueven con ella.</p>`,`<button class="btn primario block" data-x="ok">Guardar</button>`);
+    <p class="hint">Las colecciones que tenga dentro se mueven con ella.</p><p id="col-av" class="oc-r" role="alert"></p>`,`<button class="btn primario block" data-x="ok">Guardar</button>`);
   const ok=()=>{const n=COL.limpia(h.querySelector("#col-r").value);if(!n){h.querySelector("#col-r").focus();return}
-    const nueva=COL.junta(h.querySelector("#col-p").value,n);if(nueva!==c)cambiaColeccion(c,nueva);else cerrarHoja()};
+    const nueva=COL.junta(h.querySelector("#col-p").value,n);if(nueva===c)return cerrarHoja();
+    // 3.31: con el nombre de otra que ya existe se unen: se avisa antes
+    const b=h.querySelector("[data-x=ok]"),av=h.querySelector("#col-av");
+    if(coleccionesDe().includes(nueva)&&b.dataset.une!==nueva){b.dataset.une=nueva;b.textContent="Unirlas";av.textContent=`Ya tienes «${nueva}», con ${plLib(LIBROS.filter(m=>enCol(m,nueva)).length)}. Si sigues, se unen las dos.`;return}
+    cambiaColeccion(c,nueva)};
+  const otra=()=>{const b=h.querySelector("[data-x=ok]");if(b.dataset.une){delete b.dataset.une;b.textContent="Guardar";h.querySelector("#col-av").textContent=""}};
+  h.querySelector("#col-r").addEventListener("input",otra);h.querySelector("#col-p").addEventListener("change",otra);
   h.querySelector("[data-x=ok]").addEventListener("click",ok);h.querySelector("#col-r").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();ok()}});
 }
-async function cambiaColeccion(vieja,nueva){ // nueva = null: borrar (con las de dentro)
-  const mapa=c=>COL.dentro(c,vieja)?(nueva?nueva+c.slice(vieja.length):null):c;
-  const afect=coleccionesDe().filter(c=>COL.dentro(c,vieja));
-  afect.forEach(colFuera);if(nueva)afect.map(mapa).forEach(colAlta);
-  for(const m of LIBROS)if((m.colecciones||[]).some(c=>COL.dentro(c,vieja))){const r=await DB.get("libros",m.id);r.colecciones=[...new Set((r.colecciones||[]).map(mapa).filter(Boolean))];await DB.put("libros",r)}
-  store.set("bib.colecciones",[...new Set([...store.get("bib.colecciones",[]).map(mapa),...(nueva?[nueva]:[])].filter(Boolean))]);
-  {const o=colOrden();if(o.l.some(c=>COL.dentro(c,vieja)))store.set("bib.col-orden",{l:[...new Set(o.l.map(mapa).filter(Boolean))],t:Date.now()})}   // 3.13
-  // los filtros y las vistas que miraban esa colección pasan a la nueva (o se quedan sin colección)
-  const fc=f=>{if(f&&f.col&&COL.dentro(f.col,vieja))f.col=mapa(f.col)||""};
-  fc(FILTRO.f);store.set("bib.filtro",FILTRO.vista==="vg"?F0():FILTRO.f);
-  for(const g of vistas())if(g.f.col&&COL.dentro(g.f.col,vieja)){fc(g.f);guardaVista(g)}
-  avisaCambio();cerrarHoja(true);
-  const ir=nueva?mapa(FILTRO.col):COL.padre(vieja);
-  FILTRO.col=ir||"";FILTRO.vista=ir?"col":"todo";store.set("bib.col",FILTRO.col);store.set("bib.vista",FILTRO.vista);
-  await renderBiblio();toast(nueva?"Colección cambiada":"Colección borrada; los libros siguen en la biblioteca");
+async function cambiaColeccion(vieja,nueva){ // nueva = null: borrar (con las de dentro). 3.31: por colCambia, con «Deshacer»
+  cerrarHoja(true);let r;
+  try{r=await colCambia(c=>COL.dentro(c,vieja)?(nueva?nueva+c.slice(vieja.length):null):c)}catch(x){toast("No se ha podido guardar; las colecciones siguen como estaban");return}
+  if(r)toast(nueva?"Colección cambiada":"Colección borrada; los libros siguen en la biblioteca",{label:"Deshacer",fn:async()=>{await r.deshaz();toast("Deshecho")}});
 }
 function nuevaColeccion(padre){
   const cols=coleccionesDe();
@@ -422,7 +420,7 @@ function nuevaColeccion(padre){
   });
 }
 document.querySelectorAll("#lateral,#pestanas").forEach(n=>n.addEventListener("click",e=>{const b=e.target.closest("[data-nav]");if(!b)return;
-  if(b.dataset.nav==="nueva-col")return nuevaColeccion();irVista(b.dataset.nav,b.dataset.ncol,{sitio:true})}));
+  if(b.dataset.nav==="nueva-col")return nuevaColeccion();if(b.dataset.nav==="ordena-cols")return abrirOrdenaCols();irVista(b.dataset.nav,b.dataset.ncol,{sitio:true})}));
 $("#b-buscar").addEventListener("input",e=>{FILTRO.q=e.target.value;pintaEstante()});
 $("#b-vista").addEventListener("click",e=>menuVista(e.currentTarget));
 $("#b-filtro").addEventListener("click",e=>menuFiltro(e.currentTarget));

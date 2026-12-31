@@ -9,6 +9,7 @@ Lector de libros EPUB, PDF, texto (TXT y Markdown) y cómics CBZ para el iPhone,
 Desde la 2.0 se parece a la app Libros del iPhone y del Mac: **Inicio** con «Seguir leyendo» y objetivos de lectura; biblioteca con **Todo, Para leer, Terminados** y colecciones (barra lateral en pantallas anchas, pestañas abajo en el móvil), portadas en cuadrícula o en lista; en el lector, **Contenido, Marcadores y Subrayados y notas** con número de página, temas **Original, Silencio, Papel, Negrita, Calma y Enfocado** (claro u oscuro), tipos de letra del sistema y **dos páginas** en horizontal.
 
 - Importa EPUB sin DRM, PDF, texto (TXT y Markdown) y cómics CBZ; cada dispositivo usa su propio archivo (por ejemplo de iCloud Drive) y, si activas la sincronización, los subrayados, las notas y la página por la que vas pasan por tu propio servidor; desde la 3.15, con «Libros en tu nube», también los archivos de los libros, cifrados en el dispositivo con tu clave.
+- «Ordenar colecciones» (unir, mover o borrar varias a la vez) y repaso de los libros sin colección (3.31).
 - «Recuperar lo perdido» también con cuadernos, vocabulario, colecciones, etiquetas y notas del libro, eligiendo qué (3.30).
 - Arrastrar libros a las colecciones, en el iPad y el ordenador (3.29).
 - Ajustes en tarjetas, con icono en cada apartado y lo pendiente señalado (3.28).
