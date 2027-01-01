@@ -218,6 +218,7 @@
 @media(max-width:620px){
   .cab{flex-wrap:nowrap;padding-top:.8rem}
   .cab h1{font-size:min(1.75rem,7.2vw)}
+  html[data-fs=xg] .cab h1{font-size:min(1.4rem,6.3vw)}   /* 3.32: en Safari, «Biblioteca» se partía en dos renglones */
   .cab-b{flex:none;gap:.4rem}
   #b-elegir{display:none}
 }

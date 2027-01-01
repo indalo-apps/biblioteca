@@ -132,7 +132,7 @@ with sync_playwright() as p:
         pg.evaluate("()=>{PREF.lector.dos=false;guardaPref()}")
         abre_libro(pg)
         def letras():
-            return pg.evaluate("""()=>{const c=document.createElement('canvas').getContext('2d'),p=document.querySelector('#lector p')||document.querySelector('#lector');
+            return pg.evaluate("""()=>{const c=document.createElement('canvas').getContext('2d'),p=document.querySelector('#lt-cols p')||document.querySelector('#lt-cols');
                 const cs=getComputedStyle(p);c.font=cs.fontSize+' '+cs.fontFamily;const t='La lectura es a la mente lo que el ejercicio es al cuerpo, decía Addison, y conviene no olvidarlo.';
                 return Math.round(lector.W/(c.measureText(t).width/t.length))}""")
         n0 = letras()

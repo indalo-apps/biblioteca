@@ -13,7 +13,11 @@ cd "$(dirname "$0")/.."
 export AXE="${AXE:-node_modules/axe-core/axe.min.js}"
 SIN="v332 v331 v330 v329 v328 v327 prueba v3151 v314 v313 v312 v311 v3111 rendimiento v219 v220 v221 v2211 v222 v223 organizar fusion orden recuperar v214 v215 subrayado continuo estilo safari paginas tamano ubicacion portadas margen guiones alineacion carpeta v226 v227 v228 v229 v230 v2301 v231 v232 v233 v234 v236 v237 v238 v300 v310 v320 v330 v340 v350 v370 v380 v390 v3100 v317 v318 v319 consultas v321 v3211 v322 v3221 v323 v3232 v3233 v324 v3241 v325 v326"
 CON="nube seguridad sinarchivo limpieza v224 librosnube v316 v324s v330s"
-if [ -n "${MOTOR:-}" ]; then CON=""; fi
+# 3.32: con MOTOR=webkit (el motor de Safari) no se pasan las del servidor ni las que usan algo que ahí no existe o no se puede imitar:
+# el dedo simulado y el procesador frenado (CDP, solo de Chromium), la carpeta conectada, el portapapeles, la voz y arrastrar con el ratón.
+# Las nuevas entran solas; v326 y v3232 ya llevan su parte de WebKit.
+NO_SAFARI=" prueba subrayado v3233 v370 v215 v326 v3232 rendimiento v3221 safari carpeta v2301 consultas v329 "
+if [ -n "${MOTOR:-}" ]; then CON=""; S=""; for t in $SIN; do [[ "$NO_SAFARI" == *" $t "* ]] || S="$S $t"; done; SIN="$S"; fi
 elige(){ local f="" t; for t in $1; do [[ "$PEDIDAS" == *" $t "* ]] && f="$f $t"; done; echo "$f"; }
 if [ $# -gt 0 ]; then PEDIDAS=" $* "; SIN=$(elige "$SIN"); CON=$(elige "$CON"); fi
 # 3.30: GRUPO=2/5 pasa solo el segundo de cinco grupos (una de cada cinco); las del servidor sueltas, en el primero

@@ -48,7 +48,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix: { grupo: [1, 2, 3, 4, 5] }
+      matrix: { grupo: [1, 2, 3, 4] }
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -66,7 +66,7 @@ jobs:
       - run: npm install --no-save --prefix /tmp/axe axe-core
       - if: matrix.grupo == 1
         run: (python3 -m http.server 8123 >/dev/null 2>&1 & W=$!; sleep 1; python3 tests/motor.py webkit tests/tmpdiag.py || true; kill $W)
-      - run: MOTOR=webkit AXE=/tmp/axe/node_modules/axe-core/axe.min.js GRUPO=${{ matrix.grupo }}/5 bash tests/todas.sh
+      - run: MOTOR=webkit AXE=/tmp/axe/node_modules/axe-core/axe.min.js GRUPO=${{ matrix.grupo }}/4 bash tests/todas.sh
       - if: failure()
         uses: actions/upload-artifact@v4
         with: { name: "registros-safari-${{ matrix.grupo }}", path: /tmp/prueba_*.log }

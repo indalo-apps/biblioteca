@@ -10,7 +10,7 @@ class Navegador:   # lo que las pruebas usan de un navegador, abriendo un perfil
     def __init__(self, tipo): self.tipo, self.ctx, self.version = tipo, [], ""
     def new_context(self, **k):
         k.pop("permissions", None)   # WebKit no los conoce (portapapeles)
-        k.setdefault("service_workers", "block")   # con él, las respuestas simuladas (pg.route) no llegan
+        k.setdefault("service_workers", "allow" if "v320" in PRUEBA else "block")   # con él, las respuestas simuladas (pg.route) no llegan; v320 lo prueba
         c = self.tipo.launch_persistent_context(tempfile.mkdtemp(), **k); self.ctx.append(c); return c
     def new_page(self, **k): return self.new_context(**k).new_page()
     def close(self):

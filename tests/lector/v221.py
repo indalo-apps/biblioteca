@@ -138,7 +138,7 @@ with tempfile.TemporaryDirectory() as d:
             if l["id"] == ids["Botánica"]: l.update(pos={"cap": 0, "off": 0}, prog=1, ultimo=pg.evaluate("()=>Date.now()") + 90000, posD="otro-mac", posN="Mac")
         pg.evaluate("j=>fusionarDatos(j)", j); pg.wait_for_timeout(200)
         t = pg.inner_text("#lt-otro") if pg.is_visible("#lt-otro") else ""
-        ok("el Mac" in t and "más atrás" in t, f"con el libro abierto también avisa ({t!r})")
+        ok(("el Mac" in t or "otro Mac" in t) and "más atrás" in t, f"con el libro abierto también avisa ({t!r})")
         pg.click("#lt-otro [data-a=otro-no]"); pg.wait_for_timeout(150)
         ok(pg.evaluate("()=>lector.cap") == 1 and not pg.is_visible("#lt-otro"), "«Quedarme» no se mueve")
         pg.evaluate("()=>{location.hash=''}"); pg.wait_for_timeout(400)

@@ -51,7 +51,7 @@ Usa la API de resaltado CSS (iOS 17.2 o más); en navegadores sin ella, los subr
 
 1. Cambiar la versión en `index.html` (`app-version`) y `NOVEDADES` de `js/app.js`, y añadir la entrada en `NOVEDADES.md` (`version.json` lo pone `sellar.js`).
 2. Ejecutar `node herramientas/sellar.js` (sella las versiones de los archivos y la caché de `sw.js`).
-3. Pasar las pruebas: `bash tests/todas.sh` las pasa todas (sirve la carpeta, arranca el servidor de sincronización local para las que lo necesitan y dice cuáles fallan). GitHub las pasa también solo en cada PR y en cada cambio de `main` (`.github/workflows/pruebas.yml`).
+3. Pasar las pruebas: `bash tests/todas.sh` las pasa todas (sirve la carpeta, arranca el servidor de sincronización local para las que lo necesitan y dice cuáles fallan). GitHub las pasa también solo en cada PR y en cada cambio de `main` (`.github/workflows/pruebas.yml`). Con `MOTOR=webkit` se pasan con el motor de Safari las que valen para él (en GitHub, trabajo «safari»).
 4. Commit con mensaje que empiece por la versión (`v1.1: …`) y push a `main`.
 
 ## Servidor de sincronización
