@@ -245,3 +245,14 @@
   .ng-lado-c .par-t{margin:.6rem 0}
   .ng-lado-n{display:flex;gap:.45rem;align-items:flex-start;white-space:pre-line}
 }
+
+/* 3.32 · Palabras sueltas para el vocabulario */
+.pal-t{margin:.6rem 0}
+.pal-l{list-style:none;margin:0 0 .6rem;padding:0}
+.pal-l li{display:flex;align-items:center;gap:.5rem;min-height:52px;border-bottom:1px solid var(--line);content-visibility:auto;contain-intrinsic-size:auto 53px}
+.pal-l label{flex:1;min-width:0;display:flex;align-items:center;gap:.7rem;min-height:52px;cursor:pointer}
+.pal-l input{flex:none;width:24px;height:24px;accent-color:var(--ac)}
+.pal-l label span{min-width:0;overflow-wrap:anywhere}
+.pal-l small{display:block;color:var(--mut)}
+.pal-av{padding-right:.7rem}
+#pal .casilla{margin:.3rem 0}#pal-g{margin-top:.8rem}#pal-n{margin:0 0 .4rem}

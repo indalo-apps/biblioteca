@@ -45,7 +45,7 @@ with sync_playwright() as p:
     ok(sitio.get("Apariencia") == "Lectura y aspecto" and sitio.get("Al copiar una cita") == "Lectura y aspecto", "Apariencia y Al copiar una cita en Lectura y aspecto")
     ok(sitio.get("Copia de seguridad") == "Tus libros y tus dispositivos" and sitio.get("Sincronizar") == "Tus libros y tus dispositivos" and sitio.get("Carpeta de tus libros", "Tus libros y tus dispositivos") == "Tus libros y tus dispositivos", "Copia de seguridad junto a Sincronizar")
     ok(sitio.get("Importar de Libros de Apple") == "Tus libros y tus dispositivos", "sin importar nada, Importar va con Tus libros")
-    ok(sitio.get("Registro de parones") == "Mantenimiento" and sitio.get("Papelera") == "Mantenimiento", "Registro de parones y Papelera en Mantenimiento")
+    ok(sitio.get("Registro de fallos") == "Mantenimiento" and sitio.get("Papelera") == "Mantenimiento", "Registro de parones y Papelera en Mantenimiento")
     ok(sitio.get("Instalar la app") == "Acerca de" and sitio.get("Acerca de y versión") == "Acerca de", "Instalar y Acerca de y versión en Acerca de")
     ok(pg.evaluate("()=>!document.querySelector('#sheet .aj-c h3')"), "dentro de los apartados no quedan h3 (bajan a h4)")
     pg.evaluate("()=>document.querySelectorAll('#sheet details.aj-d').forEach(d=>d.open=true)"); pg.wait_for_timeout(300)

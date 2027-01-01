@@ -59,7 +59,7 @@ with tempfile.TemporaryDirectory() as d:
                 ok(len(niv) == 2 and niv[1][0].startswith("Civil") and float(niv[1][1][:-2]) > float(niv[0][1][:-2]), f"en la barra lateral, «Civil» va sangrada bajo «Derecho» ({niv})")
             else:
                 chips = pg.evaluate("()=>[...document.querySelectorAll('#b-cols button')].map(b=>b.textContent)")
-                ok("Derecho" in chips and not any("Civil" in c for c in chips), f"en el iPhone, las fichas de arriba solo llevan las colecciones principales ({chips})")
+                ok(any("Colecciones: Derecho" in c for c in chips) and not any("Civil" in c for c in chips), f"en el iPhone, el botón de colecciones lleva el nombre de la abierta ({chips})")
             # mover «Civil» fuera de Derecho con otro nombre
             pg.evaluate("()=>{irVista('col','Derecho › Civil');hojaMoverColeccion('Derecho › Civil')}"); pg.fill("#col-r", "Civil y contratos"); pg.select_option("#col-p", ""); pg.click("[data-x=ok]"); pg.wait_for_timeout(500)
             cs = pg.evaluate("()=>LIBROS.filter(m=>m.colecciones.length).map(m=>m.titulo+':'+m.colecciones.join('|')).sort()")

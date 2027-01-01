@@ -4,7 +4,7 @@
      es que la pantalla estaba parada, y se apunta cuánto y qué estaba haciendo la app en ese rato.
    · Apunta también lo que tarda más de 0,8 s en terminar sin parar la pantalla (por ejemplo, guardar en la base de datos).
    · Solo en este dispositivo (localStorage «bib.diag», los 40 últimos). No se sincroniza ni sale de aquí salvo que se copie.
-   Ajustes › Mantenimiento › «Registro de parones» (3.12; antes en Acerca de y versión): copiar y borrar.
+   Ajustes › Mantenimiento › «Registro de fallos» (3.32; antes, «Registro de parones»): copiar y borrar.
    Se carga el último: envuelve funciones de los demás archivos para saber cuál estaba en marcha. */
 "use strict";
 const DIAG={act:new Map(),rec:[],k:0};
@@ -53,17 +53,21 @@ function diagEnvuelve(dueño,nombre,etq){
 function diagTexto(){
   const l=store.get("bib.diag",[]),f=t=>new Date(t).toLocaleString("es-ES",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",second:"2-digit"});
   const cab=`Biblioteca ${typeof VERSION!=="undefined"?VERSION:""} · ${navigator.userAgent}`;
-  if(!l.length)return cab+"\nSin parones apuntados.";
-  return cab+"\n"+l.map(x=>`${f(x.t)} · ${x.tipo==="paron"?"parón":x.tipo==="dedo"?"deslizar sin respuesta":x.tipo==="dedo-ok"?"deslizar con respuesta":"lento"} de ${(x.ms/1000).toFixed(1).replace(".",",")} s · ${x.en} · ${x.que}`).join("\n");
+  // 3.32: primero los errores (errores.js), después los parones
+  const er=errLista().map(x=>`${f(x.t)} · error${x.n>1?` (${x.n} veces)`:""} · ${x.v} · ${x.en} · ${x.m}${x.s?" · "+x.s:""}${x.p?" · "+x.p:""}`).join("\n");
+  if(!l.length)return cab+"\n"+(er||"Sin errores ni parones apuntados.");
+  return cab+"\n"+(er?er+"\n":"")+l.map(x=>`${f(x.t)} · ${x.tipo==="paron"?"parón":x.tipo==="dedo"?"deslizar sin respuesta":x.tipo==="dedo-ok"?"deslizar con respuesta":"lento"} de ${(x.ms/1000).toFixed(1).replace(".",",")} s · ${x.en} · ${x.que}`).join("\n");
 }
+const diagCuenta=()=>store.get("bib.diag",[]).length+errLista().length;
+function diagResumen(){const e=errLista().length,p=store.get("bib.diag",[]).length;return [e?`${e} error${e===1?"":"es"}`:"",p?`${p} ${p===1?"parón":"parones"}`:""].filter(Boolean).join(" y ")}
 function diagAjustesHTML(){
-  const n=store.get("bib.diag",[]).length;
-  return `<h3>Registro de parones</h3><p class="hint" id="a-diag">${n?`${n} apuntado${n===1?"":"s"}. Si la app se queda parada, cópialo y pégalo en la conversación con Claude para encontrar la causa.`:"Si la app se queda parada unos segundos, aquí se apunta cuánto y qué estaba haciendo. Solo en este dispositivo."}</p>
+  const n=diagCuenta();
+  return `<h3>Registro de fallos</h3><p class="hint" id="a-diag">${n?`${diagResumen()}. Si algo ha fallado o la app se ha quedado parada, cópialo y pégalo en la conversación con Claude para encontrar la causa.`:"Si algo falla por dentro o la app se queda parada unos segundos, aquí se apunta qué estaba haciendo. Solo en este dispositivo."}</p>
     <div class="fila"><button class="btn" data-diag="copiar"><span data-i="copiar"></span>Copiar registro</button>${n?`<button class="btn" data-diag="borrar">Borrar registro</button>`:""}</div>`;
 }
 function diagEnlaza(h){
   h.addEventListener("click",async e=>{const b=e.target.closest("[data-diag]");if(!b)return;
     if(b.dataset.diag==="copiar")toast(await copiarTexto(diagTexto())?"Registro copiado":"No se ha podido copiar");
-    else{store.set("bib.diag",[]);const p=h.querySelector("#a-diag");if(p)p.textContent="Registro borrado.";b.remove();toast("Registro borrado")}
+    else{store.set("bib.diag",[]);store.set("bib.err",[]);const p=h.querySelector("#a-diag");if(p)p.textContent="Registro borrado.";b.remove();ajRefresca("Registro de fallos");toast("Registro borrado")}
   });
 }

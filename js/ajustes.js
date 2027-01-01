@@ -2,7 +2,7 @@
 "use strict";
 /* Recibe el cuerpo de Ajustes (una serie de «<h3>título</h3> contenido») y lo devuelve en apartados que se abren y se cierran,
    cada uno con su estado en una línea. Acerca de, Fuentes, Aviso y Versión van juntos en uno.
-   3.12: el Registro de parones va aparte, en Mantenimiento. */
+   3.12: el Registro de fallos va aparte, en Mantenimiento. */
 /* 3.28: el estado de cada apartado, uno a uno: [texto, ¿pendiente?]. Lo pendiente lleva un punto y letra más gruesa (no solo color) */
 const AJ_ESTADOS={
   "Apariencia":()=>[({auto:"Automática",claro:"Clara",oscuro:"Oscura"}[PREF.tema]||"Automática")+({g:" · letra grande",xg:" · letra muy grande"}[PREF.fsApp]||"")],
@@ -24,7 +24,7 @@ const AJ_ESTADOS={
   "Papelera":()=>typeof PAPEL==="undefined"||PAPEL.n==null?[""]:[PAPEL.n?PAPEL.n.toLocaleString("es-ES")+(PAPEL.n===1?" borrado":" borrados"):"Vacía"],
   "Copia de seguridad":()=>{const u=Math.max(store.get("bib.ultima-copia",0)||0,store.get("bib.copia-carp",0)||0);
     return u?["Última: "+new Date(u).toLocaleDateString("es-ES",{day:"numeric",month:"short"})]:["Aún sin copia",true]},
-  "Registro de parones":()=>{const n=(store.get("bib.diag",[])||[]).length;return [n?n+" apuntado"+(n===1?"":"s"):"Vacío"]},
+  "Registro de fallos":()=>[typeof diagResumen==="function"&&diagResumen()||"Vacío"],
   "Acerca de y versión":()=>["Versión "+VERSION]
 };
 const ajEstado=t=>{const f=AJ_ESTADOS[t];return f?f():[""]};
@@ -41,11 +41,11 @@ function ajRefresca(t){
 const AJ_BLOQUES=[
   ["Lectura y aspecto",["Apariencia","Al abrir la app","Al copiar una cita"]],
   ["Tus libros y tus dispositivos",["Sincronizar","Libros en tu nube","Carpeta de tus libros","Copia de seguridad","Importar de Libros de Apple"]],
-  ["Mantenimiento",["Limpiar la biblioteca","Papelera","Importar de Libros de Apple","Registro de parones"]],
+  ["Mantenimiento",["Limpiar la biblioteca","Papelera","Importar de Libros de Apple","Registro de fallos"]],
   ["Acerca de",["Instalar la app","Acerca de y versión"]]
 ];
 const AJ_ICONOS={"Apariencia":"aa","Al abrir la app":"inicio","Al copiar una cita":"comillas","Sincronizar":"sincro","Libros en tu nube":"nube","Carpeta de tus libros":"carpeta","Copia de seguridad":"escudo",
-  "Importar de Libros de Apple":"importar","Limpiar la biblioteca":"escoba","Papelera":"papelera","Registro de parones":"pulso","Instalar la app":"movil","Acerca de y versión":"info"};
+  "Importar de Libros de Apple":"importar","Limpiar la biblioteca":"escoba","Papelera":"papelera","Registro de fallos":"pulso","Instalar la app":"movil","Acerca de y versión":"info"};
 function ajustesPlegados(html){
   const trozos=html.split(/(?=<h3>)/),grupos=[];
   const fin=["Acerca de","Fuentes","Aviso","Versión"];

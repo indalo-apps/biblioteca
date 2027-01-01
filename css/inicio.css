@@ -94,3 +94,9 @@
 /* 3.10: Inicio, «···» en la fila de abajo */
 .ini-c .ini-p .btn.mas{margin:-8px -10px -8px auto}
 .ini-c .ini-p{min-height:30px}
+
+/* 3.32 · En enero, el resumen del año anterior */
+.ini-anio{position:relative;display:flex;gap:.9rem;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:1rem 52px 1rem 1.1rem}
+.ini-anio-i{flex:none;color:var(--ac);font-size:1.5rem;line-height:1}
+.ini-anio h2{margin:0;font-size:1.2rem}.ini-anio p{margin:.3rem 0 .7rem}
+.ini-anio .x{position:absolute;top:4px;right:4px}

@@ -299,3 +299,13 @@ html[data-fs=xg] .mv-seg button{font-size:.78rem}
 .sheet #rc-t{text-transform:none;letter-spacing:0;font-size:1.2rem;line-height:1.25;color:var(--fg)}#rc-t:focus{outline:none}
 #rc .chips{margin:.3rem 0 .9rem}
 #rc .chips button{max-width:100%;white-space:normal;text-align:left;padding-top:.3rem;padding-bottom:.3rem}
+
+/* 3.32 · Las colecciones en una lista (móvil) */
+#b-cols .ch-t{display:inline-block;max-width:52vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+#lc-q,#oc-q{width:100%;min-height:44px;margin-bottom:.4rem;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);padding:0 .9rem;font:inherit;font-size:1rem}
+.lc-l{list-style:none;margin:0 0 .8rem;padding:0}
+.lc-l button{display:flex;align-items:center;gap:.5rem;width:100%;min-height:44px;padding:.35rem .2rem .35rem calc(var(--niv,0)*1.4rem);border:0;border-bottom:1px solid var(--line);background:none;color:var(--fg);font-size:1rem;text-align:left;cursor:pointer}
+.lc-v{flex:none;width:1.1em;font-weight:800}
+.lc-n{flex:1;min-width:0;overflow-wrap:anywhere}
+.lc-l [aria-current] .lc-n{font-weight:700}
+.lc-l small{flex:none;color:var(--mut)}

@@ -45,8 +45,8 @@ with sync_playwright() as p:
     ok(pg.evaluate("()=>!document.querySelector('#lat-cols .drop-antes,#lat-cols .drop-despues,#lat-cols .arrastrando')"), "no queda ninguna raya ni elemento a medias")
     pg.reload(); pg.wait_for_timeout(900)
     ok(pg.evaluate(lat) == antes, "el orden sigue al volver a abrir la app")
-    chips = pg.evaluate("()=>[...document.querySelectorAll('#b-cols [data-col]')].map(b=>b.dataset.col).filter(Boolean)")
-    ok(chips[:3] == ["Novela", "Arte", "Derecho"], f"las píldoras siguen el mismo orden ({chips})")
+    chips = pg.evaluate("()=>{abrirColecciones();const l=[...document.querySelectorAll('#sheet [data-lc]')].map(b=>b.dataset.lc);cerrarHoja(true);return l}")
+    ok(chips[:3] == ["Novela", "Arte", "Derecho"], f"la lista del móvil sigue el mismo orden ({chips})")
 
     print("  -- Subir y Bajar --")
     pg.evaluate("()=>irVista('col','Derecho')"); pg.wait_for_timeout(300)

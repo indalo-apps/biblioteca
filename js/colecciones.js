@@ -157,3 +157,22 @@ function abrirRepasoCols(ids){
   h.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="rc-n"){e.preventDefault();nueva()}});
   pinta();
 }
+
+/* ---- 3.32 · Las colecciones en el móvil: una lista con buscador (donde se ve la barra lateral no hace falta) ---- */
+function abrirColecciones(){
+  const cols=coleccionesDe(),G=[["Tus colecciones","col",cols.filter(c=>!esColAnio(c))],["Por año","col",cols.filter(esColAnio).reverse()],["Carpeta de libros","carp",carpetas()]].filter(g=>g[2].length);
+  const k=new Map(G.flatMap(([,v,l])=>l.map(c=>[v+c,LIBROS.filter(m=>v==="col"?enCol(m,c):enCarp(m,c)).length]))),total=G.reduce((a,g)=>a+g[2].length,0);
+  const h=abrirHoja("Colecciones",`${total>8?`<input type="search" id="lc-q" placeholder="Buscar una colección" aria-label="Buscar una colección" autocomplete="off">`:""}<div id="lc"></div>`,
+    cols.length?`<button class="btn block" data-lco="1">Ordenar colecciones</button>`:null,null,{clase:"h-lc"});
+  const pinta=q=>{const p=plano(q.trim());
+    const t=G.map(([n,v,l],i)=>{const s=l.filter(c=>!p||plano(c).includes(p));if(!s.length)return "";
+      return `<h3 id="lc-${i}">${n}</h3><ul class="lc-l" aria-labelledby="lc-${i}">${s.map(c=>{const on=FILTRO.vista===v&&FILTRO.col===c,x=k.get(v+c);
+        return `<li><button data-lc="${esc(c)}" data-lcv="${v}" style="--niv:${p?0:COL.nivel(c)}"${on?' aria-current="true"':""}><span class="lc-v" aria-hidden="true">${on?"✓":""}</span><span class="lc-n">${esc(p?c:COL.nombre(c))}${!p&&COL.nivel(c)?`<span class="sr">, dentro de ${esc(COL.padre(c))}</span>`:""}</span><small>${x}<span class="sr"> libro${x===1?"":"s"}</span></small></button></li>`}).join("")}</ul>`}).join("");
+    h.querySelector("#lc").innerHTML=t||`<p class="hint" role="status">Ninguna colección con ese nombre.</p>`};
+  pinta("");
+  h.addEventListener("input",e=>{if(e.target.id==="lc-q")pinta(e.target.value)});
+  h.addEventListener("click",e=>{
+    if(e.target.closest("[data-lco]")){cerrarHoja(true);abrirOrdenaCols();return}
+    const b=e.target.closest("[data-lc]");if(!b)return;const {lc,lcv}=b.dataset;cerrarHoja(true);irVista(lcv,lc);
+    const f=document.querySelector("#b-cols [data-cols]");if(f)f.focus({preventScroll:true})});
+}
