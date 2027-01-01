@@ -3,6 +3,7 @@
 # Pasa todas las pruebas de Biblioteca (2.21.1). Uso, desde la carpeta de la app:
 #   AXE=/ruta/a/axe.min.js bash tests/todas.sh            todas
 #   AXE=… bash tests/todas.sh margen v2211                solo esas
+#   MOTOR=webkit AXE=… bash tests/todas.sh v331          con el motor de Safari (3.32; las que valen, en «SAFARI»)
 #   GRUPO=2/5 AXE=… bash tests/todas.sh                    uno de cinco grupos (así van en GitHub, a la vez)
 # Necesita: python3 con playwright y Pillow, node, y «npm ci» hecho en servidor/ (para las de sincronización).
 # Las que usan el servidor de sincronización arrancan uno local vacío cada una (wrangler, puerto 8787).
@@ -10,8 +11,13 @@
 set -u
 cd "$(dirname "$0")/.."
 export AXE="${AXE:-node_modules/axe-core/axe.min.js}"
-SIN="v331 v330 v329 v328 v327 prueba v3151 v314 v313 v312 v311 v3111 rendimiento v219 v220 v221 v2211 v222 v223 organizar fusion orden recuperar v214 v215 subrayado continuo estilo safari paginas tamano ubicacion portadas margen guiones alineacion carpeta v226 v227 v228 v229 v230 v2301 v231 v232 v233 v234 v236 v237 v238 v300 v310 v320 v330 v340 v350 v370 v380 v390 v3100 v317 v318 v319 consultas v321 v3211 v322 v3221 v323 v3232 v3233 v324 v3241 v325 v326"
+SIN="v332 v331 v330 v329 v328 v327 prueba v3151 v314 v313 v312 v311 v3111 rendimiento v219 v220 v221 v2211 v222 v223 organizar fusion orden recuperar v214 v215 subrayado continuo estilo safari paginas tamano ubicacion portadas margen guiones alineacion carpeta v226 v227 v228 v229 v230 v2301 v231 v232 v233 v234 v236 v237 v238 v300 v310 v320 v330 v340 v350 v370 v380 v390 v3100 v317 v318 v319 consultas v321 v3211 v322 v3221 v323 v3232 v3233 v324 v3241 v325 v326"
 CON="nube seguridad sinarchivo limpieza v224 librosnube v316 v324s v330s"
+# 3.32: con MOTOR=webkit (el motor de Safari) no se pasan las del servidor ni las que usan algo que ahí no existe o no se puede imitar:
+# el dedo simulado y el procesador frenado (CDP, solo de Chromium), la carpeta conectada, el portapapeles, la voz y arrastrar con el ratón.
+# Las nuevas entran solas; v326 y v3232 ya llevan su parte de WebKit.
+NO_SAFARI=" prueba subrayado v3233 v370 v215 v326 v3232 rendimiento v3221 safari carpeta v2301 consultas v329 "
+if [ -n "${MOTOR:-}" ]; then CON=""; S=""; for t in $SIN; do [[ "$NO_SAFARI" == *" $t "* ]] || S="$S $t"; done; SIN="$S"; fi
 elige(){ local f="" t; for t in $1; do [[ "$PEDIDAS" == *" $t "* ]] && f="$f $t"; done; echo "$f"; }
 if [ $# -gt 0 ]; then PEDIDAS=" $* "; SIN=$(elige "$SIN"); CON=$(elige "$CON"); fi
 # 3.30: GRUPO=2/5 pasa solo el segundo de cinco grupos (una de cada cinco); las del servidor sueltas, en el primero
@@ -35,7 +41,7 @@ FALLAN=""
 # una prueba que falla se repite una vez: alguna depende del tiempo y falla de tarde en tarde con la máquina cargada
 # 3.12: las pruebas van en carpetas por tema (tests/general, lector, subrayado, pdf, biblioteca, notas, sincronizar); se buscan por su nombre
 ruta(){ local f; f=$(ls tests/*/"$1".py 2>/dev/null | head -1); echo "${f:-tests/$1.py}"; }
-una(){ timeout 420 python3 "$(ruta "$1")" > "/tmp/prueba_$1.log" 2>&1; }
+una(){ timeout 420 python3 ${MOTOR:+tests/motor.py $MOTOR} "$(ruta "$1")" > "/tmp/prueba_$1.log" 2>&1; }
 pasa(){ echo "=== $1"; if una "$1" || { echo "    falla a la primera; se repite"; cp "/tmp/prueba_$1.log" "/tmp/prueba_$1.primera.log"; una "$1"; }; then echo "    bien ($(grep -c '✓' /tmp/prueba_$1.log) comprobaciones)"; else echo "    FALLA"; grep '✗' "/tmp/prueba_$1.log" | head -8; tail -4 "/tmp/prueba_$1.log"; FALLAN="$FALLAN $1"; fi; }
 for t in $SIN; do pasa "$t"; done
 if [ -n "$CON" ] && curl -s -m 2 http://127.0.0.1:8787/ >/dev/null; then echo "Ya hay un servidor en el puerto 8787: páralo antes (las pruebas necesitan uno vacío)."; exit 1; fi

@@ -47,7 +47,7 @@ with sync_playwright() as p:
     pg.evaluate("()=>{location.hash='';}"); pg.wait_for_timeout(600)
     pg.click("#b-ajustes"); pg.wait_for_timeout(300)
     det = pg.locator("#sheet details.aj-d", has=pg.locator("[data-diag]"))
-    ok(det.count() == 1 and "Registro de parones" in det.locator("summary").inner_text(), "el registro tiene su apartado (3.12: en Mantenimiento)")
+    ok(det.count() == 1 and "Registro de fallos" in det.locator("summary").inner_text(), "el registro tiene su apartado (3.12: en Mantenimiento)")
     det.locator("summary").click(); pg.wait_for_timeout(200)
     pg.click("#sheet [data-diag=copiar]"); pg.wait_for_timeout(300)
     t = pg.evaluate("()=>navigator.clipboard.readText()")

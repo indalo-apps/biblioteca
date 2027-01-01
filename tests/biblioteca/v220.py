@@ -48,7 +48,7 @@ with tempfile.TemporaryDirectory() as d:
             lid = pg.evaluate("()=>LIBROS[0].id")
 
             print("  -- editar a mano --")
-            pg.evaluate(f"()=>opcionesLibro('{lid}')"); pg.wait_for_timeout(150); pg.click("#sheet [data-x=datos]"); pg.wait_for_selector("#ed-titulo")
+            pg.evaluate(f"()=>opcionesLibro('{lid}')"); pg.wait_for_timeout(150); pg.click("#sheet [data-x=datos]"); pg.wait_for_selector("#ed-titulo"); pg.wait_for_timeout(200)   # 3.32: la hoja pone el foco en el aspa a los 30 ms; en WebKit, lo escrito antes se perdía
             ok(pg.input_value("#ed-isbn") == "9788437604947", "el ISBN del archivo sale ya puesto")
             pg.fill("#ed-titulo", "Cien años de soledad"); pg.fill("#ed-serie", "Macondo"); pg.fill("#ed-serieN", "1")
             pg.click("#sheet [data-e=p-no]"); pg.click("#sheet [data-e=guardar]"); pg.wait_for_timeout(400)

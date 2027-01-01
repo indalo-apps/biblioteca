@@ -18,6 +18,8 @@ button,input,textarea,select{font:inherit;color:inherit}
 /* 3.30: el campo de elegir archivos ocupa su botón sin verse: se alcanza con el tabulador y lo dice el lector de pantalla */
 label.btn{position:relative}
 .f-oc{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}
+/* 3.32: en Safari, el botón propio del campo de archivo se salía del nuestro y la página se podía arrastrar 4 px de lado */
+label.btn:has(.f-oc){overflow:hidden}
 label.btn:has(.f-oc:focus-visible){outline:3px solid var(--foco);outline-offset:2px}
 svg.ic{width:1.35em;height:1.35em;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:.45em;min-height:44px;min-width:44px;padding:0 1em;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer;font-weight:600;line-height:1.1;text-align:center}

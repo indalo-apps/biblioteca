@@ -74,7 +74,7 @@ function abrirOrdenaCols(btn){
       <div class="seg mini oc-s" role="group" aria-label="Orden de la lista"><button data-ocs="sitio" aria-pressed="${OC.orden==="sitio"}">En su sitio</button><button data-ocs="pocos" aria-pressed="${OC.orden==="pocos"}">Con menos libros primero</button></div>
       ${pocas?`<button class="btn block" data-oc="pocas">Elegir las que tienen dos libros o menos (${pocas})</button>`:""}
       <div class="col-l" id="oc-l"></div>`;
-    pintaL();pintaPie();if(foco)setTimeout(()=>{const b=h.querySelector("[data-oc=deshacer]")||h.querySelector("#oc-q")||h.querySelector(".xbtn");b.focus({preventScroll:true})},40)};
+    pintaL();pintaPie();if(foco)setTimeout(()=>{const b=h.querySelector("[data-oc=deshacer]")||h.querySelector("#oc-q")||h.querySelector(".xbtn");b?.focus({preventScroll:true})},40)};
   // lo que va a pasar, dicho con números
   const resumen=()=>{const l=elegidas(),el=h.querySelector("#oc-r"),ok=h.querySelector("[data-oc=hacer]"),d=OC.modo==="borrar"?null:destino();
     if(OC.modo!=="borrar"&&d===undefined){el.textContent="";ok.disabled=true;return}
@@ -97,7 +97,7 @@ function abrirOrdenaCols(btn){
       <div id="oc-nc" hidden><label class="lab" for="oc-nn">Nombre de la colección nueva</label><input type="text" id="oc-nn" maxlength="40" autocomplete="off"></div>`}
       <p id="oc-r" class="oc-r" role="status"></p>`;
     $p.innerHTML=`<div class="fila-b"><button class="btn" data-oc="volver">Volver</button><button class="btn ${modo==="borrar"?"peligro":"primario"}" data-oc="hacer">${{unir:"Unir",mover:"Mover",borrar:"Borrar"}[modo]}</button></div>`;
-    resumen();setTimeout(()=>(h.querySelector("#oc-d")||h.querySelector("[data-oc=volver]")).focus({preventScroll:true}),40)};
+    resumen();setTimeout(()=>(h.querySelector("#oc-d")||h.querySelector("[data-oc=volver]"))?.focus({preventScroll:true}),40)};
   const hacer=async b=>{const l=elegidas(),modo=OC.modo,d=modo==="borrar"?null:destino();if(d===undefined)return;b.disabled=true;
     let r;try{r=await colCambia(mapaDe(d))}catch(x){toast("No se ha podido guardar; las colecciones siguen como estaban");verLista(true);return}
     if(r){const t={unir:`unir en «${d}»`,mover:d?`meter dentro de «${d}»`:"pasar al primer nivel",borrar:`borrar ${plCol(r.cambia)}`}[modo];OC.pila.push({t,f:r.deshaz});
@@ -156,4 +156,23 @@ function abrirRepasoCols(ids){
     if(i>=cola.length)return cerrarHoja();i++;pinta(true)});
   h.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="rc-n"){e.preventDefault();nueva()}});
   pinta();
+}
+
+/* ---- 3.32 · Las colecciones en el móvil: una lista con buscador (donde se ve la barra lateral no hace falta) ---- */
+function abrirColecciones(){
+  const cols=coleccionesDe(),G=[["Tus colecciones","col",cols.filter(c=>!esColAnio(c))],["Por año","col",cols.filter(esColAnio).reverse()],["Carpeta de libros","carp",carpetas()]].filter(g=>g[2].length);
+  const k=new Map(G.flatMap(([,v,l])=>l.map(c=>[v+c,LIBROS.filter(m=>v==="col"?enCol(m,c):enCarp(m,c)).length]))),total=G.reduce((a,g)=>a+g[2].length,0);
+  const h=abrirHoja("Colecciones",`${total>8?`<input type="search" id="lc-q" placeholder="Buscar una colección" aria-label="Buscar una colección" autocomplete="off">`:""}<div id="lc"></div>`,
+    cols.length?`<button class="btn block" data-lco="1">Ordenar colecciones</button>`:null,null,{clase:"h-lc"});
+  const pinta=q=>{const p=plano(q.trim());
+    const t=G.map(([n,v,l],i)=>{const s=l.filter(c=>!p||plano(c).includes(p));if(!s.length)return "";
+      return `<h3 id="lc-${i}">${n}</h3><ul class="lc-l" aria-labelledby="lc-${i}">${s.map(c=>{const on=FILTRO.vista===v&&FILTRO.col===c,x=k.get(v+c);
+        return `<li><button data-lc="${esc(c)}" data-lcv="${v}" style="--niv:${p?0:COL.nivel(c)}"${on?' aria-current="true"':""}><span class="lc-v" aria-hidden="true">${on?"✓":""}</span><span class="lc-n">${esc(p?c:COL.nombre(c))}${!p&&COL.nivel(c)?`<span class="sr">, dentro de ${esc(COL.padre(c))}</span>`:""}</span><small>${x}<span class="sr"> libro${x===1?"":"s"}</span></small></button></li>`}).join("")}</ul>`}).join("");
+    h.querySelector("#lc").innerHTML=t||`<p class="hint" role="status">Ninguna colección con ese nombre.</p>`};
+  pinta("");
+  h.addEventListener("input",e=>{if(e.target.id==="lc-q")pinta(e.target.value)});
+  h.addEventListener("click",e=>{
+    if(e.target.closest("[data-lco]")){cerrarHoja(true);abrirOrdenaCols();return}
+    const b=e.target.closest("[data-lc]");if(!b)return;const {lc,lcv}=b.dataset;cerrarHoja(true);irVista(lcv,lc);
+    const f=document.querySelector("#b-cols [data-cols]");if(f)f.focus({preventScroll:true})});
 }

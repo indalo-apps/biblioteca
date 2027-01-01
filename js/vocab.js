@@ -104,7 +104,8 @@ function vocPinta(cont){
       ${dl.length?`<input type="search" id="voc-q" value="${esc(VOC.q)}" placeholder="Buscar en ${vocNombre(k)}" aria-label="Buscar en el vocabulario de ${vocNombre(k)}" autocomplete="off">
       <div class="fila voc-acc"><button class="btn primario" data-vocrep="1">🃏 Repasar${pend?` <small>(${pend})</small>`:""}</button>
         <button class="btn" data-vocexp="docx"><span data-i="compartir"></span>Word</button><button class="btn" data-vocexp="md">Markdown</button><button class="btn" data-vocexp="anki">Anki</button></div>`:""}
-    </div>`;
+    </div><div id="voc-pal">${typeof palAvisoHTML==="function"?palAvisoHTML():""}</div>`;   // 3.32: palabras sueltas entre los subrayados
+  if(typeof palCuenta==="function")setTimeout(()=>palCuenta().catch(()=>{}),0);
   if(!dl.length){cont.innerHTML=cab+`<div class="vacio"><div class="grande" aria-hidden="true"><span data-i="notas"></span></div><h2>Aún no hay palabras en ${vocNombre(k)}</h2><p>Al leer, subraya una palabra (o hasta tres), tócala y pulsa «en el diccionario»: la palabra se guarda aquí con la frase del libro donde salió, para repasarla.</p>${k==="en"?"<p>Las palabras de los libros en inglés van a la lista Inglés; las demás, a Castellano. Puedes moverlas de una lista a otra.</p>":""}</div>`;iconos(cont);return}
   const vis=l.slice(0,VOC.max);
   cont.innerHTML=cab+`<p class="hint nt-cuenta" role="status">${l.length===dl.length?`${dl.length} palabra${dl.length===1?"":"s"}${pend?` · ${pend} para repasar hoy`:""}`:`${l.length} de ${dl.length} palabras`}</p>
@@ -154,6 +155,8 @@ function repPinta(){
     ${REP.ver?`<div class="rep-r">${r?esc(r).replace(/\n/g,"<br>"):`<span class="hint">Aún no tiene ${en?"traducción":"definición"}: escríbela en la lista.</span>`}</div>`:""}</div>
     ${REP.ver?`<div class="fila rep-b"><button class="btn" data-rep="no">✗ No la sabía</button><button class="btn primario" data-rep="si">✓ La sabía</button></div>`:`<button class="btn primario block" data-rep="ver">Ver la respuesta</button>`}`;
   const b=c.querySelector("[data-rep]");if(b)b.focus({preventScroll:true});
+  // 3.32: las que llegan de los subrayados no traen definición: se pide al salir en el repaso (una vez por repaso)
+  if(en&&!r&&!(REP.ped=REP.ped||new Set()).has(v.id)){REP.ped.add(v.id);const R=REP;vocDefinicion(v.id).then(ok=>{if(ok&&REP===R&&R.ver&&R.cola[0]===v.id)repPinta()})}
 }
 function repClic(e){
   const b=e.target.closest("[data-rep]");if(!b||!REP)return;
@@ -202,6 +205,7 @@ function pestNotasHTML(){
     if(NG.pest!=="voc")return;
     e.stopImmediatePropagation();
     const ls=t.closest("[data-vocl]");if(ls){VOC.lista=ls.dataset.vocl;store.set("bib.voc-lista",VOC.lista);VOC.abierta=null;vocPinta();return}
+    const pl=t.closest("[data-vocpal]");if(pl){pl.disabled=true;pl.textContent="Buscando…";return abrirPalabras().finally(()=>{pl.disabled=false;pl.textContent="Revisar"})}
     if(t.closest("[data-vocmas]")){VOC.max+=200;vocPinta();return}
     if(t.closest("[data-vocrep]"))return vocRepasar();
     const ex=t.closest("[data-vocexp]");if(ex)return vocExportar(ex.dataset.vocexp);

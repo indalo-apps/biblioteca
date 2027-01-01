@@ -73,14 +73,13 @@ function pintaNav(){
     const on=["col","carp","vg"].includes(n)?(FILTRO.vista===n&&b.dataset.ncol===FILTRO.col):(n===FILTRO.vista||(n==="autores"&&v==="aut")||(n==="series"&&v==="ser")||(enTab&&n==="todo"&&["para-leer","terminados","sin-col","col","carp","vg","autores","series","aut","ser"].includes(FILTRO.vista)));
     b.classList.toggle("on",on);if(on)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");
   });
-  const bc=$("#b-cols"),lib=["todo","para-leer","terminados","sin-col","col","carp","vg","autores","series","aut","ser"].includes(FILTRO.vista),arriba=FILTRO.col.split(SEP)[0];
+  const bc=$("#b-cols"),lib=["todo","para-leer","terminados","sin-col","col","carp","vg","autores","series","aut","ser"].includes(FILTRO.vista);
   bc.hidden=!lib||!LIBROS.length||SEL.on;
   const bcX=bc.scrollLeft;
-  bc.innerHTML=[`<button data-col="" aria-pressed="${FILTRO.vista==="todo"}">Todo</button>`,`<button data-v="para-leer" aria-pressed="${FILTRO.vista==="para-leer"}">Para leer</button>`,`<button data-v="terminados" aria-pressed="${FILTRO.vista==="terminados"}">Terminados</button>`,...(nSin||v==="sin-col"?[`<button data-v="sin-col" aria-pressed="${v==="sin-col"}">Sin colección</button>`]:[]),`<button data-v="autores" aria-pressed="${v==="autores"||v==="aut"}"><span data-i="persona"></span>Autores</button>`,...(LIBROS.some(m=>m.serie)?[`<button data-v="series" aria-pressed="${v==="series"||v==="ser"}"><span data-i="serie"></span>Series</button>`]:[]),
-    ...propias.filter(c=>!COL.nivel(c)).map(c=>`<button data-col="${esc(c)}" aria-pressed="${FILTRO.vista==="col"&&arriba===c}">${esc(c)}</button>`),
-    ...vgs.map(g=>`<button data-vg="${esc(g.id)}" aria-pressed="${FILTRO.vista==="vg"&&FILTRO.col===g.id}"><span data-i="filtro"></span>${esc(g.n)}</button>`),
-    ...anio.filter(c=>!COL.nivel(c)).map(c=>`<button data-col="${esc(c)}" aria-pressed="${FILTRO.vista==="col"&&arriba===c}">${esc(c)}</button>`),
-    ...carps.filter(c=>!COL.nivel(c)).map(c=>`<button data-carp="${esc(c)}" aria-pressed="${FILTRO.vista==="carp"&&arriba===c}"><span data-i="carpeta"></span>Carpeta ${esc(c)}</button>`)].join("");
+  // 3.32: las colecciones, los años y las carpetas ya no van uno a uno en la fila: un botón abre la lista, y lleva el nombre de la abierta
+  const enColes=FILTRO.vista==="col"||FILTRO.vista==="carp",hayColes=cols.length||carps.length;
+  bc.innerHTML=[`<button data-col="" aria-pressed="${FILTRO.vista==="todo"}">Todo</button>`,...(hayColes?[`<button data-cols="1" aria-haspopup="dialog" aria-pressed="${enColes}"><span class="ch-t">${enColes?`<span class="sr">Colecciones: </span>${esc(COL.nombre(FILTRO.col))}`:"Colecciones"}</span><span aria-hidden="true"> ▾</span></button>`]:[]),`<button data-v="para-leer" aria-pressed="${FILTRO.vista==="para-leer"}">Para leer</button>`,`<button data-v="terminados" aria-pressed="${FILTRO.vista==="terminados"}">Terminados</button>`,...(nSin||v==="sin-col"?[`<button data-v="sin-col" aria-pressed="${v==="sin-col"}">Sin colección</button>`]:[]),`<button data-v="autores" aria-pressed="${v==="autores"||v==="aut"}"><span data-i="persona"></span>Autores</button>`,...(LIBROS.some(m=>m.serie)?[`<button data-v="series" aria-pressed="${v==="series"||v==="ser"}"><span data-i="serie"></span>Series</button>`]:[]),
+    ...vgs.map(g=>`<button data-vg="${esc(g.id)}" aria-pressed="${FILTRO.vista==="vg"&&FILTRO.col===g.id}"><span data-i="filtro"></span>${esc(g.n)}</button>`)].join("");
   latPliega();
   iconos($("#lateral"));iconos(bc);
   // 3.23: la fila se queda donde estaba y el elegido se ve entero
@@ -425,11 +424,13 @@ $("#b-buscar").addEventListener("input",e=>{FILTRO.q=e.target.value;pintaEstante
 $("#b-vista").addEventListener("click",e=>menuVista(e.currentTarget));
 $("#b-filtro").addEventListener("click",e=>menuFiltro(e.currentTarget));
 $("#b-elegir").addEventListener("click",()=>selEmpieza());
-$("#b-cols").addEventListener("click",e=>{const b=e.target.closest("[data-col],[data-v],[data-carp],[data-vg]");if(!b)return;
-  if(b.dataset.v)irVista(b.dataset.v);else if(b.dataset.carp)irVista("carp",b.dataset.carp);else if(b.dataset.vg)irVista("vg",b.dataset.vg);else if(b.dataset.col)irVista("col",b.dataset.col);else irVista("todo")});
+$("#b-cols").addEventListener("click",e=>{const b=e.target.closest("[data-col],[data-cols],[data-v],[data-vg]");if(!b)return;
+  if(b.dataset.cols)abrirColecciones();else if(b.dataset.v)irVista(b.dataset.v);else if(b.dataset.vg)irVista("vg",b.dataset.vg);else irVista("todo")});
 $("#inicio").addEventListener("click",e=>{
   if(e.target.closest("[data-ini=objetivo]"))return abrirObjetivos();
   if(e.target.closest("[data-ini=estadisticas]"))return abrirEstadisticas();   // 3.8
+  if(e.target.closest("[data-ini=anio]"))return abrirEstadisticas(new Date().getFullYear()-1);   // 3.32
+  if(e.target.closest("[data-ini=anio-x]")){store.set("bib.anio-visto",new Date().getFullYear()-1);e.target.closest(".ini-anio").remove();$("#biblio").focus({preventScroll:true});anuncia("Quitado de Inicio");return}
   {const v=e.target.closest("[data-ini-ver]");if(v)return iniVerTodos(v.dataset.iniVer)}
   if(e.target.closest("[data-ini=notas]"))return irVista("notas");
   if(e.target.closest("[data-ini=repasar]"))return typeof vocRepasar==="function"&&vocRepasar();

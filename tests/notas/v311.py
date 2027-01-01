@@ -89,7 +89,7 @@ with sync_playwright() as p:
         ok(md.startswith("# Pensamiento probabilístico") and "## Sesgos" in md and "> — El cisne negro" in md and "**Comentario:** Lo enlazo con Tetlock" in md and "Mi reflexión" in md, "el Markdown lleva título, apartado, cita con su libro, comentario y nota")
         with pg.expect_download() as d:
             pg.click("[data-cdexp=docx]")
-        ok(d.value.suggested_filename.startswith("Cuaderno - Pensamiento") and os.path.getsize(d.value.path()) > 2000, "se exporta a Word")
+        ok(d.value.suggested_filename.replace("_", " ").startswith("Cuaderno - Pensamiento") and os.path.getsize(d.value.path()) > 2000, f"se exporta a Word ({d.value.suggested_filename}, {os.path.getsize(d.value.path())} bytes)")
         # si se borra el subrayado, el cuaderno conserva el texto
         mid = pg.evaluate("()=>cdTodos()[0].it.find(x=>x.k==='m').m")
         pg.evaluate(f"()=>DB.cambiarMarcas([],['{mid}'])"); pg.evaluate("()=>{CD.mm=null;cdPinta()}"); pg.wait_for_timeout(500)

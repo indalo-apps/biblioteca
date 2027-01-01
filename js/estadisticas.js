@@ -78,9 +78,21 @@ function estHTML(d,anios){
   ${d.autores.length?`<h3 class="est-h">Autores del año</h3><ol class="est-top">${d.autores.map(x=>`<li><span>${esc(x.a)}</span><b>${estN(x.libros.size,"libro","libros")}${x.n?" · "+estN(x.n,"subrayado","subrayados"):""}</b></li>`).join("")}</ol>`:""}`}
   <p class="hint">Los minutos son los de este dispositivo y los que llegan de los demás con la sincronización o la copia.</p>`;
 }
-async function abrirEstadisticas(){
+/* 3.32: el año que se enseña al abrir: el actual, o el último con algo apuntado si el actual está vacío (los primeros días de enero) */
+function estAnioInicial(marcas){
+  const hoy=new Date().getFullYear(),hay=a=>{const d=estDatos(a,marcas);return d.total||d.term.length||d.subs};
+  return hay(hoy)?hoy:estAnios(marcas).filter(a=>a<hoy).reverse().find(hay)||hoy;
+}
+/* 3.32: en enero, Inicio ofrece el resumen del año que acaba de terminar, hasta que se cierra con el aspa */
+function estAnioAviso(){
+  const h=new Date(),a=h.getFullYear()-1,d=LECT.dias();if(h.getMonth()!==0||store.get("bib.anio-visto",0)>=a)return "";
+  const de=t=>!!t&&new Date(t).getFullYear()===a;
+  if(!Object.keys(d).some(k=>k.startsWith(a+"-")&&d[k]>=60)&&!LIBROS.some(m=>de(m.terminado)||(de(m.ultimo)&&NMARC.get(m.id))))return "";
+  return `<section class="ini-sec ini-anio" aria-labelledby="h-anio"><span class="ini-anio-i" data-i="grafica"></span><div><h2 id="h-anio">Tu año leyendo ${a}</h2><p>Lo que leíste, terminaste y subrayaste, en cifras y en una imagen para compartir.</p><button class="btn primario" data-ini="anio">Ver ${a}</button></div><button class="btn icono x" data-ini="anio-x" aria-label="Quitar «Tu año leyendo ${a}» de Inicio">✕</button></section>`;
+}
+async function abrirEstadisticas(anio){
   if(!ES.marcas){try{ES.marcas=await DB.todos("marcas")}catch(e){ES.marcas=[]}}
-  ES.anio=new Date().getFullYear();
+  ES.anio=anio||estAnioInicial(ES.marcas);
   const pinta=()=>{const c=h.querySelector("#est");const d=estDatos(ES.anio,ES.marcas);c.innerHTML=estHTML(d,estAnios(ES.marcas));iconos(c);
     const cal=c.querySelector(".est-cal"),ult=cal&&[...cal.querySelectorAll("circle:not(.nada)")].pop();if(ult)cal.scrollLeft=+ult.getAttribute("cx")-cal.clientWidth*.7;   // 3.23: el calendario se abre por lo último leído
 
