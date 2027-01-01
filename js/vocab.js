@@ -205,7 +205,7 @@ function pestNotasHTML(){
     if(NG.pest!=="voc")return;
     e.stopImmediatePropagation();
     const ls=t.closest("[data-vocl]");if(ls){VOC.lista=ls.dataset.vocl;store.set("bib.voc-lista",VOC.lista);VOC.abierta=null;vocPinta();return}
-    if(t.closest("[data-vocpal]"))return abrirPalabras();
+    const pl=t.closest("[data-vocpal]");if(pl){pl.disabled=true;pl.textContent="Buscando…";return abrirPalabras().finally(()=>{pl.disabled=false;pl.textContent="Revisar"})}
     if(t.closest("[data-vocmas]")){VOC.max+=200;vocPinta();return}
     if(t.closest("[data-vocrep]"))return vocRepasar();
     const ex=t.closest("[data-vocexp]");if(ex)return vocExportar(ex.dataset.vocexp);

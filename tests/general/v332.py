@@ -23,7 +23,7 @@ PON = """async()=>{const m=(await DB.todos('libros'))[0],caps=await textoLibro(m
   const cap=caps.findIndex(t=>t.length>400),t=caps[cap],ws=[...new Set([...t.matchAll(/(?<=\\s)[a-záéíóúñ]{6,}(?=[\\s,.])/g)].map(x=>x[0]))].slice(0,14);
   const mk=(id,libro,texto,ini,o)=>({id,libro,cap,ini,fin:ini+texto.length,texto,color:'amarillo',nota:'',fecha:f,incluir:true,...o}),ms=[];
   ws.forEach((w,i)=>ms.push(mk('p'+i,m.id,w,t.search(new RegExp('(?<=\\\\s)'+w+'(?=[\\\\s,.])')),i===1?{nota:'mi definición'}:i===2?{fija:true}:{})));
-  ms.push(mk('rep',m.id,ws[0],0),mk('may',m.id,'Zeus',0),mk('frase',m.id,'que la vida es lo que pasa por la calle de los libros y las cosas',5));
+  ms.push(mk('rep',m.id,ws[0],0),mk('may',m.id,'Zeus',0),mk('frase',m.id,'que la vida es lo que pasa por la calle de los libros y las cosas',5),mk('com',m.id,(ws[3]+', ').repeat(3)+'y otras muchas palabras hasta pasar de sesenta letras',5));
   await DB.put('libros',{...m,id:'ing',titulo:'English book',autor:'Ann',idioma:'es',sinArchivo:true,colecciones:['Arte','Derecho › Civil'],ultimo:f});
   ms.push(mk('e1','ing','oblivious,',3),mk('e2','ing','seesaw',9),mk('e3','ing','it is the end of the day and you are with the people that matter',40));
   await DB.cambiarMarcas(ms,[],true);
@@ -79,8 +79,8 @@ with sync_playwright() as p:
         ok("17 palabras sueltas" in pg.inner_text("#voc-pal"), pg.inner_text("#voc-pal").replace("\n", " ")); ok(pg.evaluate(AX) == [], "axe: Vocabulario"); foto("voc")
         pg.click("[data-vocpal]"); espera(pg, "()=>!!document.querySelector('#pal-l li')")
         ok(pg.evaluate("()=>[...document.querySelectorAll('#pal-g button')].map(b=>b.textContent)") == ["Inglés 2", "Castellano 14", "Con mayúscula 1"], "en grupos; el idioma sale de los demás subrayados del libro, no de su ficha")
-        ok("oblivious" in pg.inner_text("#pal-l") and "oblivious," not in pg.inner_text("#pal-l"), "sin los signos de los lados")
-        ok(pg.inner_text("[data-pal=ok]") == "Guardar 16 palabras", "marcadas de serie, menos las de mayúscula")
+        ok("oblivious" in pg.text_content("#pal-l") and "oblivious," not in pg.text_content("#pal-l"), "sin los signos de los lados")
+        ok(pg.inner_text("[data-pal=ok]") == "Guardar 15 palabras", "marcadas de serie, menos las de mayúscula y la corriente")
         ok(pg.evaluate(AX) == [], "axe: la lista"); foto("palabras")
         pg.click("[data-pall='v:seesaw']"); ok(pg.inner_text("[data-pall='v:seesaw']").startswith("Castellano"), "se puede cambiar de lista")
         pg.click("[data-palg=may]"); ok(pg.is_visible("#pal-may") and not pg.is_checked("[data-pali='v:zeus']"), "«Zeus», aparte y sin marcar")
@@ -96,13 +96,13 @@ with sync_playwright() as p:
         ok(v[vid(w1)]["def"] == "mi definición", "la nota pasa a ser su definición"); ok(v["v:oblivious"]["frase"] == "oblivious", "sin el archivo, la palabra sola")
         ok(pg.evaluate("()=>vocPend(vocTodas().filter(v=>v.lista==='es')).length") == 10, "para repasar entran diez al día")
         q = pg.evaluate("()=>DB.todos('marcas').then(l=>l.map(m=>m.id).sort())")
-        ok(q == ["e3", "frase", "may", "p1", "p2"], f"quitados sus subrayados (también el repetido), menos los de nota o esencial ({q})")
+        ok(q == ["com", "e3", "frase", "may", "p1", "p2"], f"quitados sus subrayados (también el repetido), menos los de nota o esencial ({q})")
         ok(pg.evaluate("()=>PAPEL.todas().then(l=>l.length)") == 15, "van a la Papelera"); ok(pg.evaluate("()=>PAL.n") == 0 and pg.locator("[data-vocpal]").count() == 0, "«Zeus» no se vuelve a proponer")
         pg.click("#toast .toast-act"); espera(pg, "()=>vocTodas().length===0&&PAL.n===17"); pg.wait_for_timeout(200)
         ok(pg.evaluate("()=>DB.todos('marcas').then(l=>l.map(m=>m.id).sort())") == antes, "«Deshacer» lo devuelve todo")
         pg.evaluate("()=>abrirPalabras()"); espera(pg, "()=>!!document.querySelector('#pal-l li')"); pg.evaluate("()=>{const t=textoLibro;window.__t=t;textoLibro=async m=>{await new Promise(r=>setTimeout(r,800));return t(m)}}")
         pg.click("[data-pal=ok]"); pg.wait_for_timeout(200); ok(pg.evaluate("()=>!seguroRecargar()"), "mientras guarda, la app no se actualiza"); pg.click("#sheet .xbtn"); espera(pg, "()=>!PAL.ocupado")
-        ok(pg.evaluate("()=>vocTodas().length") == 16, "si cierras a medias, se guardan igual"); pg.evaluate("()=>{textoLibro=window.__t;$('#toast').classList.remove('on')}")
+        ok(pg.evaluate("()=>vocTodas().length") == 15, "si cierras a medias, se guardan igual"); pg.evaluate("()=>{textoLibro=window.__t;$('#toast').classList.remove('on')}")
         pg.evaluate("()=>{VOC.lista='en';vocPinta();vocRepasar()}"); pg.click("[data-rep=ver]"); espera(pg, "()=>/a test meaning/.test(document.querySelector('#rep').innerText)"); ok(True, "al repasar una en inglés se trae su definición"); pg.evaluate("()=>cerrarHoja(true)")
 
         print("  -- registro de errores --")

@@ -74,7 +74,7 @@ function abrirOrdenaCols(btn){
       <div class="seg mini oc-s" role="group" aria-label="Orden de la lista"><button data-ocs="sitio" aria-pressed="${OC.orden==="sitio"}">En su sitio</button><button data-ocs="pocos" aria-pressed="${OC.orden==="pocos"}">Con menos libros primero</button></div>
       ${pocas?`<button class="btn block" data-oc="pocas">Elegir las que tienen dos libros o menos (${pocas})</button>`:""}
       <div class="col-l" id="oc-l"></div>`;
-    pintaL();pintaPie();if(foco)setTimeout(()=>{const b=h.querySelector("[data-oc=deshacer]")||h.querySelector("#oc-q")||h.querySelector(".xbtn");b.focus({preventScroll:true})},40)};
+    pintaL();pintaPie();if(foco)setTimeout(()=>{const b=h.querySelector("[data-oc=deshacer]")||h.querySelector("#oc-q")||h.querySelector(".xbtn");b?.focus({preventScroll:true})},40)};
   // lo que va a pasar, dicho con números
   const resumen=()=>{const l=elegidas(),el=h.querySelector("#oc-r"),ok=h.querySelector("[data-oc=hacer]"),d=OC.modo==="borrar"?null:destino();
     if(OC.modo!=="borrar"&&d===undefined){el.textContent="";ok.disabled=true;return}
@@ -97,7 +97,7 @@ function abrirOrdenaCols(btn){
       <div id="oc-nc" hidden><label class="lab" for="oc-nn">Nombre de la colección nueva</label><input type="text" id="oc-nn" maxlength="40" autocomplete="off"></div>`}
       <p id="oc-r" class="oc-r" role="status"></p>`;
     $p.innerHTML=`<div class="fila-b"><button class="btn" data-oc="volver">Volver</button><button class="btn ${modo==="borrar"?"peligro":"primario"}" data-oc="hacer">${{unir:"Unir",mover:"Mover",borrar:"Borrar"}[modo]}</button></div>`;
-    resumen();setTimeout(()=>(h.querySelector("#oc-d")||h.querySelector("[data-oc=volver]")).focus({preventScroll:true}),40)};
+    resumen();setTimeout(()=>(h.querySelector("#oc-d")||h.querySelector("[data-oc=volver]"))?.focus({preventScroll:true}),40)};
   const hacer=async b=>{const l=elegidas(),modo=OC.modo,d=modo==="borrar"?null:destino();if(d===undefined)return;b.disabled=true;
     let r;try{r=await colCambia(mapaDe(d))}catch(x){toast("No se ha podido guardar; las colecciones siguen como estaban");verLista(true);return}
     if(r){const t={unir:`unir en «${d}»`,mover:d?`meter dentro de «${d}»`:"pasar al primer nivel",borrar:`borrar ${plCol(r.cambia)}`}[modo];OC.pila.push({t,f:r.deshaz});
