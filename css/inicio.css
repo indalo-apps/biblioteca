@@ -42,7 +42,7 @@
 /* Inicio más compacto */
 .ini-h{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
 .ini-h h2{margin:0;min-width:0}
-.ini-h .btn{flex:none;white-space:nowrap}   /* 3.32: en Safari el texto del botón se salía 4 px y la página se podía arrastrar de lado */
+.ini-h .btn{flex:none;white-space:nowrap}   /* 3.32: «Ver todos 362» en un renglón */
 @media(max-width:699px){
   .obj{grid-template-columns:1fr 1fr;gap:.5rem}
   .obj-c{padding:.7rem .6rem}
